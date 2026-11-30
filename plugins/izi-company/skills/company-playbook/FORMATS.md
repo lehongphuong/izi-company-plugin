@@ -149,6 +149,7 @@ Câu không có ở dưới: chọn phương án được khuyên và ghi giả 
 STATUS: NEED_HUMAN + Lý do + Cần làm trong STATE của team mình rồi dừng. Không chi tiền, không tạo tài khoản mới.
 
 ## Trả lời sẵn cho izi-team
+(giữ đúng tên hai tiêu đề `## Trả lời sẵn cho izi-team` / `izi-marketing`: skill của hai plugin tìm theo tên này)
 - Yêu cầu: handoff/REQUIREMENTS.md · Thành phần và stack: <STACK của CONFIG; có base thì "theo base">
 - ENV_MODE: local · DEPLOY_PERMISSION: yes · MỨC FIX: <CONFIG>
 - PHÁT HÀNH: <CONFIG>   (chỉ áp dụng khi lệnh không có no-release)

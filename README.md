@@ -119,10 +119,10 @@ bash plugins/izi-company/scripts/tests/company.test.sh
 
 Chạy `company.sh` và `secret-guard.sh` trên một workspace giả với một `claude` giả: đọc trạng thái, mở/giới hạn việc chạy nền, lượt tick chỉ gọi Claude khi có thay đổi, không lộ bí mật.
 
-## Giới hạn hiện tại (0.1.0)
+## Giới hạn hiện tại (0.1.1)
 
 - Chưa chạy trọn một app thật qua cả bốn plugin. Script có kiểm thử tự động; hai skill điều phối thì chưa được thử trên dữ liệu thật, và lần chạy đầu gần như chắc chắn lộ chỗ lệch ở các điểm nối file.
-- Ba plugin con chưa có chế độ "chạy không người" riêng: izi-company dựa vào `CLAUDE.md` của từng thư mục để trả lời sẵn. Câu hỏi nào lọt qua sẽ thành việc treo cho tới khi quá `MAX_JOB_HOURS`.
+- Chế độ chạy không người cần izi-scout ≥ 0.2.2, izi-team ≥ 0.6.6, izi-marketing ≥ 0.1.2 (hook `unattended.sh` chặn hộp hỏi khi `IZI_COMPANY=1`). Bản cũ hơn vẫn chạy nhờ `CLAUDE.md`, nhưng câu hỏi lọt qua sẽ treo tới khi quá `MAX_JOB_HOURS`.
 - Chỉ trả lời INBOX được bằng lệnh hoặc sửa file. Trả lời thẳng trên Lark chưa có.
 - Kiểm trạng thái duyệt của store mỗi ngày dựa vào agent `release` của izi-team; chưa có lệnh riêng.
 - Lịch tự động mới có cho macOS (launchd); Linux in sẵn dòng crontab.
@@ -130,7 +130,8 @@ Chạy `company.sh` và `secret-guard.sh` trên một workspace giả với mộ
 ## Lộ trình
 
 - [x] 0.1 — khung điều phối, setup hỏi một lần, tick theo lịch, INBOX, báo cáo ngày
-- [ ] 0.2 — sửa các điểm nối sau khi chạy trọn app đầu tiên; biến `IZI_COMPANY=1` được ba plugin con hiểu trực tiếp
+- [x] 0.1.1 — ba plugin con hiểu trực tiếp `IZI_COMPANY=1` (chặn hộp hỏi, lấy trả lời sẵn)
+- [ ] 0.2 — sửa các điểm nối sau khi chạy trọn app đầu tiên
 - [ ] 0.3 — trả lời cổng duyệt ngay trên Lark; trang theo dõi nhiều app (tái dùng hub của `/team-office`)
 - [ ] 0.4 — nhiều app song song, tự nâng mức tự chủ theo kết quả các app trước
 
