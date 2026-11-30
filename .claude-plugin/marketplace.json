@@ -1,0 +1,14 @@
+{
+  "name": "izi-company",
+  "owner": { "name": "IZI Software", "url": "https://github.com/lehongphuong" },
+  "metadata": { "description": "Plugin điều phối công ty của IZI Software cho Claude Code" },
+  "plugins": [
+    {
+      "name": "izi-company",
+      "source": "./plugins/izi-company",
+      "description": "Điều phối nối izi-scout, izi-team và izi-marketing thành một vòng khép kín: tìm ý tưởng → build → test–fix → nộp store → marketing → đo → học, chạy theo lịch, báo cáo mỗi ngày theo từng app",
+      "version": "0.1.0",
+      "category": "productivity"
+    }
+  ]
+}

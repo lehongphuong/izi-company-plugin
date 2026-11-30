@@ -1,0 +1,139 @@
+# 🏢 izi-company
+
+**Một "công ty" chạy trong Claude Code: tự tìm ý tưởng app, build, test–fix, nộp store, làm marketing hằng ngày, đo kết quả rồi học cho vòng sau. Bạn duyệt ý tưởng và đọc báo cáo mỗi sáng.**
+
+*An orchestrator that chains izi-scout → izi-team → izi-marketing into one closed loop across many apps, on a schedule, with a daily per-app report.*
+
+izi-company không có agent làm việc riêng. Nó là lớp điều phối đứng trên ba plugin anh em:
+
+| Plugin | Trả lời câu hỏi | Lệnh |
+|---|---|---|
+| [izi-scout](https://github.com/lehongphuong/izi-scout-plugin) | nên làm app gì | `/scout`, `/scout-spec`, `/scout-review` |
+| [izi-team](https://github.com/lehongphuong/izi-team-plugin) | làm app đó cho xong và sạch bug, nộp store | `/team-build`, `/team` |
+| [izi-marketing](https://github.com/lehongphuong/izi-marketing-plugin) | kéo người dùng về | `/mkt-setup`, `/mkt` |
+
+Ba plugin đã trao đổi với nhau bằng file (`handoff/`, `qa/`, `mkt/`). Phần còn thiếu là người giữ nhịp: ai gõ lệnh kế tiếp, ai nhớ ngày thứ 14 phải đánh giá, ai gom mọi câu "cần anh quyết" về một chỗ. Đó là việc của plugin này.
+
+## Vòng khép kín
+
+```
+        ┌───────────────────────────── bài học chỉnh thang điểm ─────────────────────────────┐
+        ▼                                                                                    │
+  izi-scout ──G1──► bộ bàn giao ──► /team-build ──► /team (test–fix đủ) ──► nộp store ──► live ──► đánh giá ngày 14, 30 ──G6
+  tìm ý tưởng      REQUIREMENTS      build            QA + designer +            release          │
+                   + BRIEF            │               store-review                                │
+                                      └──── /mkt pre ────────────────► /mkt launch ──► /mkt live (tick mỗi ngày)
+                                                                         phản hồi người dùng ──► /team feedback ──► bản vá
+```
+
+- **G1** bạn chọn ý tưởng (3 thẻ tốt nhất, kèm bằng chứng và lý do không nên làm). Đây là cổng duy nhất trước khi app lên store.
+- **Nộp store không hỏi**: izi-team sạch bug trong mức fix và qua store-review thì phát hành công khai luôn (Android `production`, iOS gửi xét duyệt). Muốn duyệt tay thì thêm cổng `G4` trong `company/CONFIG.md`.
+- **G5** mọi khoản chi tiền (không tắt được). **G6** ngày 30: mở rộng, sửa hay dừng.
+- Sau `/team-build` luôn có một lượt `/team` riêng: `/team-build` chỉ test theo tiêu chí của yêu cầu; lượt `/team` mới chạy QA đủ, designer chấm giao diện và store-review soát luật store.
+
+## Cách nó chạy
+
+```
+<workspace>/
+  company/     CONFIG · STATE · PORTFOLIO · INBOX · DECISIONS · apps/<slug>.md · reports/<ngày>.md
+  lab/         izi-scout làm việc ở đây (lab/scout/)
+  apps/<slug>/ mỗi app một repo: handoff/ qa/ mkt/ + mã nguồn
+```
+
+- Mỗi team là **một tiến trình `claude -p` riêng** trong đúng thư mục của nó. Ba plugin đều có hook giữ lượt và hook chặn điều phối; chạy chung một phiên thì chúng chặn lẫn nhau.
+- `launchd` gọi `company.sh tick` mỗi 30 phút. Script so trạng thái ba team với lượt trước bằng shell; **chỉ khi có gì đổi mới gọi Claude** (`/company tick`), nên những giờ không có gì xảy ra không tốn token.
+- Mỗi lượt `/company`: đọc ảnh chụp trạng thái → nhận câu trả lời của bạn trong INBOX → mở team cần chạy → ghi sổ → tới giờ thì viết báo cáo ngày. Xong là dừng, không ngồi chờ.
+- Team con chạy không người: câu trả lời cho mọi câu hỏi "một lần" của ba plugin được ghi sẵn vào `CLAUDE.md` của `lab/` và của từng app. Việc chỉ người làm được thì team con ghi `NEED_HUMAN`, công ty chép sang `company/INBOX.md` và gửi Lark.
+
+## Cài đặt
+
+Cần đủ bốn plugin:
+
+```
+/plugin marketplace add lehongphuong/izi-scout-plugin      → /plugin install izi-scout@izisoft-scout
+/plugin marketplace add lehongphuong/izi-team-plugin       → /plugin install izi-team@izisoft
+/plugin marketplace add lehongphuong/izi-marketing-plugin  → /plugin install izi-marketing@izi-marketing
+/plugin marketplace add lehongphuong/izi-company-plugin    → /plugin install izi-company@izi-company
+```
+
+Rồi:
+
+```
+mkdir ~/izi-company && cd ~/izi-company && claude
+/company-setup        hỏi một lần: định hướng, ngân sách, cổng duyệt, tài khoản, đăng nhập web; cài lịch chạy
+/company              bắt đầu: việc đầu tiên là cho scout đi tìm ý tưởng
+```
+
+### `/company-setup` hỏi gì
+
+Hỏi hết một lần để về sau không dừng giữa chừng. Chi tiết: [`ACCOUNTS.md`](plugins/izi-company/skills/company-playbook/ACCOUNTS.md).
+
+1. **Máy**: tự kiểm claude, git, flutter, Xcode, Android SDK, ffmpeg, gh, firebase, Chrome, bốn plugin.
+2. **Định hướng**: track (`vn`/`sub`/`ads`), stack mặc định, thời gian MVP, số app cùng lúc, ngân sách, cổng duyệt, mức phát hành, quyền của team con.
+3. **Tài khoản và khoá**: hộp thư công ty, Lark webhook, Post for Me, App Store Connect, service account Play, RevenueCat/AdMob, Sensor Tower… Bạn điền vào **file bí mật ngoài git** (quyền 600), không dán vào chat.
+4. **Đăng nhập một lần trong Chrome**: store console, Firebase, mạng xã hội, công cụ nghiên cứu. Agent dùng lại phiên đó.
+
+Mục nào bỏ qua thì khả năng tương ứng bị tắt ngay từ đầu và ghi rõ trong `company/SETUP.md` (ví dụ: không có Post for Me → bài chỉ soạn, không tự đăng).
+
+## Dùng hằng ngày
+
+| Lệnh | |
+|---|---|
+| `/company` | chạy một lượt điều phối ngay (bình thường lịch tự gọi) |
+| `/company status` | cả công ty trong ≤15 dòng |
+| `/company app <slug>` | một app: giai đoạn, tính năng, bug, marketing, việc đang chạy |
+| `/company report` | viết báo cáo ngày ngay bây giờ |
+| `/company approve G1-003 IDEA-007` · `reject G6-005 "lý do"` · `done H-006` | trả lời một mục trong INBOX |
+| `/company pause` · `resume` · `stop` | tạm dừng điều phối · chạy lại · dừng cả việc đang chạy nền |
+| `/company-setup check` · `accounts` | kiểm lại môi trường · bổ sung tài khoản |
+
+Không mở Claude cũng xem được: `bash company/bin/company.sh status`, hoặc đọc file.
+
+### Báo cáo và trạng thái theo ngày
+
+- `company/reports/YYYY-MM-DD.md`: báo cáo ngày của cả công ty. Dòng đầu là việc cần bạn quyết; sau đó mỗi app một dòng (giai đoạn, tiến độ hôm nay so với hôm qua, bug mở, marketing, vướng gì, dự kiến bước kế). Gửi kèm qua Lark nếu có webhook.
+- `company/apps/<slug>.md`: hồ sơ từng app, mỗi ngày thêm một khối. Đọc từ trên xuống là thấy app đi qua từng ngày thế nào.
+- `company/INBOX.md`: việc chờ bạn. Trả lời bằng lệnh, hoặc ghi dòng `→ Trả lời: …` ngay dưới mục.
+- `company/DECISIONS.md`: ai quyết gì, khi nào, vì sao (cả những việc điều phối tự quyết).
+- `company/` được commit mỗi ngày, nên `git log company/` là lịch sử trạng thái.
+
+Mọi con số trong báo cáo lấy từ script đếm trên file của ba team (`FEATURES.md`, `BUGS.md`, `POSTS.md`, `METRICS.md`), không do model ước.
+
+## Nó luôn dừng chờ bạn ở đâu
+
+Chi tiền dưới mọi hình thức · tạo tài khoản mới trên dịch vụ cần số điện thoại, giấy tờ hoặc thẻ · đăng vào nhóm của người khác · dừng hẳn một app đã có người dùng · cổng đang bật mà bạn chưa trả lời. Bạn im lặng không được tính là đồng ý: việc sau cổng đó đứng yên, các việc khác vẫn chạy.
+
+## ⚠️ Nên biết trước khi bật
+
+- **`--dangerously-skip-permissions`** (lựa chọn "tự động hoàn toàn" lúc setup) cho team con chạy mọi lệnh trên máy. Nên dùng một máy riêng cho việc này, và không để khoá production của dự án khác trên đó.
+- **Đăng ký tài khoản bằng bot dễ bị khoá.** Tài khoản nền tảng (Google, Apple, TikTok, Facebook) được tạo và đăng nhập một lần lúc setup, có bạn ngồi cùng. Plugin không tự đăng ký hàng loạt.
+- **Mật khẩu** nằm trong `~/.izi-company/<workspace>/secrets.env` và được nạp vào môi trường của team con. Hook `secret-guard` chặn đọc thẳng file đó và chặn ghi giá trị vào `company/`, `lab/`, `CLAUDE.md`.
+- **Chi phí token**: một app đi từ ý tưởng tới store là ba team chạy nhiều giờ. `MAX_APPS` và `MAX_BUILDS` mặc định là 1; nâng lên khi đã chạy trọn một app.
+- **Máy phải thức**: launchd không chạy khi máy ngủ.
+
+## Kiểm thử
+
+```
+bash plugins/izi-company/scripts/tests/company.test.sh
+```
+
+Chạy `company.sh` và `secret-guard.sh` trên một workspace giả với một `claude` giả: đọc trạng thái, mở/giới hạn việc chạy nền, lượt tick chỉ gọi Claude khi có thay đổi, không lộ bí mật.
+
+## Giới hạn hiện tại (0.1.0)
+
+- Chưa chạy trọn một app thật qua cả bốn plugin. Script có kiểm thử tự động; hai skill điều phối thì chưa được thử trên dữ liệu thật, và lần chạy đầu gần như chắc chắn lộ chỗ lệch ở các điểm nối file.
+- Ba plugin con chưa có chế độ "chạy không người" riêng: izi-company dựa vào `CLAUDE.md` của từng thư mục để trả lời sẵn. Câu hỏi nào lọt qua sẽ thành việc treo cho tới khi quá `MAX_JOB_HOURS`.
+- Chỉ trả lời INBOX được bằng lệnh hoặc sửa file. Trả lời thẳng trên Lark chưa có.
+- Kiểm trạng thái duyệt của store mỗi ngày dựa vào agent `release` của izi-team; chưa có lệnh riêng.
+- Lịch tự động mới có cho macOS (launchd); Linux in sẵn dòng crontab.
+
+## Lộ trình
+
+- [x] 0.1 — khung điều phối, setup hỏi một lần, tick theo lịch, INBOX, báo cáo ngày
+- [ ] 0.2 — sửa các điểm nối sau khi chạy trọn app đầu tiên; biến `IZI_COMPANY=1` được ba plugin con hiểu trực tiếp
+- [ ] 0.3 — trả lời cổng duyệt ngay trên Lark; trang theo dõi nhiều app (tái dùng hub của `/team-office`)
+- [ ] 0.4 — nhiều app song song, tự nâng mức tự chủ theo kết quả các app trước
+
+## Giấy phép
+
+MIT
