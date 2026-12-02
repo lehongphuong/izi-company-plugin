@@ -519,6 +519,7 @@ cmd_preflight() {
   sec REVENUECAT_API_KEY "track sub: đo trial/trả tiền" "phễu doanh thu ghi n/a"
   sec ADMOB_APP_ID_ANDROID "track ads" "app quảng cáo dùng id thử"
   sec SENSORTOWER_EMAIL "scout: số doanh thu đối thủ" "scout dùng nguồn miễn phí"
+  sec APPMAGIC_EMAIL "scout: bảng xếp hạng AppMagic (đăng nhập lại khi phiên hết hạn)" "AppMagic chỉ dùng được khi phiên Chrome còn đăng nhập"
   sec ZALO_OA_ID "marketing Việt Nam" "bỏ kênh Zalo OA"
   return 0
 }
@@ -551,6 +552,8 @@ ADMOB_APP_ID_ANDROID=
 ADMOB_APP_ID_IOS=
 SENSORTOWER_EMAIL=
 SENSORTOWER_PASSWORD=
+APPMAGIC_EMAIL=
+APPMAGIC_PASSWORD=
 ZALO_OA_ID=
 EOF
     chmod 600 "$s"
