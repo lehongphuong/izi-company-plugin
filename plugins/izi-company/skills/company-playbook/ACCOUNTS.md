@@ -16,7 +16,12 @@ Máy phải bật liên tục và không ngủ (`sudo pmset -a sleep 0` hoặc `
 
 ## B. Định hướng (một AskUserQuestion gộp, ghi vào `company/CONFIG.md`)
 
-1. Track và thị trường: `vn` (app cho người Việt) · `sub` (subscription, Mỹ và Tây Âu) · `ads` (quảng cáo, Tier 2/3). Chọn nhiều được.
+Hỏi lúc setup lần đầu; về sau chọn lại bằng `/company-setup reconfig` (hỏi lại đủ các câu dưới, giá trị đang dùng đứng đầu).
+
+1. Track: `vn` (app cho người Việt) · `sub` (subscription) · `ads` (quảng cáo). Chọn nhiều được.
+   1b. Nước cho từng track đã chọn (mã nước store, ghi vào `THỊ TRƯỜNG` của lab track đó): `sub` mặc định `us, gb, de` (lựa chọn khác: thêm `ca, au` · thêm `fr, jp`); `ads` mặc định `in, id, br` (lựa chọn khác: `ph, mx, tr, eg` · `vn, th, my`); `vn` luôn `vn`, không hỏi. Anh gõ danh sách riêng ở ô Khác.
+   1c. Nền tảng: `ios` · `android` · cả hai (mặc định: `sub` → ios, `ads` → android, `vn` → cả hai).
+   1d. Thị trường marketing: `vn` · `global` · `both` (suy từ track, chỉ hỏi khi có cả `vn` lẫn track khác).
 2. Stack mặc định: Flutter + Firebase không backend riêng (khuyên cho app tự phát hành) · Flutter + Supabase · base source của công ty (đưa đường dẫn).
 3. Thời gian MVP tối đa (1 · 2 · 3 tuần) và số app chạy cùng lúc (1 khuyên cho lần đầu · 2 · 3).
 4. Ngân sách: quảng cáo/tháng và marketing/tháng. `0` vẫn chạy được; có số thì các team mới được *đề xuất* chi, và mọi khoản chi vẫn chờ duyệt.
@@ -37,7 +42,7 @@ Máy phải bật liên tục và không ngủ (`sudo pmset -a sleep 0` hoặc `
 | `SUPPORT_EMAIL`, `PRIVACY_BASE_URL` | listing store bắt buộc có | store-review báo chặn, không nộp được |
 | `REVENUECAT_API_KEY` | track `sub`: trial, trả tiền, doanh thu | phễu doanh thu `n/a`, `/scout-review` phải hỏi số |
 | `ADMOB_APP_ID_ANDROID`, `ADMOB_APP_ID_IOS` (hoặc tài khoản AdMob đã đăng nhập) | track `ads` | app dùng id quảng cáo thử, không có doanh thu |
-| `SENSORTOWER_EMAIL`, `SENSORTOWER_PASSWORD` (hoặc AppMagic/Appfigures) | scout: doanh thu và lượt tải đối thủ | scout dùng nguồn miễn phí, điểm "có tiền trong ngách" kém tin cậy hơn |
+| `SENSORTOWER_EMAIL`, `SENSORTOWER_PASSWORD`; `APPMAGIC_EMAIL`, `APPMAGIC_PASSWORD` (AppMagic: bảng xếp hạng có sẵn lượt tải và doanh thu) | scout: doanh thu và lượt tải đối thủ | scout dùng nguồn miễn phí, điểm "có tiền trong ngách" kém tin cậy hơn |
 | `ZALO_OA_ID` | marketing VN | bỏ kênh Zalo OA |
 
 Thêm biến khác tuỳ ý (`REDDIT_USERNAME`, `PRODUCTHUNT_…`): team con nhận mọi biến trong file qua môi trường.
@@ -52,7 +57,7 @@ Profile này phải đang mở khi team con cần web; `company.sh run` tự m�
 
 Mở lần lượt, anh đăng nhập, setup kiểm lại bằng cách đọc tên tài khoản trên trang:
 
-Gmail công ty · App Store Connect · Google Play Console · Firebase Console · AdMob hoặc RevenueCat (theo track) · Post for Me dashboard · Facebook (Page của công ty) · TikTok · YouTube Studio · Threads/Instagram · X · Zalo OA (thị trường VN) · Sensor Tower hoặc AppMagic · Reddit, Product Hunt (thị trường global).
+Gmail công ty · App Store Connect · Google Play Console · Firebase Console · AdMob hoặc RevenueCat (theo track) · Post for Me dashboard · Facebook (Page của công ty) · TikTok · YouTube Studio · Threads/Instagram · X · Zalo OA (thị trường VN) · Sensor Tower · AppMagic (`https://appmagic.rocks/top-charts/apps`, kiểm bảng có hiện cột lượt tải và doanh thu không) · Reddit, Product Hunt (thị trường global).
 
 Trong Post for Me dashboard: nối sẵn các kênh sẽ dùng (FB Page, TikTok, YouTube, Instagram, Threads, X). `bash mkt/bin/pfm.sh accounts` phải liệt kê chúng ở trạng thái `connected`.
 
