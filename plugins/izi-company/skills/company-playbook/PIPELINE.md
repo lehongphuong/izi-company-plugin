@@ -11,7 +11,9 @@ scout ──G1──► spec ──► setup ──► build ──► qa ──
 
 ## Lệnh mở team con
 
-Luôn qua `bash company/bin/company.sh run <app>.<việc> <thư mục> "<lệnh>"`. Tên app của việc ở `lab/` là `lab`. Việc nặng (`build`, `qa`, `release`, `feedback`) bị script giới hạn theo `MAX_BUILDS`; script trả `HẾT CHỖ` thì để lượt sau, không lách.
+Luôn qua `bash company/bin/company.sh run <app>.<việc> <thư mục> "<lệnh>"`. Tên app của việc ở một lab là tên thư mục lab (`lab`, `lab-ads`…).
+
+**Mỗi track một lab.** izi-scout giữ một STATE cho mỗi thư mục, nên hai track chạy song song phải ở hai thư mục: track đầu trong `TRACK` của CONFIG dùng `lab/`, mỗi track sau dùng `lab-<track>/` (chép `lab/CLAUDE.md`, `lab/.claude/`, ghi `scout/CONFIG.md` riêng với `TRACK` và `THỊ TRƯỜNG` của track đó). `company.sh status` in mọi lab. Trong `company/` gọi thẻ kèm lab khi có hơn một lab: `ads:IDEA-007`. Các dòng `lab` trong bảng dưới áp dụng cho từng lab. Việc nặng (`build`, `qa`, `release`, `feedback`) bị script giới hạn theo `MAX_BUILDS`; script trả `HẾT CHỖ` thì để lượt sau, không lách.
 
 | Giai đoạn | Việc | Thư mục | Lệnh | Xong khi | Sang |
 |---|---|---|---|---|---|
@@ -47,7 +49,7 @@ Kết luận của VALIDATION sau khi có bộ bàn giao:
 |---|---|
 | `ĐỦ ĐỂ BUILD` | sang `setup` |
 | `CẦN TEST NỘI DUNG` | `T0: bỏ qua` (mặc định) → sang `setup`, nội dung giai đoạn `pre` đóng vai trò phép thử; `T0: chạy trước` → ở `lab/`: `/izi-marketing:mkt-setup` giai đoạn `t0` rồi `/izi-marketing:mkt t0`; có `lab/mkt/T0_RESULT.md` → `/izi-scout:scout-spec IDEA-xxx` để validator kết luận lại; `Đạt = có` → `setup`, `không` → thẻ `parked`, lấy ý tưởng đã duyệt kế tiếp, báo trong báo cáo ngày |
-| `CẦN TEST TRẢ PHÍ` | INBOX loại **G5** (chi tiền): kèm kế hoạch test và số tiền trong VALIDATION. Trong lúc chờ lấy ý tưởng đã duyệt kế tiếp |
+| `CẦN TEST TRẢ PHÍ` | INBOX loại **G5** (chi tiền): kèm kế hoạch test và số tiền trong VALIDATION, và lựa chọn "bỏ qua test, build luôn" khi `NGÂN SÁCH UA` là 0. Trong lúc chờ lấy ý tưởng đã duyệt kế tiếp |
 | `KHÔNG ĐỦ` | thẻ `parked`, ghi DECISIONS, lấy ý tưởng kế tiếp |
 
 ## Dựng thư mục app (giai đoạn `setup`, điều phối tự làm bằng Bash)
@@ -79,8 +81,24 @@ Việc loại **H** (team con `NEED_HUMAN`): chép nguyên `Lý do` và `Cần l
 | team: còn bug ngoài mức fix | theo `MỨC FIX` trong CONFIG, không hỏi |
 | team: bug retest fail 3 lần, quá 8 vòng | INBOX, kèm mã bug và file bug |
 | team: thiếu khoá/keystore/tài khoản store | INBOX loại H, trỏ đúng mục trong ACCOUNTS.md |
-| scout: không có thẻ KEEP nào | chạy vòng mới với track khác hoặc ngách khác trong CONFIG; hai vòng liền không có → INBOX |
+| scout: không có thẻ KEEP nào (`DONE` hoặc `NEED_HUMAN` mà 0 thẻ `validated`) | xem "Scout không ra ý tưởng" bên dưới |
 | bất kỳ: token hết hạn, tài khoản bị hạn chế | INBOX ngay, gửi Lark ngay (không đợi báo cáo ngày) |
+
+## Scout không ra ý tưởng
+
+Vòng scout kết thúc mà không có thẻ KEEP là chuyện thường; xử lý theo đúng thứ tự, không chế cách khác:
+
+1. **Tự xoay, không hỏi** (tới `SCOUT_TỰ_XOAY` vòng 0 KEEP liền nhau mỗi lab, mặc định 3; đây là ngoại lệ của `SCOUT_MỖI`). Mỗi lần một bước, theo thứ tự, ghi DECISIONS:
+   - lab có thẻ `PARK` ≥ 55 điểm chưa có `handoff/IDEA-xxx/VALIDATION.md` → `<lab>.spec` chạy `/izi-scout:scout-spec IDEA-xxx` kèm câu "chỉ chạy validator, chưa viết bàn giao" cho thẻ cao điểm nhất (kiểm chứng không tốn tiền, không cần hỏi). Kết luận `ĐỦ ĐỂ BUILD` hoặc `CẦN TEST NỘI DUNG` → mở cổng **G1** với thẻ đó;
+   - không thì ghi các ngách vừa bị KILL vào dòng `LOẠI THÊM` của `scout/CONFIG.md` lab đó (ngoại lệ thứ hai công ty được ghi vào `scout/`), đổi `THỊ TRƯỜNG` sang nhóm nước chưa thử của track, rồi mở lại `<lab>.scout`;
+   - `TRACK` của công ty còn track chưa có lab → dựng `lab-<track>/` và mở vòng đầu cho nó song song.
+2. **Hết lượt tự xoay** (đủ `SCOUT_TỰ_XOAY` vòng liền 0 KEEP ở một lab): dừng mở vòng cho lab đó, một mục INBOX loại **H** với đủ bốn lựa chọn và số từ `status` (3 thẻ điểm cao nhất mỗi lab):
+   a) đổi track hoặc thị trường (ghi rõ track nào còn chưa thử);
+   b) anh chỉ một ngách hoặc đưa ý tưởng thô → `<lab>.spec` chạy `/izi-scout:scout-spec "<mô tả>"`, hoặc `<lab>.scout` chạy `/izi-scout:scout <track> <mô tả ngách>`;
+   c) ép một thẻ đã kiểm chứng đi tiếp dù chưa KEEP → `<lab>.spec` chạy `/izi-scout:scout-spec IDEA-xxx`;
+   d) nới ràng buộc đang bóp điểm: bật Sensor Tower/AppMagic (tiêu chí "có tiền trong ngách" chỉ chấm đủ điểm với số đo được), tăng `MVP TỐI ĐA`, hoặc cho `NGÂN SÁCH UA` khác 0.
+   Trong mục ghi rõ tiêu chí nào kéo điểm xuống nhiều nhất ở các thẻ đầu bảng (đọc mục `## Chấm điểm` của tối đa 3 thẻ đó: đây là ngoại lệ được đọc file của scout).
+3. Sau khi anh trả lời, mỗi lựa chọn chỉ mở đúng một việc; kết quả vẫn 0 KEEP thì quay lại bước 2, không tự mở thêm.
 
 ## Luôn chờ anh, ở mọi mức tự chủ
 
@@ -92,7 +110,7 @@ Việc loại **H** (team con `NEED_HUMAN`): chép nguyên `Lý do` và `Cần l
 
 ## Giữ dòng chảy
 
-- **Nạp ý tưởng**: số app đang ở `setup`…`store-wait` < `MAX_APPS` và không còn thẻ `approved` chờ → mở `lab.scout` (không quá một vòng mỗi `SCOUT_MỖI` ngày). App đầu tiên chưa `live` thì không mở vòng scout mới, trừ khi anh bảo.
-- **Việc chết**: job `STALE` → `company.sh stop <job>` rồi mở lại đúng lệnh cũ (ba team đều đọc STATE chạy tiếp). Job `EXITED` khác 0 mà STATE con vẫn `RUNNING` → mở lại; cùng một việc chết 3 lần trong một ngày → INBOX kèm 10 dòng cuối log, thôi mở lại.
+- **Nạp ý tưởng**: số app đang ở `setup`…`store-wait` < `MAX_APPS` và không còn thẻ `approved` chờ → mở `<lab>.scout` cho từng lab (không quá một vòng mỗi `SCOUT_MỖI` ngày mỗi lab, trừ ngoại lệ ở "Scout không ra ý tưởng" và khi anh bảo). App đầu tiên chưa `live` thì không mở vòng scout mới, trừ khi anh bảo.
+- **Việc chết**: job `EXITED` khác 0 → trước khi mở lại, đọc 5 dòng cuối log (`tail -5 <log>`): lỗi cấu hình (sai model, sai cờ, thiếu plugin) thì sửa nguyên nhân rồi mới mở lại, và báo theo luật "Sửa lỗi của chính hệ thống". Job `STALE` → `company.sh stop <job>` rồi mở lại đúng lệnh cũ (ba team đều đọc STATE chạy tiếp). Job `EXITED` khác 0 mà STATE con vẫn `RUNNING` → mở lại; cùng một việc chết 3 lần trong một ngày → INBOX kèm 10 dòng cuối log, thôi mở lại.
 - **Không chờ trong phiên**: mở việc xong là xong lượt. Lượt sau (launchd) đọc kết quả. Cấm `sleep`, cấm vòng lặp đợi file.
 - **Một lượt không quá 6 việc mới**, ưu tiên: gỡ việc chết → việc đang chặn app gần phát hành nhất → marketing tick → scout.

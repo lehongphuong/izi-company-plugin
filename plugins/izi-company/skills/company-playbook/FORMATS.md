@@ -16,6 +16,7 @@
     .jobs/                   sổ việc chạy nền                              (không commit)
   lab/                       izi-scout chạy ở đây: lab/scout/ (và lab/mkt/ khi thử ý tưởng t0)
     CLAUDE.md                câu trả lời sẵn cho /scout
+  lab-<track>/               thêm một lab cho mỗi track chạy song song (lab-ads/, lab-sub/…), cấu trúc như lab/
   apps/<slug>/               mỗi app một repo riêng: handoff/ qa/ mkt/ + mã nguồn + CLAUDE.md
 ```
 
@@ -40,6 +41,7 @@ CỔNG: G1, G5, G6                   (cổng đang bật; G5 luôn bật; thêm 
 ĐIỂM TỰ DUYỆT: 80                  (dùng khi G1 tắt)
 T0: bỏ qua                         (bỏ qua | chạy trước)
 SCOUT_MỖI: 7                       (ngày)
+SCOUT_TỰ_XOAY: 3                   (số vòng scout 0 KEEP liền nhau điều phối tự đổi ngách/nước chạy tiếp trước khi hỏi anh; 0 = luôn hỏi)
 GIỜ_BÁO_CÁO: 08
 TICK_MAX_GAP_HOURS: 6
 MAX_JOB_HOURS: 12
@@ -51,7 +53,7 @@ BUNDLE_PREFIX: io.izisoft
 GITHUB_OWNER: lehongphuong
 REPO_APP: private                  (private | không tạo repo từ xa)
 ```
-`company.sh` đọc các dòng `KHÓA: giá trị`; phần trong ngoặc sau hai dấu cách là chú thích.
+`company.sh` đọc các dòng `KHÓA: giá trị`; phần trong ngoặc ở cuối dòng là chú thích, và giá trị chỉ là một cặp ngoặc (`(trống)`) được đọc là trống. Dòng không dùng thì để trống sau dấu hai chấm hoặc ghi `(trống)`, đừng ghi chữ khác.
 
 ## company/STATE.md
 ```
