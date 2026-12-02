@@ -18,6 +18,8 @@
 #   company.sh kick                     gọi một lượt điều phối ngay (chạy nền)
 #   company.sh pause [ai] | resume [ai] tạm dừng / cho công ty chạy tiếp
 #   company.sh answer <mã> <trả lời…>   ghi dòng `→ Trả lời:` dưới mục INBOX
+#   company.sh hq start|stop|status|open|url|serve   Trụ sở: trang web theo dõi và điều khiển công ty
+#   company.sh office <slug>            mở văn phòng pixel của izi-team cho một app
 #   company.sh install-cron [phút] | uninstall-cron
 #   company.sh notify "<nội dung>"      gửi Lark (LARK_WEBHOOK_URL trong file bí mật); không có thì bỏ qua
 #   company.sh secret-keys | secret-has KEY | secret-get KEY
@@ -525,6 +527,7 @@ cmd_live() {
   if launchctl list 2>/dev/null | grep -q "$label"; then printf '   lịch tự động: BẬT'; else printf '   lịch tự động: TẮT (bật: bash company/bin/company.sh install-cron)'; fi
   last=$(tail -1 "$C/runs/cron.log" 2>/dev/null | cut -c1-110); [ -n "$last" ] && printf ' · lượt gần nhất: %s' "$last"
   printf '\n'
+  if hq_running; then printf '   trụ sở: http://127.0.0.1:%s/\n' "$(hq_port)"; else echo "   trụ sở: tắt (bật: bash company/bin/company.sh hq start)"; fi
   if [ -n "$(cfg CHROME_PROFILE_DIR "")" ]; then
     printf '   trình duyệt: profile "%s"' "$(cfg CHROME_PROFILE_DIR)"
     [ -n "$(cfg CHROME_DEVICE_ID "")" ] || printf ' · CHƯA GHÉP (chạy /company-setup accounts)'
@@ -641,43 +644,203 @@ cmd_kick() { # gọi một lượt điều phối ngay, chạy nền (Trụ sở
   echo "ĐÃ GỌI LƯỢT ĐIỀU PHỐI"
 }
 
-cmd_install_cron() {
-  local mins="${1:-30}" label plist self
-  self="$C/bin/company.sh"
-  [ -f "$self" ] || die "chưa có $self — chạy /company-setup (hoặc company.sh init) trước"
-  label="io.izisoft.company.$(basename "$ROOT" | tr -c 'A-Za-z0-9\n' '-')"
-  if [ "$(uname)" = Darwin ]; then
-    plist="$HOME/Library/LaunchAgents/$label.plist"; mkdir -p "$(dirname "$plist")"
-    cat > "$plist" <<EOF
+# ---------- Trụ sở (HQ): hq.py phục vụ trang hq.html ở 127.0.0.1 ----------
+LAUNCHCTL="${IZI_LAUNCHCTL:-launchctl}"   # test thay bằng script giả để không đụng launchd thật
+cron_label() { printf 'io.izisoft.company.%s' "$(basename "$ROOT" | tr -c 'A-Za-z0-9\n' '-')"; }
+hq_port_cfg() { local p; p=$(cfg HQ_PORT 7710); case "$p" in ''|*[!0-9]*) p=7710 ;; esac; printf '%s' "$p"; }
+hq_port() { local p; p=$(cat "$J/hq.port" 2>/dev/null); case "$p" in ''|*[!0-9]*) p=$(hq_port_cfg) ;; esac; printf '%s' "$p"; }
+hq_ping() { curl -s -m 2 "http://127.0.0.1:$1/api/ping" 2>/dev/null | grep -qE '"ok"[[:space:]]*:[[:space:]]*true'; }
+# hq_pid — pid trong hq.pid nếu tiến trình còn sống VÀ đúng là Trụ sở (pid cũ có thể đã thuộc chương trình khác)
+hq_pid() {
+  local pid; pid=$(cat "$J/hq.pid" 2>/dev/null)
+  case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+  kill -0 "$pid" 2>/dev/null && ps -p "$pid" -o command= 2>/dev/null | grep -qE 'hq\.py|hq serve' && printf '%s' "$pid"
+}
+hq_running() { hq_pid >/dev/null && hq_ping "$(hq_port)"; }
+hq_free_port() { # cổng trống đầu tiên từ $1 (thử tối đa +20)
+  local p="$1" i=0
+  while [ $i -le 20 ]; do
+    python3 -c 'import socket,sys
+s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("127.0.0.1", int(sys.argv[1])))' "$((p+i))" 2>/dev/null && { printf '%s' "$((p+i))"; return 0; }
+    i=$((i+1))
+  done
+  return 1
+}
+hq_token() { # $J/hq.token: 32 hex, quyền 600 — không bao giờ in ra
+  if [ -s "$J/hq.token" ]; then chmod 600 "$J/hq.token"; return 0; fi
+  local t; t=$(od -An -tx1 -N16 /dev/urandom 2>/dev/null | tr -d ' \n')
+  [ ${#t} = 32 ] || t=$(python3 -c 'import secrets;print(secrets.token_hex(16))')
+  ( umask 077; printf '%s' "$t" > "$J/.hq.token.tmp.$$" ) && mv -f "$J/.hq.token.tmp.$$" "$J/hq.token"
+  chmod 600 "$J/hq.token"
+}
+hq_need() {
+  command -v python3 >/dev/null 2>&1 || { echo "thiếu python3 — Trụ sở cần python3 (xcode-select --install hoặc brew install python)"; exit 1; }
+  [ -f "$C/bin/hq.py" ] || { echo "thiếu company/bin/hq.py — chạy /company-setup check"; exit 1; }
+}
+hq_kill() { # tắt Trụ sở đang chạy (nếu có); trả 0 khi đã tắt một tiến trình
+  local pid i=0
+  pid=$(hq_pid) || { rm -f "$J/hq.pid"; return 1; }
+  kill -TERM "$pid" 2>/dev/null
+  while kill -0 "$pid" 2>/dev/null && [ $i -lt 25 ]; do sleep 0.2; i=$((i+1)); done
+  kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null
+  rm -f "$J/hq.pid"; return 0
+}
+hq_start() { # in dòng `TRỤ SỞ: …` (hợp đồng với skill) hoặc báo không lên
+  local p pid i=0
+  hq_need
+  if hq_pid >/dev/null; then
+    # đang chạy (có thể vừa được launchd bật lại): chờ nó trả lời một lúc trước khi kết luận là treo
+    while [ $i -lt 25 ]; do hq_ping "$(hq_port)" && { echo "TRỤ SỞ: http://127.0.0.1:$(hq_port)/"; return 0; }; sleep 0.2; i=$((i+1)); done
+    hq_kill
+  fi
+  hq_token
+  p=$(hq_free_port "$(hq_port_cfg)") || { echo "TRỤ SỞ KHÔNG LÊN — xem company/runs/hq.log"; exit 1; }
+  mkdir -p "$C/runs"
+  ( cd "$ROOT" && IZI_COMPANY_ROOT="$ROOT" exec nohup bash "$SELF" hq serve --port "$p" ) >> "$C/runs/hq.log" 2>&1 </dev/null &
+  pid=$!; i=0
+  while [ $i -lt 25 ]; do
+    hq_ping "$p" && { echo "TRỤ SỞ: http://127.0.0.1:$p/"; return 0; }
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.2; i=$((i+1))
+  done
+  kill -TERM "$pid" 2>/dev/null
+  echo "TRỤ SỞ KHÔNG LÊN — xem company/runs/hq.log"; exit 1
+}
+
+cmd_hq() {
+  local sub="${1:-status}" p url
+  case "$sub" in
+    serve) # launchd (KeepAlive) và `hq start` gọi; chạy tiền cảnh
+      hq_need
+      p=""; [ "${2:-}" = "--port" ] && p="${3:-}"
+      case "$p" in *[!0-9]*) die "cổng sai: $p" ;; esac
+      [ -n "$p" ] || p=$(hq_free_port "$(hq_port_cfg)") || die "không còn cổng trống từ $(hq_port_cfg)"
+      hq_token
+      echo "$p" | write_atomic "$J/hq.port"; echo "$$" | write_atomic "$J/hq.pid"
+      exec python3 "$C/bin/hq.py" --root "$ROOT" --port "$p" ;;
+    start) hq_start ;;
+    open)
+      url=$(hq_start) || { printf '%s\n' "$url"; exit 1; }
+      printf '%s\n' "$url"; url=${url#TRỤ SỞ: }
+      if [ "$(uname)" = Darwin ]; then open "$url" 2>/dev/null; else xdg-open "$url" >/dev/null 2>&1; fi
+      return 0 ;;
+    stop)
+      if hq_kill; then echo "đã tắt Trụ sở"; else echo "Trụ sở vốn đang tắt"; fi
+      [ -f "$HOME/Library/LaunchAgents/$(cron_label).hq.plist" ] && echo "launchd sẽ bật lại; gỡ hẳn: company.sh uninstall-cron"
+      return 0 ;;
+    status) if hq_running; then echo "đang chạy · http://127.0.0.1:$(hq_port)/"; else echo "tắt"; fi ;;
+    url) echo "http://127.0.0.1:$(hq_port)/" ;;
+    *) die "dùng: hq start|stop|status|open|url|serve" ;;
+  esac
+}
+
+# ---------- văn phòng pixel của izi-team ----------
+cmd_office() {
+  local want="${1:-}" dir off cands out url
+  [ -n "$want" ] || die "dùng: office <slug>"
+  dir=$(apps | awk -F'|' -v s="$want" '$1==s { print $5; exit }')
+  if [ -z "$dir" ] || [ ! -d "$dir/qa" ]; then echo "app $want chưa có văn phòng (chưa có qa/)"; exit 1; fi
+  off="${IZI_TEAM_OFFICE:-}"
+  if [ -z "$off" ]; then
+    cands=$(ls -d "$HOME"/.claude/plugins/cache/*/izi-team/*/scripts/office.sh 2>/dev/null)
+    off=$(printf '%s\n' "$cands" | sort -V 2>/dev/null | tail -1)
+    [ -n "$off" ] || off=$(printf '%s\n' "$cands" | sort | tail -1)
+  fi
+  if [ -z "$off" ] || [ ! -f "$off" ]; then echo "chưa cài izi-team"; exit 1; fi
+  # ghi ra file (không dùng $(…)): office.sh để server nền chạy tiếp, giữ ống ra sẽ làm treo
+  out="$J/.office.$$"
+  ( cd "$dir" && OFFICE_NO_OPEN=1 bash "$off" start ) > "$out" 2>&1 </dev/null
+  url=$(grep -oE 'https?://[^[:space:]]+' "$out" | head -1)
+  if [ -z "$url" ]; then cat "$out"; rm -f "$out"; echo "không lấy được link văn phòng của $want"; exit 1; fi
+  rm -f "$out"; echo "VĂN PHÒNG: $url"
+}
+
+# ---------- lịch tự động (launchd) ----------
+plist_env() { printf '  <key>EnvironmentVariables</key><dict><key>PATH</key><string>%s</string><key>HOME</key><string>%s</string><key>LANG</key><string>en_US.UTF-8</string></dict>\n' "$PATH" "$HOME"; }
+tick_plist() { # LABEL SELF PHÚT
+  cat <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>Label</key><string>$label</string>
-  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$self</string><string>tick</string></array>
+  <key>Label</key><string>$1</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$2</string><string>tick</string></array>
   <key>WorkingDirectory</key><string>$ROOT</string>
-  <key>StartInterval</key><integer>$((mins*60))</integer>
+  <key>StartInterval</key><integer>$(($3*60))</integer>
   <key>RunAtLoad</key><true/>
-  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$PATH</string><key>HOME</key><string>$HOME</string><key>LANG</key><string>en_US.UTF-8</string></dict>
+$(plist_env)
   <key>StandardOutPath</key><string>$C/runs/cron.log</string>
   <key>StandardErrorPath</key><string>$C/runs/cron.log</string>
 </dict></plist>
 EOF
-    launchctl bootout "gui/$(id -u)/$label" 2>/dev/null
-    launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null || launchctl load -w "$plist"
+}
+hq_plist() { # LABEL SELF — Trụ sở luôn bật: launchd bật lại khi chết hoặc sau khi khởi động máy
+  cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$1</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$2</string><string>hq</string><string>serve</string></array>
+  <key>WorkingDirectory</key><string>$ROOT</string>
+  <key>KeepAlive</key><true/>
+  <key>RunAtLoad</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+$(plist_env)
+  <key>StandardOutPath</key><string>$C/runs/hq.log</string>
+  <key>StandardErrorPath</key><string>$C/runs/hq.log</string>
+</dict></plist>
+EOF
+}
+la_load() { # LABEL PLIST
+  "$LAUNCHCTL" bootout "gui/$(id -u)/$1" 2>/dev/null
+  "$LAUNCHCTL" bootstrap "gui/$(id -u)" "$2" 2>/dev/null || "$LAUNCHCTL" load -w "$2"
+}
+
+cmd_install_cron() {
+  local mins="${1:-30}" label plist hqplist self p i=0
+  case "$mins" in ''|*[!0-9]*) die "số phút sai: $mins" ;; esac
+  self="$C/bin/company.sh"
+  [ -f "$self" ] || die "chưa có $self — chạy /company-setup (hoặc company.sh init) trước"
+  label=$(cron_label)
+  echo "$mins" | write_atomic "$J/.cron-interval"
+  mkdir -p "$C/runs"
+  if [ "$(uname)" = Darwin ]; then
+    plist="$HOME/Library/LaunchAgents/$label.plist"; hqplist="$HOME/Library/LaunchAgents/$label.hq.plist"; mkdir -p "$(dirname "$plist")"
+    tick_plist "$label" "$self" "$mins" > "$plist"
+    la_load "$label" "$plist"
     echo "đã cài launchd $label: mỗi $mins phút chạy company.sh tick · log company/runs/cron.log"
+    if [ "$(cfg HQ "")" = "tắt" ]; then
+      "$LAUNCHCTL" bootout "gui/$(id -u)/$label.hq" 2>/dev/null; rm -f "$hqplist"
+      echo "Trụ sở: không cài (CONFIG có HQ: tắt)"
+    elif [ ! -f "$C/bin/hq.py" ]; then
+      echo "Trụ sở: chưa cài (thiếu company/bin/hq.py — chạy /company-setup check)"
+    else
+      hq_kill >/dev/null   # bản bật tay (hq start) nhường chỗ cho launchd: chỉ giữ một server
+      hq_plist "$label.hq" "$self" > "$hqplist"
+      la_load "$label.hq" "$hqplist"
+      while [ $i -lt 15 ] && ! hq_running; do sleep 0.2; i=$((i+1)); done
+      if hq_running; then p=$(hq_port); else p=$(hq_port_cfg); fi
+      echo "Trụ sở: http://127.0.0.1:$p/ (luôn bật)"
+    fi
     echo "gỡ: bash company/bin/company.sh uninstall-cron"
   else
     echo "Thêm dòng sau vào crontab (crontab -e):"
     echo "*/$mins * * * * cd \"$ROOT\" && PATH=\"$PATH\" /bin/bash \"$self\" tick >> \"$C/runs/cron.log\" 2>&1"
+    echo "Trụ sở: bật tay bằng bash company/bin/company.sh hq start"
   fi
 }
 
 cmd_uninstall_cron() {
-  local label plist
-  label="io.izisoft.company.$(basename "$ROOT" | tr -c 'A-Za-z0-9\n' '-')"
-  plist="$HOME/Library/LaunchAgents/$label.plist"
-  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null
-  rm -f "$plist"; echo "đã gỡ $label"
+  local label plist hqplist
+  label=$(cron_label)
+  plist="$HOME/Library/LaunchAgents/$label.plist"; hqplist="$HOME/Library/LaunchAgents/$label.hq.plist"
+  "$LAUNCHCTL" bootout "gui/$(id -u)/$label" 2>/dev/null
+  rm -f "$plist" "$J/.cron-interval"; echo "đã gỡ $label"
+  if [ -f "$hqplist" ]; then
+    "$LAUNCHCTL" bootout "gui/$(id -u)/$label.hq" 2>/dev/null
+    rm -f "$hqplist"; echo "đã gỡ $label.hq (Trụ sở tắt; bật tay: bash company/bin/company.sh hq start)"
+  fi
+  return 0
 }
 
 # ---------- bí mật ----------
@@ -759,6 +922,13 @@ cmd_init() {
   mkdir -p "$C/reports" "$C/apps" "$C/runs" "$C/bin" "$J" "$root/lab" "$root/apps"
   # chép qua file tạm rồi mv: không ghi đè lên script đang được launchd chạy dở
   if [ "$0" -ef "$C/bin/company.sh" ]; then :; else cp "$0" "$C/bin/.company.sh.new" 2>/dev/null && chmod +x "$C/bin/.company.sh.new" && mv -f "$C/bin/.company.sh.new" "$C/bin/company.sh"; fi
+  # Trụ sở: hq.py + hq.html nằm cạnh script nguồn (thư mục plugin); boss-msg.sh không chép (hook chạy từ plugin)
+  local src f; src=$(dirname "$SELF")
+  for f in hq.py hq.html; do
+    [ -f "$src/$f" ] || continue
+    [ "$src/$f" -ef "$C/bin/$f" ] && continue
+    cp "$src/$f" "$C/bin/.$f.new" 2>/dev/null && mv -f "$C/bin/.$f.new" "$C/bin/$f"
+  done
   orders_init
   [ -f "$C/STATE.md" ] || printf 'STATUS: PAUSED\nBẮT ĐẦU: %s\nLượt gần nhất: (chưa chạy)\n\n## Việc kế tiếp\n- chạy /company-setup cho xong rồi gõ /company\n\n## Nhật ký\n' "$TODAY" > "$C/STATE.md"
   [ -f "$C/PORTFOLIO.md" ] || printf '# Danh mục app\n\n| App | IDEA | Giai đoạn | Marketing | Thư mục | Phát hành | Việc kế tiếp | Cập nhật |\n|---|---|---|---|---|---|---|---|\n' > "$C/PORTFOLIO.md"
@@ -815,6 +985,8 @@ case "$CMD" in
   kick) cmd_kick ;;
   pause|resume) cmd_pause_resume "$CMD" "${*:-anh}" ;;
   answer) cmd_answer "$@" ;;
+  hq) cmd_hq "$@" ;;
+  office) cmd_office "${1:-}" ;;
   install-cron) cmd_install_cron "${1:-30}" ;;
   uninstall-cron) cmd_uninstall_cron ;;
   preflight) cmd_preflight ;;
