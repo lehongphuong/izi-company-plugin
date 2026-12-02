@@ -293,6 +293,33 @@ dialog::backdrop{background:rgba(5,7,10,.65)}
 .panel.need{background:#2A2213;border-color:#5C4A1E}
 .panel.need .kv dt{color:#E2C98F}
 
+/* ---------- Chi tiết mục chờ ---------- */
+.rec{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;padding:14px 16px;border-radius:10px;background:var(--card);border:1px solid #4A3D1C}
+.rec h2{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#F5C76A}
+.rec .rt{flex:1 1 400px;color:#D5DBE6;min-width:0;overflow-wrap:anywhere}
+.rec code{font-family:var(--mono);font-size:.92em;background:var(--chip);padding:0 5px;border-radius:4px}
+.ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:16px}
+.idea{border-radius:14px;padding:18px;gap:14px}
+.idea.is-rec{border-color:#5C4A1E}
+.iname{font-size:20px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.ipitch{margin-top:4px;color:var(--ink2)}
+.score{display:flex;flex-direction:column;gap:4px}
+.score .sr1{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--muted)}
+.score .sr1 b{font-size:16px;color:var(--ink)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;border-radius:3px}
+.idl{grid-template-columns:minmax(110px,132px) minmax(0,1fr);gap:8px 12px}
+.idl dt.neg{color:#F8A5A5}
+.idl dd.neg{color:#FBD3D3}
+.vb{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:5px}
+.v-ok{background:#132219;color:#86EFAC}
+.v-bad{background:#2A1515;color:#FBC4C4}
+.v-warn{background:#2A2213;color:var(--amber-ink)}
+.v-info{background:#141D30;color:#C9D8FF}
+.v-none{background:var(--chip);color:var(--ink2)}
+.report{font-size:14px}
+.report .md-h:first-child{font-size:20px;margin-top:0}
+
 /* ---------- hẹp ---------- */
 @media (max-width:720px){
   .top{padding:12px 16px;gap:10px 12px}
@@ -1301,20 +1328,229 @@ function JobView(name) {
     },
   };
 }
-/* @@INBOXVIEW@@ */
+/* =====================================================================
+   MÀN CHI TIẾT MỤC CHỜ (#/inbox/<mã>)
+   ===================================================================== */
+function verdictCls(v) {
+  v = String(v || '').toUpperCase();
+  if (/KHÔNG ĐỦ/.test(v)) return 'v-bad';
+  if (/ĐỦ ĐỂ BUILD/.test(v)) return 'v-ok';
+  if (/TRẢ PHÍ/.test(v)) return 'v-warn';
+  if (/CẦN TEST/.test(v)) return 'v-info';
+  return 'v-none';
+}
+function criticCls(v) { v = String(v || '').toUpperCase(); return v === 'KEEP' ? 'v-ok' : v === 'KILL' ? 'v-bad' : v === 'PARK' ? 'v-warn' : 'v-none'; }
+
 function InboxView(id) {
-  const el = h('div', null, h('header', { class: 'top' }, h('a', { class: 'crumb', href: '#/' }, '← Trụ sở')),
-    h('div', { class: 'wrap' }, h('p', { class: 'empty', text: 'Mục chờ ' + id + ' — đang làm.' })));
+  const top = h('header', { class: 'top' });
+  const body = h('div', { class: 'wrap' }, h('p', { class: 'empty', text: 'Đang tải ' + id + '…' }));
+  const el = h('div', null, top, body);
+  let data = null, gone = false, built = false, sel = null;
+  const draftKey = 'reply:' + id;
+  let bandBox, recBox, ideasBox, bodyBox, optsBox, ta, confirmSlot, sendSlot;
+
+  async function load() {
+    // state đã cho biết mục không còn mở → khỏi gọi (tránh 404 vô ích)
+    if (S.state && !(S.state.inbox || []).some((i) => i.id === id)) { data = null; gone = true; update(); return; }
+    try {
+      const d = await getJSON('/api/inbox/' + encodeURIComponent(id));
+      data = d; gone = false;
+    } catch (e) {
+      if (e.status === 404) { data = null; gone = true; }
+    }
+    update();
+  }
+  load();
+  const timer = setInterval(() => { if (!document.hidden) load(); }, 5000);
+
+  function build() {
+    built = true;
+    bandBox = h('div', { class: 'sec' });
+    recBox = h('section', { class: 'rec', 'aria-labelledby': 'h-rec' });
+    ideasBox = h('div', { class: 'ideas' });
+    const bodyP = panel('Nội dung mục chờ');
+    bodyBox = h('div', { class: 'md' }); bodyP.el.append(bodyBox);
+    const rep = panel('Trả lời', null, 'amber'); rep.head.className = 'sec-h amber';
+    optsBox = h('div', { class: 'opts', role: 'group', 'aria-label': 'Chọn một phương án (không bắt buộc nếu ghi chữ)' });
+    ta = h('textarea', { class: 'textarea', id: 'reply-text', rows: '3', maxlength: '1000', 'data-fk': 'reply',
+      placeholder: 'Ví dụ: b — test 50 USD trong 7 ngày, dừng nếu CPI > 0,4 USD', value: S.ui.drafts[draftKey] || '',
+      oninput: (e) => { S.ui.drafts[draftKey] = e.target.value; } });
+    confirmSlot = h('div');
+    sendSlot = h('div', { class: 'opts' });
+    add(rep.el, [
+      h('p', { class: 'muted', style: 'font-size:13px;margin-top:-6px', text: 'Chọn một phương án, ghi thêm lý do hoặc số tiền nếu cần. Ghi vào INBOX dòng "→ Trả lời:" rồi điều phối chạy lượt ngay.' }),
+      optsBox,
+      h('label', { for: 'reply-text', class: 'lbl', text: 'Trả lời khác / lý do (tối đa 1000 ký tự)' }), ta, sendSlot, confirmSlot]);
+    const hint = h('p', { class: 'src mono wrapany' });
+    rep.el.append(hint);
+    rep._hint = hint;
+    body.replaceChildren(bandBox, recBox, ideasBox, h('div', { class: 'cols' },
+      h('main', { class: 'main', id: 'main' }, bodyP.el), h('aside', { class: 'side wide' }, rep.el)));
+    build.rep = rep;
+  }
+
+  function composed() {
+    const t = (ta.value || '').replace(/\s+/g, ' ').trim();
+    if (sel && t) return sel + ' — ' + t;
+    return sel || t;
+  }
+
+  function update() {
+    const it = data && data.item;
+    const u = uiI(id);
+    const now = nowS();
+    patch(top, { it: it ? [it.id, it.kind, it.title, it.app, it.team, Math.floor((it.age_s || 0) / 60)] : null }, () => [
+      h('a', { class: 'crumb', href: '#/' }, '← Trụ sở'), h('span', { class: 'sep', 'aria-hidden': 'true', text: '/' }),
+      h('span', { class: 'code', style: 'font-size:13px', text: id }),
+      it ? h('h1', { style: 'font-size:16px;font-weight:700;overflow-wrap:anywhere', text: it.title }) : null,
+      it ? h('span', { class: 'top-meta', text: (KIND[it.kind] || it.kind) + ' · App: ' + (it.app || '–') + ' · Team: ' + (it.team || '–') + ' · chờ ' + dur(it.age_s) }) : null,
+    ]);
+    if (!it) {
+      if (gone) {
+        body.replaceChildren(u.sentAt
+          ? h('div', { class: 'band green', role: 'status' }, icon(IC.check, 18, 'var(--green)'), h('strong', { text: 'Đã gửi: ' + u.sentAnswer + '.' }),
+            h('span', { class: 'sub', text: 'Điều phối đã xử lý xong mục ' + id + '.' }), h('a', { href: '#/', text: 'Về Trụ sở →' }))
+          : h('div', { class: 'band amber' }, icon(IC.warn, 18, 'var(--amber)'), h('strong', { text: 'Mục ' + id + ' không còn chờ anh.' }),
+            h('span', { class: 'sub', text: 'Đã xong, hoặc mã không có trong INBOX.' }), h('a', { href: '#/', text: 'Về Trụ sở →' })));
+        built = false;
+      }
+      return;
+    }
+    if (!built) build();
+    const sent = u.sentAt || it.answer != null;
+    patch(bandBox, [sent, u.sentAt ? u.sentAnswer : it.answer], ([s, ans]) => s ? h('div', { class: 'band green', role: 'status' }, icon(IC.check, 18, 'var(--green)'),
+      h('strong', { text: (u.sentAt ? 'Đã gửi: ' : 'Đã trả lời: ') + answerText(it, ans) }),
+      h('span', { class: 'sub', text: u.sentAt ? 'Ghi vào INBOX, điều phối đang chạy lượt.' : 'Chờ điều phối xử lý ở lượt kế.' }),
+      h('a', { href: '#/', text: 'Về Trụ sở →' })) : null);
+    bandBox.hidden = !sent;
+    patch(recBox, it.recommend_text || '', (t) => t ? [h('h2', { id: 'h-rec', text: 'Em khuyên' }), h('span', { class: 'rt' }, inline(t))] : null);
+    recBox.hidden = !it.recommend_text;
+    const recIds = String(it.recommend_text || '');
+    patch(ideasBox, data.ideas || [], (ideas) => ideas.map((d) => {
+      const rec = new RegExp('(^|[^A-Z0-9-])' + d.id.replace(/[-]/g, '\\-') + '(?![0-9])').test(recIds);
+      const score = Math.max(0, Math.min(100, +d.score || 0));
+      return h('article', { class: 'card idea' + (rec ? ' is-rec' : ''), 'aria-label': d.id + ' ' + (d.name || '') },
+        h('div', { class: 'irow' }, h('span', { class: 'mono muted', style: 'font-size:12px', text: d.ref || d.id }),
+          rec ? h('span', { class: 'tag rec', text: 'EM KHUYÊN' }) : null,
+          h('span', { class: 'age', text: (d.status || '') + (d.round ? ' · vòng ' + d.round : '') })),
+        h('div', null, h('h3', { class: 'iname', text: d.name || d.id }), d.pitch ? h('p', { class: 'ipitch', text: d.pitch }) : null),
+        h('div', { class: 'score' },
+          h('div', { class: 'sr1' }, h('span', { text: 'Điểm scout' }), h('b', { text: score + '/100' })),
+          h('div', { class: 'bar', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(score), 'aria-label': 'Điểm scout' },
+            h('span', { style: 'width:' + score + '%;background:' + (rec ? 'var(--amber)' : '#7AA7FF') }))),
+        h('dl', { class: 'kv idl' },
+          h('dt', { text: 'Critic' }), h('dd', null, h('span', { class: 'vb ' + criticCls(d.verdict), text: d.verdict || '—' })),
+          d.against ? [h('dt', { class: 'neg', text: 'Lý do KHÔNG làm' }), h('dd', { class: 'neg', text: d.against })] : null,
+          h('dt', { text: 'Validator' }), h('dd', null, h('span', { class: 'vb ' + verdictCls(d.validation), text: d.validation || 'chưa kiểm chứng' }))),
+        d.card ? h('p', { class: 'src' }, 'Thẻ đầy đủ: ', h('span', { class: 'mono wrapany', text: d.card })) : null);
+    }));
+    ideasBox.hidden = !(data.ideas || []).length;
+    patch(bodyBox, it.body || '', (b) => b ? md(b) : h('p', { class: 'empty', text: '(không có nội dung)' }));
+    build.rep._hint.textContent = it.reply_hint ? 'Lệnh tương đương: ' + it.reply_hint : '';
+
+    const busy = S.busy.has('answer:' + id);
+    patch(optsBox, [(it.options || []).map((o) => [o.key, o.label]), it.recommended, sel, sent], () =>
+      (it.options || []).map((o) => {
+        const rec = o.key === it.recommended;
+        return h('button', { class: 'btn opt' + (rec && sel !== o.key ? ' primary' : ''), type: 'button', 'aria-pressed': String(sel === o.key), title: o.label,
+          onclick: () => { sel = sel === o.key ? null : o.key; uiI(id).confirm = null; update(); } },
+          h('span', null, h('b', { text: o.key + ') ' }), o.label), rec ? h('span', { class: 'ic-rec', text: 'em khuyên' }) : null);
+      }));
+    patch(sendSlot, [busy, !!u.confirm, sent], () => u.confirm ? null : [
+      h('button', { class: 'btn lg primary', type: 'button', onclick: () => {
+        const a = composed();
+        if (!a) { toast(false, 'Chưa có trả lời', 'Chọn một phương án hoặc ghi chữ vào ô.'); ta.focus(); return; }
+        uiI(id).confirm = { answer: a, label: '' }; update(); focusLater('[data-fk="ok:' + id + '"]');
+      } }, sent ? 'Gửi lại trả lời' : 'Gửi trả lời'),
+      sel ? h('button', { class: 'btn lg outline', type: 'button', onclick: () => { sel = null; update(); } }, 'Bỏ chọn') : null]);
+    patch(confirmSlot, [u.confirm, busy], ([c, b]) => c ? confirmBox(id, c, b, () => { uiI(id).confirm = null; update(); }) : null);
+  }
+  return {
+    el,
+    update() {
+      const u = uiI(id);
+      if (u.sentAt && ta && ta.value && !u._cleared) { ta.value = ''; S.ui.drafts[draftKey] = ''; sel = null; u._cleared = true; }
+      if (data && S.state && !(S.state.inbox || []).some((i) => i.id === id)) { data = null; gone = true; }
+      update();
+    },
+    unmount() { clearInterval(timer); },
+  };
+}
+
+/* =====================================================================
+   MÀN BÁO CÁO NGÀY (#/report)
+   ===================================================================== */
+function ReportView() {
+  const top = h('header', { class: 'top' }, h('a', { class: 'crumb', href: '#/' }, '← Trụ sở'), h('span', { class: 'sep', 'aria-hidden': 'true', text: '/' }),
+    h('h1', { style: 'font-size:16px;font-weight:700', text: 'Báo cáo ngày' }));
+  const meta = h('span', { class: 'top-meta mono' }); top.append(meta);
+  const box = h('div', { class: 'md report' }, h('p', { class: 'empty', text: 'Đang tải báo cáo…' }));
+  const el = h('div', null, top, h('div', { class: 'wrap', style: 'max-width:960px' }, h('article', { class: 'panel' }, box)));
+  (async () => {
+    try {
+      const r = await getJSON('/api/file?name=report');
+      meta.textContent = r.path || '';
+      box.replaceChildren(...md(r.text || '(trống)'));
+    } catch (e) {
+      box.replaceChildren(h('p', { class: 'empty', text: e.status === 404 ? 'Chưa có báo cáo ngày nào.' : 'Không đọc được báo cáo (' + e.message + ').' }));
+    }
+  })();
   return { el, update() {} };
 }
-function ReportView() { return InboxView('report'); }
-function notifyOnState() {}
-function askNotif() {}
+
+/* =====================================================================
+   THÔNG BÁO: tiêu đề tab, favicon, Notification API
+   ===================================================================== */
+function faviconURL(alert) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    + '<rect x="3" y="3" width="58" height="58" rx="14" fill="#1A1F2A" stroke="#343B4C" stroke-width="3"/>'
+    + '<text x="30" y="42" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="800" text-anchor="middle" fill="#E8ECF4">IZ</text>'
+    + (alert ? '<circle cx="50" cy="14" r="12" fill="#F5B544" stroke="#0F1218" stroke-width="4"/>' : '')
+    + '</svg>';
+  return 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
 function titleAndIcon() {
   const st = S.state; if (!st) return;
-  document.title = 'Trụ sở · ' + ((st.company || {}).name || '');
+  const n = (st.inbox || []).length;
+  const name = (st.company || {}).name || 'công ty';
+  document.title = (n > 0 ? '(' + n + ') ' : '') + 'Trụ sở · ' + name;
+  const alert = n > 0;
+  if (S.favAlert !== alert) { S.favAlert = alert; $('#favicon').href = faviconURL(alert); }
 }
-/* @@END@@ */
+function askNotif() {
+  if (!('Notification' in window)) return;
+  Notification.requestPermission().then((p) => {
+    toast(p === 'granted', p === 'granted' ? 'Đã bật thông báo' : 'Chưa bật được thông báo',
+      p === 'granted' ? 'Trụ sở báo khi có mục chờ mới hoặc có việc chết.' : 'Trình duyệt đã chặn; bật lại trong cài đặt trang.');
+    rerender();
+  });
+}
+function notify(title, body, hash) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const n = new Notification(title, { body: cut(body, 180), tag: hash, icon: faviconURL(true) });
+    n.onclick = () => { window.focus(); location.hash = hash; n.close(); };
+  } catch (e) { /* một số trình duyệt chỉ cho thông báo qua service worker */ }
+}
+function notifyOnState() {
+  const st = S.state;
+  const ids = (st.inbox || []).map((i) => i.id);
+  if (S.seenInbox) {
+    const fresh = (st.inbox || []).filter((i) => !S.seenInbox.has(i.id));
+    if (fresh.length) notify('Công ty chờ anh: ' + fresh.map((i) => i.id).join(', '), fresh.map((i) => i.title).join(' · '), '#/inbox/' + encodeURIComponent(fresh[0].id));
+  }
+  S.seenInbox = new Set(ids);
+  const cur = {};
+  for (const j of st.jobs || []) cur[j.name] = j.status;
+  if (S.prevJobs) {
+    for (const j of st.jobs || []) {
+      if (dead(j) && S.prevJobs[j.name] && S.prevJobs[j.name] !== 'EXITED')
+        notify('Việc chết: ' + j.name + ' (mã ' + j.exit + ')', stripDash(j.state && (j.state.reason || j.state.last_log)) || 'Xem log ở Trụ sở.', jobHref(j.name));
+    }
+  }
+  S.prevJobs = cur;
+}
+
 
 /* ---------- định tuyến ---------- */
 function parseRoute() {
