@@ -44,6 +44,12 @@ Thêm biến khác tuỳ ý (`REDDIT_USERNAME`, `PRODUCTHUNT_…`): team con nh�
 
 ## D. Đăng nhập một lần trong Chrome
 
+**Profile riêng của công ty.** Agent không dùng profile Chrome cá nhân của anh. Setup tạo một profile riêng (`CHROME_PROFILE_DIR`, mặc định `izi-<tên workspace>`), anh đăng nhập mọi tài khoản dưới đây vào đó. Ghép một lần:
+1. `bash company/bin/company.sh chrome https://claude.ai/chrome` mở profile (Chrome tự tạo nếu chưa có).
+2. Trong cửa sổ đó anh cài extension Claude, đăng nhập claude.ai bằng đúng tài khoản đang chạy Claude Code, đặt tên trình duyệt (ví dụ `izi-company`).
+3. Setup gọi `list_connected_browsers`, hỏi anh trình duyệt nào là của công ty (AskUserQuestion, không tự chọn), gọi `select_browser`, ghi deviceId vào dòng `CHROME_DEVICE_ID` của CONFIG và dòng `Trình duyệt:` trong `CLAUDE.md` của mọi lab và app.
+Profile này phải đang mở khi team con cần web; `company.sh run` tự mở lại nếu Chrome tắt hẳn, và `company.sh live` báo khi Chrome đang tắt.
+
 Mở lần lượt, anh đăng nhập, setup kiểm lại bằng cách đọc tên tài khoản trên trang:
 
 Gmail công ty · App Store Connect · Google Play Console · Firebase Console · AdMob hoặc RevenueCat (theo track) · Post for Me dashboard · Facebook (Page của công ty) · TikTok · YouTube Studio · Threads/Instagram · X · Zalo OA (thị trường VN) · Sensor Tower hoặc AppMagic · Reddit, Product Hunt (thị trường global).

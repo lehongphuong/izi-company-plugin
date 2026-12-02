@@ -8,6 +8,7 @@
 #   company.sh preflight                kiểm công cụ, plugin, tài khoản (✓/✗) — không in giá trị
 #   company.sh status [--stable]        ảnh chụp gọn: việc đang chạy, lab, từng app
 #   company.sh live | watch [giây]     màn hình cho người xem: team nào đang chạy, agent nào đang làm, việc gì chờ anh
+#   company.sh chrome [url…]          mở profile Chrome riêng của công ty (CHROME_PROFILE_DIR trong CONFIG) để anh đăng nhập
 #   company.sh digest <app>             số liệu chi tiết một app cho báo cáo ngày
 #   company.sh run <app>.<việc> <thư mục> <prompt>     mở một team con chạy nền (claude -p)
 #   company.sh ps | stop <job|all> | reap
@@ -87,6 +88,25 @@ ago() { # giây → "2h14m"
   if [ "$s" -lt 3600 ]; then printf '%dm' $((s/60)); elif [ "$s" -lt 172800 ]; then printf '%dh%02dm' $((s/3600)) $(((s%3600)/60)); else printf '%dd' $((s/86400)); fi
 }
 
+# ---------- trình duyệt riêng của công ty ----------
+# Công ty dùng MỘT profile Chrome riêng (không đụng profile cá nhân): anh đăng nhập mọi tài khoản vào đó một lần,
+# team con chọn đúng trình duyệt đó bằng CHROME_DEVICE_ID (mã extension Claude của profile, lấy lúc setup).
+chrome_open() { # [-g] [url…] — mở profile công ty; -g = mở nền, không giành cửa sổ
+  local bg="" dir; dir=$(cfg CHROME_PROFILE_DIR "")
+  [ "${1:-}" = "-g" ] && { bg="-g"; shift; }
+  [ -n "$dir" ] || return 1
+  [ -d "/Applications/Google Chrome.app" ] || return 1
+  # shellcheck disable=SC2086
+  open $bg -na "Google Chrome" --args --profile-directory="$dir" "$@" 2>/dev/null
+}
+cmd_chrome() {
+  local dir; dir=$(cfg CHROME_PROFILE_DIR "")
+  [ -n "$dir" ] || die "chưa có dòng CHROME_PROFILE_DIR trong company/CONFIG.md — chạy /company-setup accounts"
+  chrome_open "$@" || die "không mở được Google Chrome"
+  echo "đã mở Chrome profile \"$dir\" — đăng nhập các tài khoản của công ty trong cửa sổ này"
+  [ -n "$(cfg CHROME_DEVICE_ID "")" ] || echo "chưa có CHROME_DEVICE_ID: cài extension Claude trong profile này, đăng nhập claude.ai, rồi chạy /company-setup accounts để ghép"
+}
+
 # ---------- việc chạy nền ----------
 job_field() { grep -m1 -E "^$2=" "$J/$1.job" 2>/dev/null | cut -d= -f2-; }
 job_alive() { local pid; pid=$(job_field "$1" pid); [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; }
@@ -132,6 +152,11 @@ cmd_run() {
   flags=$(cfg CHILD_FLAGS "")
   model=$(cfg CHILD_MODEL "")
   [ -n "$model" ] && flags="$flags --model $model"
+  # có profile Chrome riêng: bật Claude in Chrome cho phiên con, và mở lại Chrome nếu nó đang tắt hẳn (sau khi khởi động lại máy)
+  if [ -n "$(cfg CHROME_DEVICE_ID "")" ]; then
+    case " $flags " in *" --chrome "*|*" --no-chrome "*) ;; *) flags="$flags --chrome" ;; esac
+    pgrep -x "Google Chrome" >/dev/null 2>&1 || chrome_open -g
+  fi
   sec=$(secrets_path)
   mkdir -p "$C/runs/$TODAY"
   log="$C/runs/$TODAY/$name-$(date +%H%M).log"
@@ -293,6 +318,11 @@ cmd_live() {
   if launchctl list 2>/dev/null | grep -q "$label"; then printf '   lịch tự động: BẬT'; else printf '   lịch tự động: TẮT (bật: bash company/bin/company.sh install-cron)'; fi
   last=$(tail -1 "$C/runs/cron.log" 2>/dev/null | cut -c1-110); [ -n "$last" ] && printf ' · lượt gần nhất: %s' "$last"
   printf '\n'
+  if [ -n "$(cfg CHROME_PROFILE_DIR "")" ]; then
+    printf '   trình duyệt: profile "%s"' "$(cfg CHROME_PROFILE_DIR)"
+    [ -n "$(cfg CHROME_DEVICE_ID "")" ] || printf ' · CHƯA GHÉP (chạy /company-setup accounts)'
+    pgrep -x "Google Chrome" >/dev/null 2>&1 && printf ' · Chrome đang mở\n' || printf ' · Chrome ĐANG TẮT (mở: bash company/bin/company.sh chrome)\n'
+  fi
   case "$st" in PAUSED*) echo "   ⏸ công ty đang PAUSED: không lượt nào chạy cho tới khi anh gõ /company resume" ;; esac
 
   echo; echo "▶ ĐANG CHẠY"
@@ -463,6 +493,9 @@ cmd_preflight() {
   chk "edge-tts (giọng đọc video)" edge-tts "pip3 install edge-tts"
   chk firebase firebase "devops không tự tạo dự án Firebase — npm i -g firebase-tools && firebase login"
   [ -d "/Applications/Google Chrome.app" ] && echo "✓ Google Chrome" || echo "✗ Google Chrome — QA web và các việc cần đăng nhập web không chạy được"
+  if [ -n "$(cfg CHROME_PROFILE_DIR "")" ]; then
+    if [ -n "$(cfg CHROME_DEVICE_ID "")" ]; then echo "✓ profile Chrome riêng \"$(cfg CHROME_PROFILE_DIR)\" đã ghép"; else echo "✗ profile Chrome riêng \"$(cfg CHROME_PROFILE_DIR)\" chưa ghép với Claude — /company-setup accounts"; fi
+  else echo "✗ chưa có profile Chrome riêng — agent sẽ dùng profile Chrome mặc định của máy; đặt bằng /company-setup accounts"; fi
   if command -v gh >/dev/null 2>&1; then gh auth status >/dev/null 2>&1 && echo "✓ gh đã đăng nhập" || echo "✗ gh chưa đăng nhập — gh auth login"; fi
   echo "## Plugin"
   local pl; pl=$("$CLAUDE_BIN" plugin list 2>/dev/null || true)
@@ -535,6 +568,7 @@ ROOT=$(find_root) || die "không tìm thấy company/CONFIG.md từ $PWD trở l
 C="$ROOT/company"; J="$C/.jobs"; mkdir -p "$J"
 case "$CMD" in
   status) cmd_status "${1:-}" ;;
+  chrome) cmd_chrome "$@" ;;
   live) cmd_live ;;
   watch) cmd_watch "${1:-5}" ;;
   digest) cmd_digest "${1:-}" ;;
@@ -552,5 +586,5 @@ case "$CMD" in
   secret-get) cmd_secret_get "${1:-}" ;;
   secrets-path) secrets_path; echo ;;
   root) echo "$ROOT" ;;
-  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
