@@ -1,0 +1,3 @@
+{
+  "text": "[07:05:12] company.sh run quanlyhocphi.feedback apps/quanlyhocphi \"/izi-team:team feedback auto\"\n[07:05:14] claude -p --session-id 5c2a7e19-0b4d-4f6a-b8c1-7e3d9a2f1b44 --dangerously-skip-permissions\nVòng feedback ngày 9: đọc PRODUCT_FEEDBACK.md (3 phản hồi mới).\ndevops: khởi động máy ảo Pixel_7 ...\ndevops: emulator-5554 booted (52s)\nqa-mobile: mobile_launch_app io.izisoft.quanlyhocphi\nqa-mobile: lỗi: device emulator-5554 offline\nqa-mobile: thử lại 1/3 ... offline\nqa-mobile: thử lại 2/3 ... offline\nqa-mobile: thử lại 3/3 ... offline\npm: Máy ảo không phản hồi sau 3 lần thử, dừng vòng; ghi qa/STATE.md để lượt sau mở lại.\nError: device emulator-5554 offline\n[07:40:03] EXIT 1"
+}

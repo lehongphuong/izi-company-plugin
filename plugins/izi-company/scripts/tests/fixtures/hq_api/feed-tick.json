@@ -1,0 +1,54 @@
+{
+  "job": "tick",
+  "seq": 6,
+  "events": [
+    {
+      "seq": 1,
+      "ts": 1796259720,
+      "who": "điều phối",
+      "kind": "text",
+      "what": "Lượt 08:02: trạng thái đổi (lab-ads chờ anh, sitestamp.build đợt B1 xong)."
+    },
+    {
+      "seq": 2,
+      "ts": 1796259730,
+      "who": "điều phối",
+      "kind": "tool",
+      "what": "Bash · bash company/bin/company.sh live"
+    },
+    {
+      "seq": 3,
+      "ts": 1796259750,
+      "who": "điều phối",
+      "kind": "tool",
+      "what": "Read · company/INBOX.md"
+    },
+    {
+      "seq": 4,
+      "ts": 1796259780,
+      "who": "điều phối",
+      "kind": "tool",
+      "what": "Bash · bash company/bin/company.sh run sitestamp.build apps/sitestamp ..."
+    },
+    {
+      "seq": 5,
+      "ts": 1796259800,
+      "who": "điều phối",
+      "kind": "tool",
+      "what": "Edit · company/STATE.md"
+    },
+    {
+      "seq": 6,
+      "ts": 1796259815,
+      "who": "điều phối",
+      "kind": "text",
+      "what": "Xong lượt: mở 1 việc (sitestamp.build B2), INBOX thêm H-004."
+    }
+  ],
+  "agents": [],
+  "tokens": {
+    "input": 96000,
+    "output": 7400,
+    "cache_read": 410000
+  }
+}

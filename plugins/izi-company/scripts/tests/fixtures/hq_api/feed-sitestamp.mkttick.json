@@ -1,0 +1,33 @@
+{
+  "job": "sitestamp.mkttick",
+  "seq": 3,
+  "events": [
+    {
+      "seq": 1,
+      "ts": 1796259240,
+      "who": "mkt",
+      "kind": "text",
+      "what": "Tick tuần 1 SiteStamp: đăng bài đã duyệt, đọc bình luận."
+    },
+    {
+      "seq": 2,
+      "ts": 1796259420,
+      "who": "mkt",
+      "kind": "agent_start",
+      "what": "giao publisher: lên lịch 4 bài tuần 1"
+    },
+    {
+      "seq": 3,
+      "ts": 1796259780,
+      "who": "publisher",
+      "kind": "agent_end",
+      "what": "nộp báo cáo: 4 bài đã lên lịch, 1 bài chờ duyệt (chạm giá)"
+    }
+  ],
+  "agents": [],
+  "tokens": {
+    "input": 88000,
+    "output": 9100,
+    "cache_read": 640000
+  }
+}

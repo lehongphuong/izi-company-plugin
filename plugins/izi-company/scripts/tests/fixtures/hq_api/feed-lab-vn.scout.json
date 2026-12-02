@@ -1,0 +1,95 @@
+{
+  "job": "lab-vn.scout",
+  "seq": 10,
+  "events": [
+    {
+      "seq": 1,
+      "ts": 1796258040,
+      "who": "scout",
+      "kind": "text",
+      "what": "Bắt đầu vòng 2026-W49d track vn ở lab-vn. LOẠI THÊM giữ các ngách vn đã KILL ở W49, W49b."
+    },
+    {
+      "seq": 2,
+      "ts": 1796258100,
+      "who": "scout",
+      "kind": "agent_start",
+      "what": "giao trend-scout: quét bảng xếp hạng VN Finance, Productivity, Business"
+    },
+    {
+      "seq": 3,
+      "ts": 1796258700,
+      "who": "trend-scout",
+      "kind": "tool",
+      "what": "WebFetch · https://apps.apple.com/vn/charts/iphone/finance-apps/6015"
+    },
+    {
+      "seq": 4,
+      "ts": 1796259000,
+      "who": "trend-scout",
+      "kind": "tool",
+      "what": "WebSearch · app sổ thu chi hộ kinh doanh 2026"
+    },
+    {
+      "seq": 5,
+      "ts": 1796259720,
+      "who": "trend-scout",
+      "kind": "agent_end",
+      "what": "nộp báo cáo: SIGNALS.md có 4 ngách đề xuất (sổ thu chi hộ kinh doanh, lịch tưới cây, ...)"
+    },
+    {
+      "seq": 6,
+      "ts": 1796259780,
+      "who": "scout",
+      "kind": "agent_start",
+      "what": "giao pain-miner: đọc review 1–3 sao của app sổ thu chi"
+    },
+    {
+      "seq": 7,
+      "ts": 1796259840,
+      "who": "scout",
+      "kind": "agent_start",
+      "what": "giao pain-miner: đọc thảo luận nhóm Facebook hộ kinh doanh"
+    },
+    {
+      "seq": 8,
+      "ts": 1796259960,
+      "who": "pain-miner",
+      "kind": "tool",
+      "what": "WebFetch · https://play.google.com/store/apps/details?id=vn.sotay.thuchi"
+    },
+    {
+      "seq": 9,
+      "ts": 1796260140,
+      "who": "pain-miner#2",
+      "kind": "tool",
+      "what": "WebSearch · \"hộ kinh doanh\" thuế khoán 2026 app ghi sổ"
+    },
+    {
+      "seq": 10,
+      "ts": 1796260320,
+      "who": "pain-miner",
+      "kind": "tool",
+      "what": "Write · lab-vn/scout/PAINS.md"
+    }
+  ],
+  "agents": [
+    {
+      "id": "d10f77",
+      "type": "pain-miner",
+      "desc": "đọc review 1–3 sao của app sổ thu chi",
+      "since": 1796259780
+    },
+    {
+      "id": "e55a02",
+      "type": "pain-miner",
+      "desc": "đọc thảo luận nhóm Facebook hộ kinh doanh",
+      "since": 1796259840
+    }
+  ],
+  "tokens": {
+    "input": 412000,
+    "output": 38100,
+    "cache_read": 5200000
+  }
+}
