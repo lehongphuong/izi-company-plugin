@@ -1,0 +1,64 @@
+{
+  "item": {
+    "id": "G1-003",
+    "kind": "G1",
+    "title": "Chọn ý tưởng ads sau kiểm chứng",
+    "date": "2026-12-02",
+    "app": "(chưa có)",
+    "team": "scout (lab-ads/, track ads)",
+    "body": "- ads:IDEA-001 Acerto na Hora (tính rescisão CLT, br, android) — critic PARK 59đ. Validator: **KHÔNG ĐỦ**. Thuộc `LOẠI THÊM` (\"tính lương/trợ cấp nghỉ việc theo luật lao động\") và br không còn trong THỊ TRƯỜNG ads; dù gỡ hai chỗ đó, giả định lượt tải vẫn GÃY (cụm ≈25k tải/tháng theo số thấp, không app nào chứng minh >100k).\n- ads:IDEA-007 Sade İmsakiye 2027 (lịch giờ Ramazan, tr, android) — critic PARK 60đ. Validator: **CẦN TEST TRẢ PHÍ**. Nhu cầu ĐỨNG, API Diyanet dùng được; doanh thu LUNG LAY: ≈$0,013/lượt cài → $260–650/mùa (20–50k cài). NGÂN SÁCH UA = 0 nên test chưa chạy được.\nChi tiết: lab-ads/scout/handoff/IDEA-00{1,7}/VALIDATION.md\nAnh chọn:\n  a) đi tiếp ads:IDEA-007 → /scout-spec rồi build (bỏ qua test trả phí)\n  b) duyệt ngân sách test trả phí cho ads:IDEA-007 (mục Test trả phí trong VALIDATION.md) rồi mới quyết\n  c) dừng cả hai, chưa mở vòng mới\nEm khuyên: c) hoặc b) — 007 chỉ ~$260–650 mỗi mùa Ramazan, khó đáng 2 tuần dev nếu không có số thật; 001 không nên đi tiếp.\nGhi chú 12-02 23:14: anh vừa đặt NGÂN SÁCH UA 300 USD/tháng → phương án b chạy được; chọn b thì ghi kèm số tiền test và mốc dừng.",
+    "options": [
+      {
+        "key": "a",
+        "label": "đi tiếp ads:IDEA-007 → /scout-spec rồi build (bỏ qua test trả phí)"
+      },
+      {
+        "key": "b",
+        "label": "duyệt ngân sách test trả phí cho ads:IDEA-007 (mục Test trả phí trong VALIDATION.md) rồi mới quyết"
+      },
+      {
+        "key": "c",
+        "label": "dừng cả hai, chưa mở vòng mới"
+      }
+    ],
+    "recommended": "c",
+    "recommend_text": "c) hoặc b) — 007 chỉ ~$260–650 mỗi mùa Ramazan, khó đáng 2 tuần dev nếu không có số thật; 001 không nên đi tiếp.",
+    "reply_hint": "/company approve G1-003 a|b|c   ·   /company reject G1-003 \"lý do\"",
+    "answer": null,
+    "ideas": [
+      "lab-ads:IDEA-001",
+      "lab-ads:IDEA-007"
+    ],
+    "age_s": 116100
+  },
+  "ideas": [
+    {
+      "ref": "lab-ads:IDEA-001",
+      "lab": "lab-ads",
+      "id": "IDEA-001",
+      "name": "Acerto na Hora",
+      "score": 59,
+      "verdict": "PARK",
+      "status": "parked",
+      "round": "W49b",
+      "pitch": "Người lao động Brazil tự tính tiền rescisão, férias và 13º theo CLT trong 30 giây, không cần kế toán.",
+      "against": "Trần doanh thu ≈ $36–620/tháng, khác biệt dễ bị đối thủ chép; br không còn trong THỊ TRƯỜNG ads.",
+      "validation": "KHÔNG ĐỦ",
+      "card": "lab-ads/scout/ideas/IDEA-001-acerto-na-hora.md"
+    },
+    {
+      "ref": "lab-ads:IDEA-007",
+      "lab": "lab-ads",
+      "id": "IDEA-007",
+      "name": "Sade İmsakiye 2027",
+      "score": 60,
+      "verdict": "PARK",
+      "status": "parked",
+      "round": "W49c",
+      "pitch": "Lịch giờ sahur và iftar Ramazan 2027 cho từng quận ở Thổ Nhĩ Kỳ, gọn, không quảng cáo che màn hình.",
+      "against": "Doanh thu theo mùa: ≈$260–650 mỗi mùa Ramazan, 11 tháng còn lại gần như không có lượt cài.",
+      "validation": "CẦN TEST TRẢ PHÍ",
+      "card": "lab-ads/scout/ideas/IDEA-007-sade-imsakiye.md"
+    }
+  ]
+}
