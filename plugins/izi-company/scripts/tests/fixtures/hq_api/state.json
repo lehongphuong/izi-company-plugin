@@ -7,7 +7,8 @@
     "root": "/Volumes/Code/izi-company/company1",
     "workspace": "company1",
     "last_turn": "2026-12-03 08:02 · mở 1 việc · inbox 2 mở (G1-003, H-004)",
-    "last_report": "2026-12-03"
+    "last_report": "2026-12-03",
+    "max_job_hours": 12
   },
   "schedule": {
     "cron": true,

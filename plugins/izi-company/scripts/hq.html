@@ -491,10 +491,12 @@ function jobTone(j) {
   if (j.status === 'STALE') return { cls: 't-human', label: 'Quá hạn' };
   if (j.exit === 0) return { cls: 't-done', label: 'Xong' };
   if (j.exit == null) return { cls: 't-idle', label: 'Đã thoát' };
+  if (j.exit === 143) return { cls: 't-idle', label: 'Đã dừng' };
   return { cls: 't-dead', label: 'Chết · mã ' + j.exit };
 }
 const alive = (j) => j && (j.status === 'RUNNING' || j.status === 'STALE');
-const dead = (j) => j && j.status === 'EXITED' && j.exit != null && j.exit !== 0;
+// 143 = dừng bằng `company.sh stop` (anh bấm Dừng, hoặc điều phối dừng việc quá hạn): không phải việc chết
+const dead = (j) => j && j.status === 'EXITED' && j.exit != null && j.exit !== 0 && j.exit !== 143;
 function pill(cls, label, blink) { return h('span', { class: 'pill ' + cls }, h('span', { class: 'dot' + (blink ? ' blink' : '') }), label); }
 function firstField(st) {
   const f = (st && st.fields) || {};
@@ -1243,7 +1245,7 @@ function JobView(name) {
       tone, name, isTick, office: j && j.office, app: j && j.app, running: alive(j), dead: j && !alive(j), log: j && j.log,
       meta: !j ? '' : isTick
         ? (alive(j) ? 'đang chạy ' + dur(now - j.start) : 'lúc ' + whenS(j.start) + (j.end ? ' · ' + dur(j.end - j.start) : '')) + (j.reason ? ' · lý do: ' + j.reason : '') + (j.exit != null ? ' · mã ' + j.exit : '')
-        : j.team + (j.pid ? ' · pid ' + j.pid : '') + (alive(j) ? ' · đã chạy ' + dur(j.elapsed_s != null ? j.elapsed_s : now - j.start) + ' · hạn 12 giờ'
+        : j.team + (j.pid ? ' · pid ' + j.pid : '') + (alive(j) ? ' · đã chạy ' + dur(j.elapsed_s != null ? j.elapsed_s : now - j.start) + ' · hạn ' + ((S.state && S.state.company && S.state.company.max_job_hours) || 12) + ' giờ'
           : ' · thoát lúc ' + whenS(j.end) + ' · chạy ' + dur((j.end || now) - (j.start || now))) + (j.resumed ? ' · đã chạy tiếp (--resume)' : ''),
       busy: [S.busy.has('office:' + (j && j.app)), S.busy.has('stop:' + name), S.busy.has('restart:' + name)],
     }, (v) => [

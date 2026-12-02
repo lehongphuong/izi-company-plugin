@@ -1062,7 +1062,8 @@ class HQ:
         st = read_lines(os.path.join(self.C, "STATE.md"))
         return {"name": self.cfg("TÊN", os.path.basename(self.root)), "status": kv_lines(st, "STATUS"),
                 "root": self.root, "workspace": os.path.basename(self.root),
-                "last_turn": kv_lines(st, "Lượt gần nhất"), "last_report": kv_lines(st, "Báo cáo gần nhất")}
+                "last_turn": kv_lines(st, "Lượt gần nhất"), "last_report": kv_lines(st, "Báo cáo gần nhất"),
+                "max_job_hours": self.max_hours()}
 
     def launchd_label(self):
         b = os.path.basename(self.root).encode("utf-8")
