@@ -185,7 +185,8 @@ class World:
         f = self.feed_for(name)
         j = self.job(name)
         running = (j and j["status"] in ("RUNNING", "STALE")) or (name == "tick" and self.state["schedule"]["tick"]["running"])
-        if running:
+        if running and time.time() - f.get("_fake_at", 0) >= 3:
+            f["_fake_at"] = time.time()
             team = "tick" if name == "tick" else j["team"]
             lst = self.FAKE.get(team, self.FAKE["izi-team"])
             who, kind, what = lst[self.fake_i % len(lst)]

@@ -20,6 +20,7 @@
   --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{color-scheme:dark;background:var(--bg)}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);-webkit-text-size-adjust:100%;overflow-x:hidden}
 a{color:var(--blue)}a:hover{color:#C9D8FF}
@@ -239,6 +240,58 @@ dialog::backdrop{background:rgba(5,7,10,.65)}
 .drawer .dh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--bar)}
 .drawer .dh h2{font-size:15px;font-weight:700}
 .drawer pre{margin:0;flex:1;overflow:auto;padding:14px 16px;font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:#D5DBE6;background:var(--deep)}
+
+/* ---------- Chi tiết việc ---------- */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat .v{font-size:20px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.stat .s{font-size:12px;color:var(--ink2);overflow-wrap:anywhere}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#86EFAC}
+.live.off{color:var(--muted)}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:#10141B;border:1px solid var(--line2);border-radius:8px;padding:3px}
+.seg button{min-height:32px;padding:0 12px;border-radius:6px;border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:600}
+.seg button[aria-pressed="true"]{background:#2A3142;color:#fff}
+.seg button:hover{color:var(--ink)}
+.feedbox{background:var(--deep);border:1px solid var(--line2);border-radius:8px;max-height:min(70vh,720px);overflow:auto}
+.feed{list-style:none;margin:0;padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-family:var(--mono);font-size:12.5px}
+.feed li{display:flex;flex-wrap:wrap;gap:2px 12px;min-width:0;align-items:baseline}
+.feed .t{color:var(--muted);flex:none}
+.feed .w{flex:none;min-width:84px}
+.feed .k{flex:none;font-size:11px;padding:0 6px;border-radius:4px;background:var(--chip);color:var(--ink2);font-family:var(--sans);font-weight:600}
+.feed .k.agent_start{background:var(--btn);color:#B9C6F5}
+.feed .k.agent_end{background:#132219;color:#86EFAC}
+.feed .k.error{background:#2A1515;color:#FBC4C4}
+.feed .k.msg{background:#3A2E12;color:#F5C76A}
+.feed .k.text{background:#1B2233;color:#C9D2E3}
+.feed .x{color:#D5DBE6;min-width:0;flex:1 1 260px;overflow-wrap:anywhere}
+.feed li.ev-error .x{color:#FBC4C4}
+.feed li.ev-text .x{font-family:var(--sans);font-size:13px}
+.src{font-size:12px;color:var(--muted)}
+.modes{display:flex;flex-direction:column;gap:6px;border:0;margin:0;padding:0;min-width:0}
+.modes legend{font-size:12px;color:var(--muted);padding:0;margin-bottom:6px}
+.mode{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;border:1px solid var(--line);cursor:pointer}
+.mode:has(input:checked){background:#1E2330;border-color:#5C4A1E}
+.mode:has(input:disabled){opacity:.5;cursor:not-allowed}
+.mode:has(input:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+.mode input{accent-color:var(--amber);margin:3px 0 0;width:16px;height:16px;flex:none}
+.mode .ml{font-weight:600;font-size:13px}
+.mode .ms{display:block;font-size:12px;color:var(--muted)}
+.msgs{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.msg{background:#10141B;border:1px solid var(--line2);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.msg .x{font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
+.msg .st{font-size:12px}
+.msg .st.wait{color:#F5C76A}
+.msg .st.ok{color:#86EFAC}
+.who{display:flex;gap:10px;align-items:flex-start}
+.who .dot{margin-top:7px;--dot:var(--green)}
+.who .n{font-weight:600;font-size:13px}
+.who .n span{font-weight:400;color:var(--muted)}
+.who .d{font-size:13px;color:var(--ink2);overflow-wrap:anywhere}
+.kv{margin:0;display:grid;grid-template-columns:minmax(90px,auto) minmax(0,1fr);gap:6px 12px;font-size:13px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.panel.need{background:#2A2213;border-color:#5C4A1E}
+.panel.need .kv dt{color:#E2C98F}
 
 /* ---------- hẹp ---------- */
 @media (max-width:720px){
@@ -1015,11 +1068,238 @@ function renderReportHead(rep) {
     h('a', { href: '#/report', style: 'font-size:13px', text: 'Đọc cả báo cáo →' })];
 }
 
-/* @@JOBVIEW@@ */
+/* =====================================================================
+   MÀN CHI TIẾT VIỆC (#/job/<tên>, #/job/tick)
+   ===================================================================== */
+const KIND_LABEL = { tool: 'công cụ', agent_start: 'giao việc', agent_end: 'nộp', text: 'lời', error: 'lỗi', msg: 'nhắn' };
+const FILTERS = [['all', 'Tất cả'], ['agent', 'Giao việc'], ['err', 'Lỗi']];
+const FILTER_FN = {
+  all: () => true,
+  agent: (e) => e.kind === 'agent_start' || e.kind === 'agent_end' || e.kind === 'msg',
+  err: (e) => e.kind === 'error' || /failed|lỗi|Error/i.test(e.what || ''),
+};
+const MODES = [
+  ['inject', 'Chèn vào phiên đang chạy', 'em khuyên · team đọc ở lần dùng công cụ kế tiếp, không phải dừng'],
+  ['resume', 'Dừng rồi chạy tiếp kèm lời nhắn', 'khi muốn đổi hướng hẳn · giữ nguyên ngữ cảnh của phiên'],
+  ['next', 'Để cho lượt sau', 'ghi vào ORDERS.md · việc đang chạy không bị ảnh hưởng'],
+];
+const MODE_SHORT = { inject: 'chèn', resume: 'dừng rồi chạy tiếp', next: 'lượt sau' };
+
+function tickJob(st) {
+  const t = (st.schedule || {}).tick;
+  if (!t) return null;
+  return { name: 'tick', team: 'điều phối', status: t.running ? 'RUNNING' : 'EXITED', exit: t.running ? null : t.rc,
+    start: t.start, end: t.end, elapsed_s: t.running ? nowS() - t.start : (t.end || t.start) - t.start, log: t.log,
+    reason: t.reason, sid: t.sid, state: null, agents: [], msgs: [], office: false, tick: true };
+}
+
 function JobView(name) {
-  const el = h('div', null, h('header', { class: 'top' }, h('a', { class: 'crumb', href: '#/' }, '← Trụ sở')),
-    h('div', { class: 'wrap' }, h('p', { class: 'empty', text: 'Chi tiết việc ' + name + ' — đang làm.' })));
-  return { el, update() {} };
+  const isTick = name === 'tick';
+  const top = h('header', { class: 'top' });
+  const stats = h('section', { class: 'stats', 'aria-label': 'Tóm tắt' });
+  const missing = h('div', { class: 'band amber', hidden: true });
+
+  /* dòng sự kiện */
+  const feedP = panel('Đang diễn ra');
+  const liveDot = h('span', { class: 'live' });
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Lọc dòng sự kiện' });
+  let filter = 'all';
+  const segBtns = FILTERS.map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(k === filter),
+    onclick: () => { filter = k; segBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(FILTERS[i][0] === k))); drawFeed(true); } }, label));
+  add(seg, segBtns);
+  add(feedP.head, [liveDot, h('span', { class: 'end' }, seg)]);
+  const feedBox = h('div', { class: 'feedbox', tabindex: '0', role: 'region', 'aria-label': 'Dòng sự kiện, mới nhất ở trên' });
+  const feedList = h('ol', { class: 'feed' });
+  feedBox.append(feedList);
+  add(feedP.el, [feedBox, h('p', { class: 'src', text: 'Nguồn: transcript Claude Code của phiên (mọi lệnh, mọi agent con) + lời nhắn của anh. Mới nhất ở trên, tự cuộn khi anh đang ở đầu danh sách.' })]);
+
+  /* nhắn team */
+  let msgP = null, msgTa = null, msgList = null, modeInputs = {}, sendBtnBox = null;
+  if (!isTick) {
+    msgP = panel('Nhắn team đang chạy', null, 'amber');
+    msgP.head.className = 'sec-h amber';
+    msgP.el.id = 'nhan-team';
+    msgTa = h('textarea', { class: 'textarea', id: 'msg-text', rows: '4', maxlength: '2000', 'data-fk': 'msg',
+      placeholder: 'Ví dụ: màn chủ dùng tông xanh lá, bỏ đăng nhập Google, ưu tiên làm xong FEAT-006 trước',
+      value: S.ui.drafts['msg:' + name] || '', oninput: (e) => { S.ui.drafts['msg:' + name] = e.target.value; } });
+    const fs = h('fieldset', { class: 'modes' }, h('legend', { text: 'Cách gửi' }));
+    for (const [k, label, sub] of MODES) {
+      const inp = h('input', { type: 'radio', name: 'mode', value: k });
+      modeInputs[k] = inp;
+      fs.append(h('label', { class: 'mode' }, inp, h('span', null, h('span', { class: 'ml', text: label }), h('span', { class: 'ms', text: sub }))));
+    }
+    sendBtnBox = h('div', { class: 'sec' });
+    msgList = h('div', { class: 'msgs' });
+    add(msgP.el, [
+      h('p', { class: 'muted', style: 'font-size:13px;margin-top:-6px', text: 'Lời nhắn được ghi vào DECISIONS.md. Chèn vào phiên: team nhận ngay giữa chừng, không phải dừng.' }),
+      h('label', { for: 'msg-text', class: 'lbl', text: 'Lời nhắn cho team (tối đa 2000 ký tự)' }), msgTa, fs, sendBtnBox, msgList]);
+  }
+  const whoP = panel('Ai đang làm gì'); const whoBox = h('div', { class: 'sec', style: 'gap:10px' }); whoP.el.append(whoBox);
+  const stP = panel(isTick ? 'Lượt điều phối' : 'Trạng thái team'); const stBox = h('div', { class: 'sec', style: 'gap:10px' }); stP.el.append(stBox);
+
+  const el = h('div', null, top, h('div', { class: 'wrap' }, missing, stats,
+    h('div', { class: 'cols' }, h('main', { class: 'main', id: 'main' }, feedP.el),
+      h('aside', { class: 'side wide' }, msgP && msgP.el, whoP.el, stP.el))));
+
+  /* ---- đọc feed tăng dần ---- */
+  let seq = null, events = [], meta = { agents: null, tokens: null }, drawnSig = '';
+  async function pull() {
+    try {
+      const url = '/api/feed?job=' + encodeURIComponent(name) + (seq == null ? '&limit=200' : '&after=' + seq + '&limit=500');
+      const f = await getJSON(url);
+      if (seq != null && f.seq < seq) { seq = null; events = []; return pull(); } // server khởi động lại
+      const fresh = (f.events || []).filter((e) => seq == null || e.seq > seq);
+      if (fresh.length) { events = events.concat(fresh); if (events.length > 1500) events = events.slice(-1500); }
+      seq = f.seq;
+      meta = { agents: f.agents || null, tokens: f.tokens || null };
+      drawFeed(false);
+      update();
+    } catch (e) { /* băng mất kết nối do pollState lo */ }
+  }
+  function drawFeed(force) {
+    const list = events.filter(FILTER_FN[filter]);
+    const sig = filter + ':' + list.length + ':' + (list.length ? list[list.length - 1].seq : 0);
+    if (!force && sig === drawnSig) return;
+    drawnSig = sig;
+    const atTop = feedBox.scrollTop <= 4, oldH = feedBox.scrollHeight, oldTop = feedBox.scrollTop;
+    feedList.replaceChildren();
+    if (!list.length) feedList.append(h('li', { class: 'muted', text: events.length ? 'Không có sự kiện hợp bộ lọc.' : 'Chưa có sự kiện (đang chờ transcript…).' }));
+    for (let i = list.length - 1; i >= 0; i--) {
+      const e = list[i];
+      feedList.append(h('li', { class: 'ev-' + e.kind },
+        h('span', { class: 't', text: hhmmss(e.ts) }),
+        h('span', { class: 'w', style: 'color:' + whoColor(e.who), text: e.who }),
+        h('span', { class: 'k ' + e.kind, text: KIND_LABEL[e.kind] || e.kind }),
+        h('span', { class: 'x', text: e.what })));
+    }
+    if (force || atTop) feedBox.scrollTop = 0;
+    else feedBox.scrollTop = oldTop + (feedBox.scrollHeight - oldH);
+  }
+  pull();
+  const feedTimer = setInterval(() => { if (!document.hidden) pull(); }, 2000);
+
+  function findJob() {
+    const st = S.state; if (!st) return null;
+    return isTick ? tickJob(st) : (st.jobs || []).find((j) => j.name === name) || null;
+  }
+
+  async function send() {
+    const j = findJob();
+    const text = (msgTa.value || '').trim();
+    const mode = (Object.keys(modeInputs).find((k) => modeInputs[k].checked)) || 'next';
+    if (!text) { toast(false, 'Chưa có lời nhắn', 'Viết lời nhắn vào ô trước khi gửi.'); msgTa.focus(); return; }
+    if (mode === 'resume') {
+      const yes = await ask({ title: (alive(j) ? 'Dừng rồi chạy tiếp ' : 'Chạy tiếp ') + name + ' kèm lời nhắn?',
+        text: (alive(j) ? 'Phiên đang chạy sẽ bị dừng, rồi mở lại bằng --resume (giữ nguyên ngữ cảnh) kèm lời nhắn:\n\n' : 'Mở lại phiên bằng --resume (giữ nguyên ngữ cảnh) kèm lời nhắn:\n\n') + cut(text, 300),
+        ok: alive(j) ? 'Dừng và chạy tiếp' : 'Chạy tiếp', danger: alive(j) });
+      if (!yes) return;
+    }
+    const okMsg = { inject: 'Đã gửi: chờ team dùng công cụ kế tiếp', resume: 'Đã dừng và chạy tiếp kèm lời nhắn', next: 'Đã ghi lời dặn cho lượt sau' }[mode];
+    const r = await act({ action: 'msg', job: name, mode, text }, { key: 'msg:' + name, okMsg });
+    if (r.ok) {
+      msgTa.value = ''; S.ui.drafts['msg:' + name] = '';
+      localLog('Anh nhắn ' + name + ' (' + MODE_SHORT[mode] + '): ' + cut(text, 80));
+      seqBump();
+    }
+  }
+  function seqBump() { setTimeout(pull, 300); }
+
+  function update() {
+    const st = S.state; if (!st) return;
+    const j = findJob();
+    missing.hidden = !!j;
+    if (!j) patch(missing, name, (n) => [icon(IC.warn, 18, 'var(--amber)'), h('strong', { text: isTick ? 'Chưa có lượt điều phối nào được ghi.' : 'Không thấy việc ' + n + ' trong .jobs.' }),
+      h('span', { class: 'sub', text: 'Có thể việc đã được dọn (reap). Dòng sự kiện bên dưới vẫn đọc từ transcript nếu còn.' })]);
+    const tone = jobTone(j);
+    const now = nowS();
+    patch(top, {
+      tone, name, isTick, office: j && j.office, app: j && j.app, running: alive(j), dead: j && !alive(j), log: j && j.log,
+      meta: !j ? '' : isTick
+        ? (alive(j) ? 'đang chạy ' + dur(now - j.start) : 'lúc ' + whenS(j.start) + (j.end ? ' · ' + dur(j.end - j.start) : '')) + (j.reason ? ' · lý do: ' + j.reason : '') + (j.exit != null ? ' · mã ' + j.exit : '')
+        : j.team + (j.pid ? ' · pid ' + j.pid : '') + (alive(j) ? ' · đã chạy ' + dur(j.elapsed_s != null ? j.elapsed_s : now - j.start) + ' · hạn 12 giờ'
+          : ' · thoát lúc ' + whenS(j.end) + ' · chạy ' + dur((j.end || now) - (j.start || now))) + (j.resumed ? ' · đã chạy tiếp (--resume)' : ''),
+      busy: [S.busy.has('office:' + (j && j.app)), S.busy.has('stop:' + name), S.busy.has('restart:' + name)],
+    }, (v) => [
+      h('a', { class: 'crumb', href: '#/' }, '← Trụ sở'), h('span', { class: 'sep', 'aria-hidden': 'true', text: '/' }),
+      h('h1', { class: 'top-name', text: v.isTick ? 'Lượt điều phối gần nhất' : v.name }),
+      pill(v.tone.cls, v.tone.label, v.running), v.meta ? h('span', { class: 'top-meta', text: v.meta }) : null,
+      h('div', { class: 'spacer' }),
+      h('div', { class: 'actions' },
+        v.office ? busyBtn('Văn phòng pixel', 'office:' + v.app, { class: 'btn', onclick: () => openOffice(v.app), busyLabel: 'Đang mở…' }) : null,
+        h('button', { class: 'btn', type: 'button', onclick: () => openLog(name, v.log) }, 'Log'),
+        v.isTick ? null : v.running ? busyBtn('Dừng việc này', 'stop:' + name, { class: 'btn danger', onclick: () => doStop(name), busyLabel: 'Đang dừng…' })
+          : v.dead ? busyBtn('Mở lại', 'restart:' + name, { class: 'btn primary', onclick: () => doRestart(name), busyLabel: 'Đang mở…' }) : null),
+    ]);
+    liveDot.className = 'live' + (alive(j) ? '' : ' off');
+    liveDot.replaceChildren(h('span', { class: 'dot' + (alive(j) ? ' blink' : ''), style: '--dot:' + (alive(j) ? 'var(--green)' : 'var(--muted)') }), alive(j) ? 'trực tiếp · 2 giây' : 'đã dừng');
+
+    const agents = agentNames(meta.agents || (j && j.agents) || []);
+    const tok = meta.tokens || (j && j.tokens) || { input: 0, output: 0, cache_read: 0 };
+    const msgs = (j && j.msgs) || [];
+    const delivered = msgs.filter((m) => m.delivered_ts).length;
+    const fd = firstField(j && j.state);
+    const otherF = j && j.state && j.state.fields ? Object.keys(j.state.fields).slice(1, 2).map((k) => k + ' ' + j.state.fields[k]).join('') : '';
+    const statsData = isTick
+      ? [['Lý do', (j && j.reason) || '—', j && j.sid ? 'phiên ' + j.sid.slice(0, 8) : ''], ['Agent đang làm', String(agents.length), agents.map((a) => a.name).join(', ') || 'chỉ phiên chính'],
+        ['Token', fmtK(tok.input) + ' vào · ' + fmtK(tok.output) + ' ra', fmtK(tok.cache_read) + ' đọc cache'],
+        ['Mã thoát', j ? (j.exit == null ? (alive(j) ? 'đang chạy' : '—') : String(j.exit)) : '—', j && j.end ? 'xong ' + whenS(j.end) : '']]
+      : [['Bước', fd ? fd.v : ((j && j.state && j.state.status) || '—'), fd ? fd.k + (otherF ? ' · ' + otherF : '') : ''],
+        ['Agent đang làm', String(agents.length), agents.map((a) => a.name).join(', ') || 'chỉ phiên chính'],
+        ['Token', fmtK(tok.input) + ' vào · ' + fmtK(tok.output) + ' ra', fmtK(tok.cache_read) + ' đọc cache'],
+        ['Lời nhắn', delivered + ' / ' + msgs.length + ' đã giao', msgs.length - delivered ? (msgs.length - delivered) + ' đang chờ team' : 'không có lời chờ']];
+    patch(stats, statsData, (d) => d.map(([l, v, s]) => h('div', { class: 'stat' }, h('span', { class: 'lbl', text: l }), h('span', { class: 'v', text: v }), s ? h('span', { class: 's', text: s }) : null)));
+
+    if (msgP) {
+      const run = j && j.status === 'RUNNING';
+      modeInputs.inject.disabled = !run;
+      const chosen = Object.keys(modeInputs).find((k) => modeInputs[k].checked);
+      if (!chosen || modeInputs[chosen].disabled) modeInputs[run ? 'inject' : 'next'].checked = true;
+      modeInputs.resume.disabled = !j;
+      modeInputs.next.disabled = !j;
+      patch(sendBtnBox, [S.busy.has('msg:' + name), !!j], ([b, has]) => busyBtn('Gửi cho team', 'msg:' + name, { class: 'btn lg primary', onclick: send, disabled: !has }));
+      patch(msgList, msgs.map((m) => [m.id, m.mode, m.delivered_ts, m.delivered_to, m.text, m.ts]), () => {
+        if (!msgs.length) return h('p', { class: 'empty', text: 'Chưa nhắn gì cho việc này.' });
+        return [h('span', { class: 'lbl', text: 'Đã nhắn' })].concat(msgs.slice().reverse().map((m) => {
+          let st, cls = 'ok';
+          if (m.mode === 'next' || m.delivered_to === 'next') st = 'Đã ghi cho lượt sau';
+          else if (!m.delivered_ts) { st = m.mode === 'inject' ? 'Chờ team dùng công cụ kế tiếp…' : 'Đang chờ…'; cls = 'wait'; }
+          else if (m.delivered_to === 'resume') st = 'Đã giao ' + whenS(m.delivered_ts) + ' khi chạy tiếp phiên';
+          else st = 'Đã giao ' + whenS(m.delivered_ts) + ' cho ' + (m.delivered_to || '?');
+          return h('div', { class: 'msg' }, h('span', { class: 'x', text: m.text }),
+            h('span', { class: 'lbl', text: whenS(m.ts) + ' · ' + (MODE_SHORT[m.mode] || m.mode) }), h('span', { class: 'st ' + cls, text: st }));
+        }));
+      });
+    }
+
+    patch(whoBox, agents.map((a) => [a.name, a.desc, a.since ? dur(now - a.since) : '']), (rows) => rows.length
+      ? rows.map(([n, d, since]) => h('div', { class: 'who' }, h('span', { class: 'dot' }),
+        h('div', { style: 'min-width:0' }, h('div', { class: 'n' }, n, since ? h('span', { text: ' · ' + since }) : null), d ? h('div', { class: 'd', text: d }) : null)))
+      : h('p', { class: 'empty', text: alive(j) ? '(chỉ phiên chính)' : '(không có agent nào đang chạy)' }));
+
+    const s = j && j.state;
+    stP.el.classList.toggle('need', !!(s && s.status === 'NEED_HUMAN'));
+    patch(stBox, isTick ? (j ? { reason: j.reason, rc: j.exit, start: j.start, end: j.end, log: j.log, sid: j.sid } : null) : (s || null), (d) => {
+      if (!d) return h('p', { class: 'empty', text: 'Chưa đọc được STATE của team.' });
+      if (isTick) return h('dl', { class: 'kv' }, kv('Lý do', d.reason), kv('Bắt đầu', whenS(d.start)), kv('Xong', d.end ? whenS(d.end) : 'đang chạy'),
+        kv('Mã thoát', d.rc == null ? '—' : String(d.rc)), kv('Phiên', d.sid), kv('Log', d.log));
+      const rows = [kv('STATUS', d.status)];
+      for (const k of Object.keys(d.fields || {})) rows.push(kv(k, d.fields[k]));
+      rows.push(kv('Lý do', d.reason), kv('Cần làm', d.todo), kv('Dòng cuối', stripDash(d.last_log)));
+      return [d.status === 'NEED_HUMAN' ? h('strong', { style: 'color:var(--amber-ink)', text: 'Team đang chờ người — xem mục Chờ anh ở Trụ sở.' }) : null, h('dl', { class: 'kv' }, rows)];
+    });
+  }
+  function kv(k, v) { return v == null || v === '' ? null : [h('dt', { text: k }), h('dd', { class: k === 'Log' || k === 'Phiên' ? 'mono' : null, style: k === 'Log' || k === 'Phiên' ? 'font-size:12px' : null, text: String(v) })]; }
+
+  return {
+    el, update,
+    unmount() { clearInterval(feedTimer); },
+    mounted() {
+      if (S.ui.focusMsg === name && msgP) {
+        S.ui.focusMsg = null;
+        setTimeout(() => { msgP.el.scrollIntoView({ block: 'start', behavior: 'smooth' }); msgTa.focus({ preventScroll: true }); }, 50);
+      }
+    },
+  };
 }
 /* @@INBOXVIEW@@ */
 function InboxView(id) {
