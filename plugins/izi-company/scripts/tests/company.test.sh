@@ -9,7 +9,7 @@ has() { case "$2" in *"$3"*) ok ;; *) no "$1 — thiếu '$3' trong: $(printf '%
 hasnt() { case "$2" in *"$3"*) no "$1 — không được có '$3'" ;; *) ok ;; esac; }
 
 mkdir -p "$T/home" "$T/bin" "$T/ws"; export HOME="$T/home"
-printf '#!/bin/bash\necho "fake: $* cwd=$PWD co=$IZI_COMPANY key=${POST_FOR_ME_API_KEY:+set}"\nsleep "${FAKE_SLEEP:-0}"\nexit "${FAKE_EXIT:-0}"\n' > "$T/bin/claude"; chmod +x "$T/bin/claude"
+printf '#!/bin/bash\necho "Permission allow rule (x): y"\necho "fake: $* cwd=$PWD co=$IZI_COMPANY key=${POST_FOR_ME_API_KEY:+set}"\nsleep "${FAKE_SLEEP:-0}"\nexit "${FAKE_EXIT:-0}"\n' > "$T/bin/claude"; chmod +x "$T/bin/claude"
 export CLAUDE_BIN="$T/bin/claude"
 cd "$T/ws" || exit 1
 
@@ -45,12 +45,34 @@ has "status: marketing" "$out" "marketing: STATUS WAITING · GIAI ĐOẠN pre ·
 has "status: phản hồi" "$out" "2 dòng, 1 chưa chuyển"
 hasnt "status không lộ bí mật" "$out" "abc123456789"
 
+# nhiều lab (mỗi track một thư mục) đều hiện trong status
+mkdir -p lab-ads/scout
+printf 'STATUS: RUNNING\nBƯỚC: 1 quét\n\n## Nhật ký\n' > lab-ads/scout/STATE.md
+out=$(bash "$SH" status); has "status: lab thứ hai" "$out" "== LAB (izi-scout) lab-ads/"
+has "status: thẻ điểm cao nhất" "$out" "IDEA-007 A · 78 đ · KEEP"
+# ảnh chụp để so thay đổi: team con đổi bước/số đếm thì KHÔNG đổi, đổi STATUS thì đổi
+s1=$(bash "$SH" status --stable)
+printf 'STATUS: RUNNING\nBƯỚC: 3 chấm\n\n## Nhật ký\n' > lab-ads/scout/STATE.md
+echo '| IDEA-009 | C | sub | n | 40 | KILL | killed | W49 |' >> lab/scout/IDEAS.md
+echo '| BUG-004 | low | bug | web | open | t | - |' >> apps/demo/qa/BUGS.md
+s2=$(bash "$SH" status --stable); [ "$s1" = "$s2" ] && ok || no "stable: đổi bước/số đếm không được làm đổi ảnh chụp"
+printf 'STATUS: DONE\nBƯỚC: 7\n\n## Nhật ký\n' > lab-ads/scout/STATE.md
+s3=$(bash "$SH" status --stable); [ "$s1" != "$s3" ] && ok || no "stable: đổi STATUS phải làm đổi ảnh chụp"
+rm -rf lab-ads
+
 out=$(bash "$SH" run bad apps/demo x 2>&1); has "run: tên sai" "$out" "tên việc sai"
 out=$(bash "$SH" run demo.build nope x 2>&1); has "run: thư mục sai" "$out" "không có thư mục"
 out=$(FAKE_SLEEP=2 bash "$SH" run demo.build apps/demo "/izi-team:team-build auto"); has "run: mở việc" "$out" "ĐÃ MỞ: demo.build"
 out=$(bash "$SH" run demo.build apps/demo x); rc=$?; [ $rc = 3 ] && ok || no "run trùng trả 3 (đang $rc)"
 out=$(bash "$SH" run other.qa apps/demo x); rc=$?; [ $rc = 4 ] && ok || no "việc nặng thứ hai trả 4 (đang $rc)"
 out=$(bash "$SH" run demo.mkttick apps/demo "/izi-marketing:mkt tick"); has "việc nhẹ không bị giới hạn" "$out" "ĐÃ MỞ"
+mkdir -p apps/demo/qa/.agents; printf 'agent_type=izi-team:dev\nsession_id=s\nstarted=%s\n' "$(($(date +%s)-120))" > apps/demo/qa/.agents/a1
+out=$(bash "$SH" live)
+has "live: việc đang chạy" "$out" "demo.build · đã chạy"
+has "live: agent đang làm" "$out" "👤 dev · 2m"
+has "live: trạng thái team con" "$out" "STATUS RUNNING · Bước 4 · Vòng 2"
+has "live: mục chờ anh" "$out" "(không có gì)"
+rm -rf apps/demo/qa/.agents
 out=$(bash "$SH" ps); has "ps: đang chạy" "$out" "demo.build RUNNING"
 sleep 3
 out=$(bash "$SH" ps); has "ps: đã thoát" "$out" "demo.build EXITED(0)"
@@ -59,6 +81,19 @@ has "con chạy đúng thư mục" "$log" "cwd=$T/ws/apps/demo"
 has "con nhận cờ, bỏ chú thích" "$log" "/izi-team:team-build auto --flag-x cwd"
 has "con nhận IZI_COMPANY" "$log" "co=1"
 has "con nhận bí mật qua môi trường" "$log" "key=set"
+# CHILD_MODEL "(trống)" là chú thích, không phải tên model; có giá trị thì truyền --model
+printf 'CHILD_MODEL: (trống)               (trống = theo cài đặt của máy)\n' >> company/CONFIG.md
+bash "$SH" run demo.setup apps/demo "x" >/dev/null; sleep 1
+log=$(cat company/runs/*/demo.setup-*.log); hasnt "model (trống) không thành --model" "$log" "--model"
+hasnt "log đã lọc cảnh báo quyền" "$log" "Permission allow rule"
+sed -i.bak 's/^CHILD_MODEL:.*/CHILD_MODEL: opus  (chú thích)/' company/CONFIG.md
+rm -f company/runs/*/demo.setup-*.log; bash "$SH" run demo.setup apps/demo "x" >/dev/null; sleep 1
+has "model có giá trị thì truyền" "$(cat company/runs/*/demo.setup-*.log)" "--model opus cwd"
+sed -i.bak '/^CHILD_MODEL:/d' company/CONFIG.md
+FAKE_EXIT=7 bash "$SH" run demo.spec apps/demo "x" >/dev/null; sleep 1
+out=$(bash "$SH" ps); has "mã thoát của claude được ghi đúng" "$out" "demo.spec EXITED(7)"
+bash "$SH" reap; [ $? = 0 ] && ok || no "reap trả 0"
+
 out=$(bash "$SH" digest demo); has "digest: việc người thật" "$out" "đăng C-004"
 out=$(bash "$SH" digest nope 2>&1); has "digest: app lạ" "$out" "không có app"
 
@@ -67,6 +102,11 @@ sed -i.bak 's/^STATUS: PAUSED/STATUS: RUNNING/' company/STATE.md
 out=$(bash "$SH" tick); has "tick: có thay đổi thì gọi Claude" "$out" "gọi /company tick"
 has "tick: đúng lệnh" "$(cat company/runs/*/tick-*.log)" "/izi-company:company tick --flag-x"
 [ -d company/.jobs/.tick.lock ] && no "tick phải gỡ khoá" || ok
+# lượt Claude hỏng thì không ghi dấu, lượt sau gọi lại
+rm -f company/.jobs/.last-fp company/.jobs/.last-llm company/.jobs/.last-day
+out=$(FAKE_EXIT=1 bash "$SH" tick); has "tick: claude lỗi thì báo" "$out" "LỖI"
+[ -f company/.jobs/.last-fp ] && no "tick lỗi không được ghi dấu" || ok
+out=$(bash "$SH" tick); has "tick: lượt sau gọi lại" "$out" "gọi /company tick"
 touch "company/reports/$(date +%Y-%m-%d).md"
 out=$(bash "$SH" tick); has "tick: không đổi thì không gọi Claude" "$out" "không gọi Claude"
 sed -i.bak 's/^STATUS: RUNNING/STATUS: DONE/' apps/demo/qa/STATE.md
@@ -77,7 +117,7 @@ out=$(bash "$SH" tick); has "tick: INBOX đổi thì gọi lại" "$out" "trạn
 out=$(bash "$SH" secret-keys); has "secret-keys chỉ in tên" "$out" "POST_FOR_ME_API_KEY"; hasnt "secret-keys không in giá trị" "$out" "abc123456789"
 out=$(bash "$SH" secret-has POST_FOR_ME_API_KEY); has "secret-has có" "$out" "yes"
 out=$(bash "$SH" secret-has LARK_WEBHOOK_URL); has "secret-has trống" "$out" "no"
-out=$(bash "$SH" notify "x"); has "notify không có webhook thì bỏ qua" "$out" "bỏ qua"
+out=$(IZI_COMPANY_DESKTOP_NOTIFY=0 bash "$SH" notify "x"); has "notify không có webhook thì bỏ qua" "$out" "bỏ qua"
 out=$(bash "$SH" preflight); has "preflight: thiếu khoá" "$out" "✗ LARK_WEBHOOK_URL"; has "preflight: có khoá" "$out" "✓ POST_FOR_ME_API_KEY"; hasnt "preflight không lộ" "$out" "abc123456789"
 
 g() { printf '%s' "$1" | bash "$GUARD"; }

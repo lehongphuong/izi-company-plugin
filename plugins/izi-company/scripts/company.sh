@@ -7,6 +7,7 @@
 #   company.sh init                     tạo khung workspace ở thư mục hiện tại
 #   company.sh preflight                kiểm công cụ, plugin, tài khoản (✓/✗) — không in giá trị
 #   company.sh status [--stable]        ảnh chụp gọn: việc đang chạy, lab, từng app
+#   company.sh live | watch [giây]     màn hình cho người xem: team nào đang chạy, agent nào đang làm, việc gì chờ anh
 #   company.sh digest <app>             số liệu chi tiết một app cho báo cáo ngày
 #   company.sh run <app>.<việc> <thư mục> <prompt>     mở một team con chạy nền (claude -p)
 #   company.sh ps | stop <job|all> | reap
@@ -18,6 +19,7 @@ set -u
 
 CLAUDE_BIN="${CLAUDE_BIN:-claude}"
 NOW=$(date +%s)
+STABLE=0   # 1 = ảnh chụp để so thay đổi (tick): chỉ in thứ đáng gọi Claude, bỏ bước/số đếm đổi liên tục
 TODAY=$(date +%Y-%m-%d)
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
@@ -33,10 +35,11 @@ find_root() {
   return 1
 }
 
-# cfg KEY [mặc định] — dòng `KEY: giá trị` đầu tiên trong company/CONFIG.md (bỏ phần chú thích sau 2 dấu cách + ngoặc)
+# cfg KEY [mặc định] — dòng `KEY: giá trị` đầu tiên trong company/CONFIG.md (bỏ chú thích trong ngoặc ở cuối;
+# giá trị chỉ gồm một cặp ngoặc như `(trống)` coi là trống)
 cfg() {
   local v=""
-  [ -f "$C/CONFIG.md" ] && v=$(grep -m1 -E "^$1:" "$C/CONFIG.md" 2>/dev/null | sed -E "s/^$1:[[:space:]]*//; s/[[:space:]]+\(.*$//; s/[[:space:]]+$//")
+  [ -f "$C/CONFIG.md" ] && v=$(grep -m1 -E "^$1:" "$C/CONFIG.md" 2>/dev/null | sed -E "s/^$1:[[:space:]]*//; s/^\(.*$//; s/[[:space:]]+\(.*$//; s/[[:space:]]+$//")
   if [ -n "$v" ]; then printf '%s' "$v"; else printf '%s' "${2:-}"; fi
 }
 
@@ -69,6 +72,16 @@ apps() {
   done
 }
 
+# labs: mỗi thư mục izi-scout chạy (lab, lab-ads, lab-sub…) một dòng — tên thư mục so với gốc workspace
+labs() {
+  local d
+  for d in "$ROOT"/lab "$ROOT"/lab-*; do
+    [ -d "$d" ] || continue
+    [ "$d" = "$ROOT/lab" ] || [ -d "$d/scout" ] || continue
+    basename "$d"
+  done
+}
+
 ago() { # giây → "2h14m"
   local s=$1
   if [ "$s" -lt 3600 ]; then printf '%dm' $((s/60)); elif [ "$s" -lt 172800 ]; then printf '%dh%02dm' $((s/3600)) $(((s%3600)/60)); else printf '%dd' $((s/86400)); fi
@@ -86,7 +99,8 @@ cmd_ps() { # $1=--stable → không in thời gian (để so thay đổi)
     name=$(basename "$f" .job); start=$(job_field "$name" start); pid=$(job_field "$name" pid)
     if job_alive "$name"; then
       el=$((NOW-start))
-      if [ "$stable" = "--stable" ]; then printf '%s RUNNING\n' "$name"
+      if [ "$stable" = "--stable" ]; then
+        if [ "$el" -gt $((maxh*3600)) ]; then printf '%s STALE\n' "$name"; else printf '%s RUNNING\n' "$name"; fi
       elif [ "$el" -gt $((maxh*3600)) ]; then printf '%s STALE pid %s đã chạy %s (quá %sh) · log %s\n' "$name" "$pid" "$(ago $el)" "$maxh" "$(job_field "$name" log)"
       else printf '%s RUNNING pid %s đã chạy %s · log %s\n' "$name" "$pid" "$(ago $el)" "$(job_field "$name" log)"; fi
     else
@@ -127,14 +141,21 @@ cmd_run() {
   nohup bash -c '
     cd "$IZI_DIR" || { echo 97 > "$IZI_J/$IZI_NAME.exit"; exit 97; }
     if [ -f "$IZI_SEC" ]; then set -a; . "$IZI_SEC"; set +a; fi
-    export IZI_COMPANY=1
+    # claude -p mặc định cắt agent nền sau 10 phút kể từ lượt cuối; team con giao agent nền rồi chờ → 0 = chờ tới khi xong
+    export IZI_COMPANY=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-0}"
     # shellcheck disable=SC2086
-    "$IZI_BIN" -p "$IZI_PROMPT" $IZI_FLAGS
-    echo $? > "$IZI_J/$IZI_NAME.exit"
+    "$IZI_BIN" -p "$IZI_PROMPT" $IZI_FLAGS 2>&1 | grep --line-buffered -v "^Permission allow rule "
+    echo "${PIPESTATUS[0]}" > "$IZI_J/$IZI_NAME.exit"
   ' >"$log" 2>&1 </dev/null &
   pid=$!
   { echo "pid=$pid"; echo "start=$NOW"; echo "dir=$dir"; echo "log=${log#$ROOT/}"; echo "prompt=$prompt"; } > "$J/$name.job"
   echo "ĐÃ MỞ: $name pid $pid · log ${log#$ROOT/}"
+}
+
+kill_tree() { # giết tiến trình và mọi con cháu (claude, agent, MCP, máy ảo do nó mở)
+  local k
+  for k in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$k"; done
+  kill -TERM "$1" 2>/dev/null
 }
 
 cmd_stop() {
@@ -146,7 +167,7 @@ cmd_stop() {
     [ "$t" = all ] || [ "$t" = "$name" ] || continue
     if job_alive "$name"; then
       pid=$(job_field "$name" pid)
-      pkill -TERM -P "$pid" 2>/dev/null; kill -TERM "$pid" 2>/dev/null
+      kill_tree "$pid"
       echo 143 > "$J/$name.exit"; echo "đã dừng $name"
     fi
   done
@@ -160,6 +181,7 @@ cmd_reap() { # xoá sổ việc đã xong quá 2 ngày (log giữ nguyên)
     job_alive "$name" && continue
     [ $((NOW-start)) -gt 172800 ] && rm -f "$f" "$J/$name.exit"
   done
+  return 0
 }
 
 # ---------- đọc trạng thái ----------
@@ -169,7 +191,7 @@ state_brief() { # $1 = file STATE.md, $2 = nhãn
   st=$(kv "$f" STATUS)
   printf '  %s: STATUS %s' "$2" "${st:-?}"
   local k v
-  for k in "BƯỚC" "Bước" "VÒNG" "Vòng" "Đợt" "GIAI ĐOẠN" "TUẦN" "CHUYẾN" "MỨC FIX" "PHÁT HÀNH" "NGÀY RA MẮT"; do
+  [ "$STABLE" = 1 ] || for k in "BƯỚC" "Bước" "VÒNG" "Vòng" "Đợt" "GIAI ĐOẠN" "TUẦN" "CHUYẾN" "MỨC FIX" "PHÁT HÀNH" "NGÀY RA MẮT"; do
     v=$(kv "$f" "$k"); [ -n "$v" ] && printf ' · %s %s' "$k" "$v"
   done
   printf '\n'
@@ -184,10 +206,10 @@ app_brief() { # slug idea stage mkt dir
   printf '== APP %s (%s · giai đoạn %s · marketing %s) %s\n' "$1" "$2" "$3" "$4" "${dir#$ROOT/}"
   [ -d "$dir" ] || { echo "  (chưa tạo thư mục)"; return; }
   state_brief "$q/STATE.md" "team"
-  if [ -f "$q/FEATURES.md" ]; then
+  if [ "$STABLE" != 1 ] && [ -f "$q/FEATURES.md" ]; then
     printf '    tính năng: %s merged / %s đang làm / %s chờ / %s bỏ\n' "$(count_col "$q/FEATURES.md" 5 merged)" "$(count_col "$q/FEATURES.md" 5 'in_progress|in_review|approved')" "$(count_col "$q/FEATURES.md" 5 todo)" "$(count_col "$q/FEATURES.md" 5 dropped)"
   fi
-  if [ -f "$q/BUGS.md" ]; then
+  if [ "$STABLE" != 1 ] && [ -f "$q/BUGS.md" ]; then
     local open='open|reopened|in_progress|in_review' p out=""
     for p in urgent high medium low; do
       out="$out $(awk -F'|' -v p="$p" -v re="$open" 'NR>2 && NF>6 { a=$3; s=$6; gsub(/^[ \t]+|[ \t]+$/,"",a); gsub(/^[ \t]+|[ \t]+$/,"",s); if (a==p && s ~ "^(" re ")$") c++ } END { printf "%d", c+0 }' "$q/BUGS.md") $p ·"
@@ -197,7 +219,7 @@ app_brief() { # slug idea stage mkt dir
   [ -f "$q/FINAL_REPORT.md" ] && echo "    có FINAL_REPORT.md"
   [ -f "$q/release/RELEASE_NOTES.md" ] && echo "    có release/RELEASE_NOTES.md"
   state_brief "$m/STATE.md" "marketing"
-  if [ -f "$m/POSTS.md" ]; then
+  if [ "$STABLE" != 1 ] && [ -f "$m/POSTS.md" ]; then
     printf '    bài: %s đã đăng · %s đã lên lịch · %s chờ duyệt · %s lỗi\n' "$(grep -cE '\| (published|measured) \|' "$m/POSTS.md")" "$(grep -cE '\| scheduled \|' "$m/POSTS.md")" "$(grep -cE '\| held \|' "$m/POSTS.md")" "$(grep -cE '\| failed \|' "$m/POSTS.md")"
   fi
   if [ -f "$m/PRODUCT_FEEDBACK.md" ]; then
@@ -212,16 +234,23 @@ app_brief() { # slug idea stage mkt dir
 
 cmd_status() {
   local stable="${1:-}" inbox=0
+  STABLE=0; [ "$stable" = "--stable" ] && STABLE=1
   [ -f "$C/INBOX.md" ] && inbox=$(grep -cE '^### .*\[MỞ\]' "$C/INBOX.md")
   if [ "$stable" = "--stable" ]; then printf '== CÔNG TY STATUS %s · inbox mở %s\n' "$(kv "$C/STATE.md" STATUS)" "$inbox"
   else printf '== CÔNG TY STATUS %s · %s · inbox mở %s\n' "$(kv "$C/STATE.md" STATUS)" "$(date '+%Y-%m-%d %H:%M %a')" "$inbox"; fi
   echo "== VIỆC CHẠY NỀN"; cmd_ps "$stable" | sed 's/^/  /'
-  echo "== LAB (izi-scout) lab/"
-  state_brief "$ROOT/lab/scout/STATE.md" "scout"
-  if [ -f "$ROOT/lab/scout/IDEAS.md" ]; then
-    printf '    ý tưởng: %s validated · %s approved · %s handed-off · %s parked/killed\n' "$(count_col "$ROOT/lab/scout/IDEAS.md" 7 validated)" "$(count_col "$ROOT/lab/scout/IDEAS.md" 7 approved)" "$(count_col "$ROOT/lab/scout/IDEAS.md" 7 'handed-off|building|live')" "$(count_col "$ROOT/lab/scout/IDEAS.md" 7 'parked|killed')"
-  fi
-  [ -f "$ROOT/lab/mkt/STATE.md" ] && state_brief "$ROOT/lab/mkt/STATE.md" "thử ý tưởng (mkt t0)"
+  local lab ld top=""
+  for lab in $(labs); do
+    ld="$ROOT/$lab"
+    echo "== LAB (izi-scout) $lab/"
+    state_brief "$ld/scout/STATE.md" "scout"
+    if [ "$STABLE" != 1 ] && [ -f "$ld/scout/IDEAS.md" ]; then
+      printf '    ý tưởng: %s validated · %s approved · %s handed-off · %s parked · %s killed\n' "$(count_col "$ld/scout/IDEAS.md" 7 validated)" "$(count_col "$ld/scout/IDEAS.md" 7 approved)" "$(count_col "$ld/scout/IDEAS.md" 7 'handed-off|building|live')" "$(count_col "$ld/scout/IDEAS.md" 7 parked)" "$(count_col "$ld/scout/IDEAS.md" 7 killed)"
+      top=$(awk -F'|' 'NR>2 && NF>8 { for(i=2;i<=9;i++) gsub(/^[ \t]+|[ \t]+$/,"",$i); if ($2 ~ /^IDEA-/) printf "%d\t      %s %s · %s đ · %s · %s · vòng %s\n", $6+0, $2, $3, $6, $7, $8, $9 }' "$ld/scout/IDEAS.md" | sort -rn | head -3 | cut -f2-)
+      [ -n "${top:-}" ] && printf '    điểm cao nhất:\n%s\n' "$top"
+    fi
+    [ -f "$ld/mkt/STATE.md" ] && state_brief "$ld/mkt/STATE.md" "thử ý tưởng (mkt t0)"
+  done
   apps | while IFS='|' read -r slug idea stage mkt dir; do app_brief "$slug" "$idea" "$stage" "$mkt" "$dir"; done
   return 0
 }
@@ -250,11 +279,73 @@ cmd_digest() {
   if [ -f "$J/.digest-found" ]; then rm -f "$J/.digest-found"; else die "không có app '$want' trong PORTFOLIO.md"; fi
 }
 
+# ---------- màn hình theo dõi cho người ----------
+job_state_dir() { # tên việc → thư mục trạng thái của team con (scout/ qa/ mkt/)
+  local d; d=$(job_field "$1" dir)
+  case "${1##*.}" in scout|spec|review) printf '%s/scout' "$d" ;; mkt|mkttick) printf '%s/mkt' "$d" ;; *) printf '%s/qa' "$d" ;; esac
+}
+
+cmd_live() {
+  local f name sd a t st n=0 open=0 label last code end
+  label="io.izisoft.company.$(basename "$ROOT" | tr -c 'A-Za-z0-9\n' '-')"
+  st=$(kv "$C/STATE.md" STATUS)
+  printf '🏢 %s · %s · %s\n' "$(cfg TÊN "$(basename "$ROOT")")" "${st:-?}" "$(date '+%H:%M:%S %d-%m')"
+  if launchctl list 2>/dev/null | grep -q "$label"; then printf '   lịch tự động: BẬT'; else printf '   lịch tự động: TẮT (bật: bash company/bin/company.sh install-cron)'; fi
+  last=$(tail -1 "$C/runs/cron.log" 2>/dev/null | cut -c1-110); [ -n "$last" ] && printf ' · lượt gần nhất: %s' "$last"
+  printf '\n'
+  case "$st" in PAUSED*) echo "   ⏸ công ty đang PAUSED: không lượt nào chạy cho tới khi anh gõ /company resume" ;; esac
+
+  echo; echo "▶ ĐANG CHẠY"
+  for f in "$J"/*.job; do
+    [ -f "$f" ] || continue
+    name=$(basename "$f" .job); job_alive "$name" || continue
+    n=$((n+1)); sd=$(job_state_dir "$name")
+    printf '  %s · đã chạy %s · lệnh: %s\n' "$name" "$(ago $((NOW-$(job_field "$name" start))))" "$(job_field "$name" prompt | cut -c1-70)"
+    if [ -f "$sd/STATE.md" ]; then
+      state_brief "$sd/STATE.md" "trạng thái" | sed 's/^/  /'
+      t=$(grep -E '^- ' "$sd/STATE.md" | tail -1 | cut -c1-200); [ -n "$t" ] && printf '      việc vừa xong: %s\n' "${t#- }"
+    fi
+    for a in "$sd"/.agents/*; do
+      [ -f "$a" ] || continue
+      t=$(grep -m1 '^started=' "$a" | cut -d= -f2); case "$t" in ''|*[!0-9]*) t=$NOW ;; esac
+      printf '      👤 %s · %s\n' "$(grep -m1 '^agent_type=' "$a" | cut -d= -f2 | sed 's/^izi-[a-z]*://')" "$(ago $((NOW-t)))"
+    done
+  done
+  [ "$n" = 0 ] && echo "  (không có team nào đang chạy)"
+
+  echo; echo "✔ VỪA XONG"
+  ls -t "$J"/*.exit 2>/dev/null | head -4 | while read -r f; do
+    name=$(basename "$f" .exit); job_alive "$name" && continue
+    code=$(cat "$f" 2>/dev/null); end=$(stat -f %m "$f" 2>/dev/null || stat -c %Y "$f" 2>/dev/null || echo "$NOW")
+    if [ "$code" = 0 ]; then printf '  %s · xong %s trước\n' "$name" "$(ago $((NOW-end)))"
+    else printf '  %s · CHẾT mã %s, %s trước · xem %s\n' "$name" "$code" "$(ago $((NOW-end)))" "$(job_field "$name" log)"; fi
+  done
+
+  echo; echo "✋ CHỜ ANH"
+  [ -f "$C/INBOX.md" ] && open=$(grep -cE '^### .*\[MỞ\]' "$C/INBOX.md")
+  if [ "$open" -gt 0 ]; then
+    grep -E '^### .*\[MỞ\]' "$C/INBOX.md" | sed -E 's/^### /  /; s/ \[MỞ\]/:/' | cut -c1-160
+    echo "  trả lời: /company approve <mã> <lựa chọn>  ·  chi tiết: company/INBOX.md"
+  else echo "  (không có gì)"; fi
+
+  echo; echo "→ KẾ TIẾP"
+  awk '/^## Việc kế tiếp/{f=1;next} /^## /{f=0} f && NF' "$C/STATE.md" 2>/dev/null | head -5 | cut -c1-180 | sed 's/^/  /'
+  if [ "$n" = 0 ] && [ "$open" -gt 0 ]; then echo; echo "⚠ Cả công ty đang đứng yên chờ anh trả lời mục ở trên."; fi
+  if [ -s "$C/PORTFOLIO.md" ] && [ -n "$(apps)" ]; then echo; echo "APP"; apps | while IFS='|' read -r slug idea stage mkt dir; do printf '  %s (%s) · %s · marketing %s\n' "$slug" "$idea" "$stage" "$mkt"; done; fi
+  return 0
+}
+
+cmd_watch() { # màn hình tự làm mới; Ctrl+C để thoát
+  local every="${1:-5}"
+  case "$every" in ''|*[!0-9]*) every=5 ;; esac
+  while :; do clear; NOW=$(date +%s); cmd_live; printf '\n(tự làm mới mỗi %ss · Ctrl+C để thoát)\n' "$every"; sleep "$every"; done
+}
+
 # ---------- lượt theo lịch ----------
 fingerprint() { { cmd_status --stable; cksum "$C/INBOX.md" 2>/dev/null; } | cksum | cut -d' ' -f1; }
 
 cmd_tick() {
-  local st need="" fp last gap hour rh flags log lt
+  local st need="" fp last gap hour rh flags log lt rc
   TICK_LOCK="$J/.tick.lock"
   if ! mkdir "$TICK_LOCK" 2>/dev/null; then
     lt=$(cat "$TICK_LOCK/at" 2>/dev/null || echo 0)
@@ -263,7 +354,7 @@ cmd_tick() {
   echo "$NOW" > "$TICK_LOCK/at"
   trap 'rm -rf "$TICK_LOCK"' EXIT
   st=$(kv "$C/STATE.md" STATUS)
-  case "$st" in PAUSED*) echo "công ty đang PAUSED — bỏ qua"; exit 0 ;; esac
+  case "$st" in PAUSED*) echo "$(date '+%H:%M') công ty đang PAUSED — bỏ qua"; exit 0 ;; esac
   fp=$(fingerprint); last=$(cat "$J/.last-fp" 2>/dev/null || echo "")
   [ "$fp" != "$last" ] && need="trạng thái đổi"
   [ "$(cat "$J/.last-day" 2>/dev/null)" != "$TODAY" ] && need="${need:+$need, }lượt đầu ngày"
@@ -277,9 +368,16 @@ cmd_tick() {
   echo "$(date '+%H:%M') gọi /company tick ($need) → ${log#$ROOT/}"
   ( cd "$ROOT" || exit 1
     sec=$(secrets_path); if [ -f "$sec" ]; then set -a; . "$sec"; set +a; fi
-    export IZI_COMPANY=1
+    export IZI_COMPANY=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-0}"
     # shellcheck disable=SC2086
-    "$CLAUDE_BIN" -p "/izi-company:company tick" $flags ) >"$log" 2>&1
+    "$CLAUDE_BIN" -p "/izi-company:company tick" $flags 2>&1 | grep --line-buffered -v "^Permission allow rule "
+    exit "${PIPESTATUS[0]}" ) >"$log" 2>&1
+  rc=$?
+  if [ "$rc" != 0 ]; then
+    # lượt hỏng (hết hạn mức, mất mạng, sai model…): không ghi dấu, lượt sau thử lại
+    echo "$(date '+%H:%M') LỖI: /company tick thoát mã $rc — lượt sau thử lại · $(tail -1 "$log" 2>/dev/null | cut -c1-160)"
+    return 0
+  fi
   echo "$NOW" > "$J/.last-llm"; echo "$TODAY" > "$J/.last-day"
   NOW=$(date +%s); fingerprint > "$J/.last-fp"
 }
@@ -329,13 +427,20 @@ cmd_secret_keys() { local s; s=$(secrets_path); [ -f "$s" ] || { echo "(chưa c�
 cmd_secret_get() { local s; s=$(secrets_path); [ -f "$s" ] || exit 1; ( set -a; . "$s"; set +a; eval "printf '%s' \"\${$1:-}\"" ); }
 
 cmd_notify() {
-  local s url text="$*"
-  s=$(secrets_path); [ -f "$s" ] || { echo "(không có file bí mật — bỏ qua gửi tin)"; return 0; }
-  url=$( ( . "$s"; printf '%s' "${LARK_WEBHOOK_URL:-}" ) 2>/dev/null )
-  [ -n "$url" ] || { echo "(không có LARK_WEBHOOK_URL — bỏ qua gửi tin)"; return 0; }
+  local s url="" text="$*"
   [ -f "$text" ] && text=$(cut -c1-3500 < "$text")
-  NT="$text" python3 -c 'import json,os;print(json.dumps({"msg_type":"text","content":{"text":os.environ["NT"]}},ensure_ascii=False))' |
-    curl -sS -m 15 -X POST -H 'Content-Type: application/json' --data-binary @- "$url" >/dev/null && echo "đã gửi Lark"
+  s=$(secrets_path)
+  [ -f "$s" ] && url=$( ( . "$s"; printf '%s' "${LARK_WEBHOOK_URL:-}" ) 2>/dev/null )
+  if [ -n "$url" ]; then
+    NT="$text" python3 -c 'import json,os;print(json.dumps({"msg_type":"text","content":{"text":os.environ["NT"]}},ensure_ascii=False))' |
+      curl -sS -m 15 -X POST -H 'Content-Type: application/json' --data-binary @- "$url" >/dev/null && echo "đã gửi Lark"
+    return 0
+  fi
+  # chưa có Lark: báo lên góc màn hình máy Mac để anh biết có việc chờ, không phải tự mở INBOX ra xem
+  if [ "${IZI_COMPANY_DESKTOP_NOTIFY:-1}" != 0 ] && command -v osascript >/dev/null 2>&1; then
+    NT=$(printf '%s' "$text" | head -3 | tr '\n' ' ' | cut -c1-220) osascript -e 'display notification (system attribute "NT") with title "izi-company" sound name "Glass"' >/dev/null 2>&1 && { echo "đã báo trên màn hình máy (chưa có LARK_WEBHOOK_URL nên không gửi Lark)"; return 0; }
+  fi
+  echo "(không có LARK_WEBHOOK_URL — bỏ qua gửi tin)"
 }
 
 # ---------- preflight ----------
@@ -389,7 +494,8 @@ cmd_init() {
   local root="$PWD" s
   ROOT="$root"; C="$root/company"; J="$C/.jobs"
   mkdir -p "$C/reports" "$C/apps" "$C/runs" "$C/bin" "$J" "$root/lab" "$root/apps"
-  cp "$0" "$C/bin/company.sh" 2>/dev/null && chmod +x "$C/bin/company.sh"
+  # chép qua file tạm rồi mv: không ghi đè lên script đang được launchd chạy dở
+  if [ "$0" -ef "$C/bin/company.sh" ]; then :; else cp "$0" "$C/bin/.company.sh.new" 2>/dev/null && chmod +x "$C/bin/.company.sh.new" && mv -f "$C/bin/.company.sh.new" "$C/bin/company.sh"; fi
   [ -f "$C/STATE.md" ] || printf 'STATUS: PAUSED\nBẮT ĐẦU: %s\nLượt gần nhất: (chưa chạy)\n\n## Việc kế tiếp\n- chạy /company-setup cho xong rồi gõ /company\n\n## Nhật ký\n' "$TODAY" > "$C/STATE.md"
   [ -f "$C/PORTFOLIO.md" ] || printf '# Danh mục app\n\n| App | IDEA | Giai đoạn | Marketing | Thư mục | Phát hành | Việc kế tiếp | Cập nhật |\n|---|---|---|---|---|---|---|---|\n' > "$C/PORTFOLIO.md"
   [ -f "$C/INBOX.md" ] || printf '# Việc chờ anh quyết\n\nTrả lời bằng `/company approve <mã> …`, `/company reject <mã> "lý do"`, `/company done <mã>`, hoặc ghi thẳng dòng `→ Trả lời: …` dưới mục đó.\n\n' > "$C/INBOX.md"
@@ -417,7 +523,7 @@ EOF
     chmod 600 "$s"
   fi
   if [ ! -f "$root/.gitignore" ] || ! grep -q '^company/.jobs/' "$root/.gitignore"; then
-    printf '%s\n' '/apps/' 'company/.jobs/' 'company/runs/' 'company/bin/' '.env' '*.env' 'lab/scout/.pm-sessions' 'lab/scout/.agents/' 'lab/scout/.scout-continues' 'lab/mkt/bin/' 'lab/mkt/evidence/' '.DS_Store' >> "$root/.gitignore"
+    printf '%s\n' '/apps/' 'company/.jobs/' 'company/runs/' 'company/bin/' '.env' '*.env' 'lab*/scout/.pm-sessions' 'lab*/scout/.agents/' 'lab*/scout/.scout-continues' 'lab*/mkt/bin/' 'lab*/mkt/evidence/' 'lab*/qa/' '/qa/' '/scout/' '.DS_Store' >> "$root/.gitignore"
   fi
   echo "khung workspace: $root"; echo "file bí mật: $s"
 }
@@ -429,6 +535,8 @@ ROOT=$(find_root) || die "không tìm thấy company/CONFIG.md từ $PWD trở l
 C="$ROOT/company"; J="$C/.jobs"; mkdir -p "$J"
 case "$CMD" in
   status) cmd_status "${1:-}" ;;
+  live) cmd_live ;;
+  watch) cmd_watch "${1:-5}" ;;
   digest) cmd_digest "${1:-}" ;;
   run) cmd_run "$@" ;;
   ps) cmd_ps "${1:-}" ;;
@@ -444,5 +552,5 @@ case "$CMD" in
   secret-get) cmd_secret_get "${1:-}" ;;
   secrets-path) secrets_path; echo ;;
   root) echo "$ROOT" ;;
-  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

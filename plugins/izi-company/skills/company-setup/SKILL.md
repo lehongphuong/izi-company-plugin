@@ -5,7 +5,7 @@ description: Dựng một "công ty" izi-company trong thư mục hiện tại �
 
 Đọc trước: skill `company-playbook` file `ACCOUNTS.md` (hỏi gì, biến nào) và `FORMATS.md` (mẫu CONFIG, CLAUDE.md). Làm lần lượt. Chỉ hỏi ở bước 3 và bước 5; các bước khác tự làm.
 
-`$ARGUMENTS`: trống = làm đủ; `check` = chỉ bước 2 và bước 7 (kiểm lại, cập nhật `company/SETUP.md`); `accounts` = bước 4–5 rồi 7; `cron <phút>` = chỉ bước 8.
+`$ARGUMENTS`: trống = làm đủ; `check` = bước 1 (chỉ lệnh `init`: chép lại `company/bin/company.sh` bản mới nhất của plugin, không đụng file đã có), bước 2 và bước 7 (kiểm lại, cập nhật `company/SETUP.md`). Chạy `check` sau mỗi lần cập nhật plugin; `accounts` = bước 4–5 rồi 7; `cron <phút>` = chỉ bước 8.
 
 1. **Khung workspace.** `P="${CLAUDE_PLUGIN_ROOT:-$(ls -d ~/.claude/plugins/cache/*/izi-company/*/ 2>/dev/null | sort -V | tail -1)}"; bash "$P/scripts/company.sh" init`. Thư mục hiện tại đang là một repo app (có `pubspec.yaml`, `package.json`, `qa/`…) → dừng, nói rõ: workspace công ty phải là thư mục riêng, trống. Chưa là git repo → `git init`.
 2. **Kiểm máy.** Tạo tạm `company/CONFIG.md` một dòng `TÊN: (đang setup)` nếu chưa có, rồi `bash company/bin/company.sh preflight`. Thiếu plugin nào → in đúng hai lệnh cài (`/plugin marketplace add lehongphuong/<repo>` và `/plugin install …`) cho anh gõ; thiếu công cụ → in lệnh cài một dòng. Không tự cài thứ cần `sudo`.
@@ -13,6 +13,8 @@ description: Dựng một "công ty" izi-company trong thư mục hiện tại �
 4. **Tài khoản và khoá.** In bảng mục C của ACCOUNTS.md, lọc theo track và thị trường vừa chọn (track `vn` không hỏi RevenueCat; chỉ `global` mới hỏi Reddit/Product Hunt). Mở file bí mật cho anh điền: `open -t "$(bash company/bin/company.sh secrets-path)"`. Nói rõ: điền trong editor, không dán mật khẩu vào chat; mục nào không dùng để trống. Chờ anh báo "xong" (một AskUserQuestion: Đã điền xong · Bỏ qua phần tài khoản, làm sau).
 5. **Đăng nhập một lần trong Chrome** (mục D của ACCOUNTS.md). Có công cụ `mcp__claude-in-chrome__*` → mở lần lượt từng trang trong tab mới, đọc xem đã đăng nhập chưa (tên tài khoản góc trang); trang chưa đăng nhập → gom lại, in danh sách và nhờ anh đăng nhập hết một lượt rồi báo, kiểm lại một lần. Không tự gõ mật khẩu ở bước này: anh đang ngồi đó, để anh xử lý mã 2 bước và captcha. Không có công cụ Chrome → in danh sách link để anh tự mở, ghi `chưa kiểm` trong SETUP.md.
 6. **Ghi câu trả lời sẵn cho ba team** (mẫu trong FORMATS.md):
+   - `TRACK` có nhiều track → mỗi track một lab: track đầu ở `lab/`, track sau ở `lab-<track>/` (PIPELINE.md mục "Mỗi track một lab"); mỗi lab đủ ba file dưới đây, `scout/CONFIG.md` chỉ ghi track và thị trường của lab đó.
+   - `BASE_SOURCE` nằm trong workspace → thêm thư mục đó vào `.gitignore` của workspace.
    - `lab/CLAUDE.md` và `lab/scout/CONFIG.md` (định dạng của izi-scout; `SENSOR TOWER: web` nếu đã đăng nhập ở bước 5, `api` nếu có khoá, không thì `không`).
    - `lab/.claude/settings.local.json` với allowlist đọc/ghi/Agent/WebSearch/WebFetch và `mcp__claude-in-chrome__*` (scout nghiên cứu qua web).
    - `CLAUDE.md` của từng app được ghi sau, khi app vào `setup` (PIPELINE.md); ở đây chỉ kiểm CONFIG đủ dòng để điền mẫu.

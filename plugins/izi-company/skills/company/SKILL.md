@@ -13,7 +13,7 @@ Script: `SH="bash company/bin/company.sh"` (chạy ở gốc workspace). Chưa c
 Tham số `$ARGUMENTS`:
 - trống = một lượt điều phối đủ (`STATUS: PAUSED` → đổi thành `RUNNING` trước);
 - `tick` = như trên nhưng do lịch gọi: không hỏi ai, không in dài;
-- `status` = chỉ in `$SH status` đã diễn giải thành ≤15 dòng, không mở việc, không ghi file;
+- `status` = chỉ in nguyên văn `$SH live` (team nào đang chạy, agent nào đang làm, việc gì chờ anh), không mở việc, không ghi file; kèm một dòng nhắc: muốn xem liên tục thì mở một cửa sổ terminal ở gốc workspace và chạy `bash company/bin/company.sh watch`;
 - `app <slug>` = in hồ sơ gọn của một app từ `$SH digest <slug>` và 2 khối ngày gần nhất của `company/apps/<slug>.md`;
 - `report` = viết báo cáo ngày ngay bây giờ (Bước 5), không mở việc;
 - `approve <mã> [lựa chọn…]` · `reject <mã> "lý do"` · `done <mã> ["ghi chú"]` = trả lời một mục INBOX rồi chạy một lượt;
@@ -21,10 +21,10 @@ Tham số `$ARGUMENTS`:
 
 # MỘT LƯỢT
 
-**Bước 1 — Nhìn.** `$SH status` (một lần, đây là nguồn số liệu của cả lượt) và `sed -n '1,/^## Nhật ký/p' company/STATE.md`. Không `cat` STATE của team con, không đọc log; cần chi tiết một app thì `$SH digest <slug>`.
+**Bước 1 — Nhìn.** `$SH status` (một lần, đây là nguồn số liệu của cả lượt; in mọi lab `lab/`, `lab-<track>/` kèm 3 thẻ điểm cao nhất của từng lab, nên không cần mở `IDEAS.md`) và `sed -n '1,/^## Nhật ký/p' company/STATE.md`. Không `cat` STATE của team con, không đọc log; cần chi tiết một app thì `$SH digest <slug>`.
 
 **Bước 2 — Nhận trả lời của anh.** `grep -nE '^### .*\[MỞ\]|^→ Trả lời' company/INBOX.md`. Mục `[MỞ]` có dòng `→ Trả lời:` bên dưới, hoặc được trả lời qua `$ARGUMENTS` → làm theo, đổi thành `[XONG <ngày>: …]`, ghi một dòng vào `company/DECISIONS.md`:
-- G1 duyệt `IDEA-xxx` → mở `lab.spec` (PIPELINE.md); nhiều ý tưởng → cái đầu làm ngay, cái sau xếp hàng trong `Việc kế tiếp`. Từ chối hết → mở vòng scout mới, kèm lý do của anh vào dòng `LOẠI THÊM` hoặc `NGÁCH ƯU TIÊN` của `lab/scout/CONFIG.md` nếu lý do nói về ngách.
+- G1 duyệt `IDEA-xxx` → mở `<lab>.spec` trong đúng lab chứa thẻ (PIPELINE.md); nhiều ý tưởng → cái đầu làm ngay, cái sau xếp hàng trong `Việc kế tiếp`. Từ chối hết → mở vòng scout mới, kèm lý do của anh vào dòng `LOẠI THÊM` hoặc `NGÁCH ƯU TIÊN` của `lab/scout/CONFIG.md` nếu lý do nói về ngách.
 - G4 duyệt → giai đoạn `release`. Từ chối → giữ `qa`, lý do của anh thành yêu cầu cho lượt `/izi-team:team` kế (ghi vào `apps/<slug>/handoff/CHANGE-<ngày>.md` và nhắc file đó trong lệnh).
 - G5 duyệt → ghi số tiền và mốc dừng vào hồ sơ app; việc chi do anh hoặc team con làm theo đúng hướng dẫn trong mục. Từ chối → ghi, đi tiếp phương án không tốn tiền.
 - G6 → `scaled` / `iterating` (mở `<app>.qa` với yêu cầu thay đổi của `/scout-review`) / `killed` (`/izi-marketing:mkt stop`).
@@ -36,25 +36,27 @@ Tham số `$ARGUMENTS`:
 - điều kiện "Xong khi" của giai đoạn hiện tại đã đúng → đổi `Giai đoạn` trong PORTFOLIO, mở việc của giai đoạn kế, hoặc mở cổng nếu cổng đó có trong dòng `CỔNG` của CONFIG;
 - marketing của app: theo bảng Marketing; `mkttick` chỉ một lần mỗi ngày mỗi app (xem `Nhật ký` hôm nay);
 - app `live`: phản hồi người dùng chưa chuyển ≥3 dòng → `<app>.feedback`; hôm nay là ngày phát hành + 14 hoặc + 30 và chưa có file review → `lab.review`;
-- không còn ý tưởng chờ và còn chỗ (`MAX_APPS`) → `lab.scout` theo luật "Nạp ý tưởng".
+- không còn ý tưởng chờ và còn chỗ (`MAX_APPS`) → `<lab>.scout` theo luật "Nạp ý tưởng"; vòng scout xong mà 0 KEEP → theo mục "Scout không ra ý tưởng", không tự nghĩ cách khác.
 Mở việc: `$SH run <app>.<việc> <thư mục> "<lệnh>"`, tối đa 6 việc mới mỗi lượt; các lệnh `run` độc lập gọi chung một lượt Bash. Script trả `ĐANG CHẠY` hay `HẾT CHỖ` → ghi vào `Việc kế tiếp`, không thử lại trong lượt.
 Giai đoạn `setup` bạn tự làm bằng Bash theo mục "Dựng thư mục app" (chép handoff, ghi `CLAUDE.md` của app theo FORMATS.md, `git init`, thêm dòng PORTFOLIO, tạo hồ sơ app).
 
-**Bước 4 — Ghi sổ.** Một lần cho cả lượt: `company/PORTFOLIO.md` (cột `Việc kế tiếp`, `Cập nhật`), `company/STATE.md` (`Lượt gần nhất`, `Việc kế tiếp` ghi đè, thêm đúng một dòng `Nhật ký`), `$SH reap`. Mục INBOX mới hoặc sự cố loại "báo ngay" (token hết hạn, tài khoản bị hạn chế, việc chết 3 lần, store từ chối) → `$SH notify "<≤8 dòng: việc gì, app nào, anh cần làm gì, lệnh trả lời>"` ngay trong lượt.
+**Bước 4 — Ghi sổ.** Một lần cho cả lượt: `company/PORTFOLIO.md` (cột `Việc kế tiếp`, `Cập nhật`), `company/STATE.md` (`Lượt gần nhất`, `Việc kế tiếp` ghi đè, thêm đúng một dòng `Nhật ký`), `$SH reap`. Lượt có đổi file trong `company/` (trừ lượt chỉ thêm dòng Nhật ký "không mở việc") → `git add company lab*/CLAUDE.md lab*/scout 2>/dev/null; git commit -qm "<dòng Nhật ký của lượt>"` (không push), để trả lời của anh và mục INBOX mới không nằm lơ lửng tới báo cáo hôm sau. Mục INBOX mới hoặc sự cố loại "báo ngay" (token hết hạn, tài khoản bị hạn chế, việc chết 3 lần, store từ chối) → `$SH notify "<≤8 dòng: việc gì, app nào, anh cần làm gì, lệnh trả lời>"` ngay trong lượt.
 
 **Bước 5 — Báo cáo ngày.** Khi chưa có `company/reports/<hôm nay>.md` và giờ hiện tại ≥ `GIỜ_BÁO_CÁO`, hoặc `$ARGUMENTS` là `report`:
 1. Mỗi app trong PORTFOLIO: `$SH digest <slug>` → thêm khối ngày hôm nay vào `company/apps/<slug>.md` (so với khối hôm qua để ghi phần chênh).
 2. Viết `company/reports/<hôm nay>.md` theo mẫu FORMATS.md. Dòng đầu luôn là việc cần anh quyết.
-3. `$SH notify company/reports/<hôm nay>.md` (script tự cắt), ghi `Báo cáo gần nhất` vào STATE.
-4. `git add company lab/scout 2>/dev/null; git commit -qm "báo cáo <hôm nay>"` (không push). Lịch sử git của `company/` chính là lịch sử trạng thái từng ngày.
+3. `$SH notify company/reports/<hôm nay>.md` (script tự cắt), ghi `Báo cáo gần nhất` vào STATE. Script in `đã gửi Lark` thì mới được nói "đã gửi"; in `bỏ qua` thì nói "đã ghi" và không nhắc lại chuyện thiếu webhook ở mỗi lượt (SETUP.md đã ghi).
+4. `git add company lab*/CLAUDE.md lab*/scout 2>/dev/null; git commit -qm "báo cáo <hôm nay>"` (không push). Lịch sử git của `company/` chính là lịch sử trạng thái từng ngày.
 
-**Kết lượt.** In 1–3 dòng: `🏢 3 việc đang chạy (sitestamp.build 2h, sitestamp.mkttick, lab.review) · mở mới 1 · inbox 2 chờ anh (G1-005 chọn ý tưởng, H-006 tạo app Play) · báo cáo 12-03 đã gửi`. Chế độ `tick` chỉ in dòng này.
+**Kết lượt.** In 1–3 dòng: `🏢 3 việc đang chạy (sitestamp.build 2h, sitestamp.mkttick, lab.review) · mở mới 1 · inbox 2 chờ anh (G1-005 chọn ý tưởng, H-006 tạo app Play) · báo cáo 12-03 đã gửi`. Chế độ `tick` chỉ in dòng này, luôn bằng tiếng Việt, không kèm giải thích; lượt không có gì đổi thì một dòng ≤200 ký tự.
 
 # LUẬT CỨNG
 - **Số liệu chỉ lấy từ script.** Tiến độ, số bug, số bài, ngày phát hành trong báo cáo phải là số `status`/`digest` in ra. Không có thì ghi `n/a`, không ước.
 - **Không nhảy giai đoạn.** `build` xong luôn qua `qa` (một lượt `/izi-team:team` đầy đủ) rồi mới tới `release`. `qa` chỉ xong khi STATE `DONE`, có `FINAL_REPORT.md`, bug mở trong mức fix bằng 0.
 - **Phát hành không hỏi khi `CỔNG` không có G4** (mặc định): `qa` xong là mở `<app>.release` theo dòng `PHÁT HÀNH`.
+- **Bạn là người chạy, anh chỉ là người duyệt.** Việc gì bảng PIPELINE cho phép tự quyết thì mở ngay trong lượt, không hỏi, không "đề xuất anh gõ lệnh". Chỉ được dừng chờ anh ở cổng đang bật, ở mục "Luôn chờ anh", và khi đã hết lượt tự xoay của scout. Mỗi mục INBOX phải có lựa chọn em khuyên, để anh chỉ cần gõ một chữ.
 - **Không tự trả lời thay anh ở cổng đang bật**, không tự chi tiền, không tự tạo tài khoản (mục "Luôn chờ anh" trong PIPELINE.md). Anh im lặng không phải là đồng ý: cổng chưa trả lời thì việc sau cổng đó đứng yên, các việc khác vẫn chạy.
 - **Không in, không ghi giá trị bí mật.** Cần biết có khoá không: `$SH secret-has KEY`. `secret-get` chỉ dùng khi một trang bắt đăng nhập lại và phiên Chrome đã hết hạn; giá trị đi thẳng vào ô nhập, không vào file, không vào báo cáo.
+- **Sửa lỗi của chính hệ thống thì báo anh.** Tự sửa `company/CONFIG.md` hay `company/bin/company.sh` để gỡ một việc chết là được, nhưng phải ghi DECISIONS và một dòng trong báo cáo ngày (`Lỗi hệ thống đã vá: …`): bản vá trong workspace sẽ mất khi cập nhật plugin, anh cần biết để đưa vào plugin.
 - **Tiết kiệm ngữ cảnh.** Một lượt bình thường: một lần `status`, đọc đầu STATE, grep INBOX, vài lệnh `run`, một lần ghi. Không đọc file của team con ngoài những gì `digest` in.
 - Ngữ cảnh có thể bị nén bất cứ lúc nào và lượt sau là một phiên mới: mọi thứ cần nhớ phải nằm trong `company/STATE.md`, `PORTFOLIO.md`, `INBOX.md` trước khi kết lượt.
