@@ -10,13 +10,21 @@
 #   company.sh live | watch [giây]     màn hình cho người xem: team nào đang chạy, agent nào đang làm, việc gì chờ anh
 #   company.sh chrome [url…]          mở profile Chrome riêng của công ty (CHROME_PROFILE_DIR trong CONFIG) để anh đăng nhập
 #   company.sh digest <app>             số liệu chi tiết một app cho báo cáo ngày
-#   company.sh run <app>.<việc> <thư mục> <prompt>     mở một team con chạy nền (claude -p)
+#   company.sh run [--resume <sid>] <app>.<việc> <thư mục> <prompt>   mở một team con chạy nền (claude -p, có mã phiên)
 #   company.sh ps | stop <job|all> | reap
-#   company.sh tick                     một lượt theo lịch: có gì đổi mới gọi `/company tick`
+#   company.sh restart <việc> [--note "<lời nhắn>"]   mở lại việc (có lời nhắn: chạy tiếp đúng phiên cũ kèm lời nhắn)
+#   company.sh msg <việc> <inject|resume|next> <lời nhắn…>   nhắn team: chèn vào phiên đang chạy / dừng rồi chạy tiếp / để cho lượt sau
+#   company.sh tick [--force]           một lượt theo lịch: có gì đổi mới gọi `/company tick` (--force: gọi luôn)
+#   company.sh kick                     gọi một lượt điều phối ngay (chạy nền)
+#   company.sh pause [ai] | resume [ai] tạm dừng / cho công ty chạy tiếp
+#   company.sh answer <mã> <trả lời…>   ghi dòng `→ Trả lời:` dưới mục INBOX
 #   company.sh install-cron [phút] | uninstall-cron
 #   company.sh notify "<nội dung>"      gửi Lark (LARK_WEBHOOK_URL trong file bí mật); không có thì bỏ qua
 #   company.sh secret-keys | secret-has KEY | secret-get KEY
 set -u
+
+# đường dẫn tuyệt đối của chính script (kick, hq start, launchd gọi lại nó)
+SELF="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/$(basename "$0")"
 
 CLAUDE_BIN="${CLAUDE_BIN:-claude}"
 NOW=$(date +%s)
@@ -88,6 +96,39 @@ ago() { # giây → "2h14m"
   if [ "$s" -lt 3600 ]; then printf '%dm' $((s/60)); elif [ "$s" -lt 172800 ]; then printf '%dh%02dm' $((s/3600)) $(((s%3600)/60)); else printf '%dd' $((s/86400)); fi
 }
 
+# ---------- ghi file an toàn ----------
+# write_atomic FILE — ghi stdin vào file tạm cạnh FILE rồi mv: người khác (điều phối, Trụ sở) không bao giờ đọc phải file dở
+write_atomic() {
+  local f="$1" tmp
+  tmp="$(dirname "$f")/.$(basename "$f").tmp.$$"
+  if cat > "$tmp"; then mv -f "$tmp" "$f"; else rm -f "$tmp"; return 1; fi
+}
+# append_line FILE DÒNG — thêm một dòng cuối file (qua file tạm); file thiếu xuống dòng cuối thì thêm trước
+append_line() {
+  local f="$1" line="$2"
+  { if [ -s "$f" ]; then cat "$f"; [ -n "$(tail -c1 "$f")" ] && echo; fi; printf '%s\n' "$line"; } | write_atomic "$f"
+}
+# decide AI APP QUYẾT_ĐỊNH LÝ_DO — thêm một dòng bảng vào DECISIONS.md (bỏ `|` và xuống dòng trong ô)
+decide() {
+  local f="$C/DECISIONS.md" a b c d
+  [ -f "$f" ] || printf '# Nhật ký quyết định\n\n| Ngày | Ai | App | Quyết định | Lý do |\n|---|---|---|---|---|\n' > "$f"
+  a=$(printf '%s' "$1" | tr '|\n\r' '/  '); b=$(printf '%s' "$2" | tr '|\n\r' '/  ')
+  c=$(printf '%s' "$3" | tr '|\n\r' '/  '); d=$(printf '%s' "$4" | tr '|\n\r' '/  ')
+  append_line "$f" "| $TODAY | $a | $b | $c | $d |"
+}
+# nchars CHUỖI — số ký tự (không phải byte) để giới hạn độ dài lời nhắn tiếng Việt
+nchars() { python3 -c 'import sys;print(len(sys.argv[1]))' "$1" 2>/dev/null || printf '%s' "$1" | wc -m | tr -d ' '; }
+# head_chars N CHUỖI — N ký tự đầu, xuống dòng thành dấu cách
+head_chars() { python3 -c 'import sys;print(sys.argv[2].replace("\r"," ").replace("\n"," ")[:int(sys.argv[1])])' "$1" "$2" 2>/dev/null || printf '%s' "$2" | tr '\n\r' '  ' | cut -c1-"$1"; }
+# new_sid — mã phiên Claude (uuid chữ thường) để Trụ sở tìm được transcript của việc
+new_sid() {
+  local s=""
+  command -v uuidgen >/dev/null 2>&1 && s=$(uuidgen 2>/dev/null | tr 'A-Z' 'a-z')
+  [ -n "$s" ] || s=$(python3 -c 'import uuid;print(uuid.uuid4())' 2>/dev/null)
+  printf '%s' "$s"
+}
+JOB_RE='^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick)$'
+
 # ---------- trình duyệt riêng của công ty ----------
 # Công ty dùng MỘT profile Chrome riêng (không đụng profile cá nhân): anh đăng nhập mọi tài khoản vào đó một lần,
 # team con chọn đúng trình duyệt đó bằng CHROME_DEVICE_ID (mã extension Claude của profile, lấy lúc setup).
@@ -131,10 +172,17 @@ cmd_ps() { # $1=--stable → không in thời gian (để so thay đổi)
   done
 }
 
+# RUN_KEEP_MSGS=1 (restart --note đặt): không cất lời nhắn cũ; RUN_BASE_PROMPT: việc gốc, để `restart` không lời nhắn mở lại đúng việc
+RUN_KEEP_MSGS=0; RUN_BASE_PROMPT=""
 cmd_run() {
-  local name="${1:-}" dir="${2:-}"; shift 2 2>/dev/null || die "dùng: run <app>.<việc> <thư mục> <prompt>"
-  local prompt="$*" kind heavy=0 n=0 max f flags model sec log pid
-  printf '%s' "$name" | grep -qE '^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick)$' || die "tên việc sai: $name (mẫu: <app>.<scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick>)"
+  local resume=""
+  if [ "${1:-}" = "--resume" ]; then
+    resume="${2:-}"; shift 2 2>/dev/null || die "dùng: run --resume <sid> <app>.<việc> <thư mục> <prompt>"
+    printf '%s' "$resume" | grep -qE '^[A-Za-z0-9][A-Za-z0-9-]*$' || die "mã phiên sai: $resume"
+  fi
+  local name="${1:-}" dir="${2:-}"; shift 2 2>/dev/null || die "dùng: run [--resume <sid>] <app>.<việc> <thư mục> <prompt>"
+  local prompt="$*" kind heavy=0 n=0 max f flags model sec log pid sid sflag old
+  printf '%s' "$name" | grep -qE "$JOB_RE" || die "tên việc sai: $name (mẫu: <app>.<scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick>)"
   [ -n "$prompt" ] || die "thiếu prompt"
   case "$dir" in /*) ;; *) dir="$ROOT/$dir" ;; esac
   [ -d "$dir" ] || die "không có thư mục: $dir"
@@ -158,22 +206,37 @@ cmd_run() {
     pgrep -x "Google Chrome" >/dev/null 2>&1 || chrome_open -g
   fi
   sec=$(secrets_path)
+  # mã phiên: Trụ sở đọc transcript ~/.claude/projects/…/<sid>.jsonl; --resume giữ nguyên phiên cũ (đủ ngữ cảnh)
+  if [ -n "$resume" ]; then sid="$resume"; sflag="--resume"; else sid=$(new_sid); sflag="--session-id"; fi
+  # lần chạy mới: cất lời nhắn của lần trước để Trụ sở không hiện lẫn; --resume thì giữ nguyên lịch sử nhắn
+  if [ -z "$resume" ] && [ "$RUN_KEEP_MSGS" != 1 ]; then
+    old=$(job_field "$name" start); [ -n "$old" ] || old=$NOW
+    [ -f "$J/$name.msgs" ] && mv -f "$J/$name.msgs" "$J/$name.msgs.$old"
+    [ -f "$J/$name.msgs.done" ] && mv -f "$J/$name.msgs.done" "$J/$name.msgs.done.$old"
+  fi
   mkdir -p "$C/runs/$TODAY"
   log="$C/runs/$TODAY/$name-$(date +%H%M).log"
   rm -f "$J/$name.exit"
   # tiến trình con: nạp bí mật vào môi trường (MCP và script của team con đọc từ env), rồi chạy claude -p trong đúng thư mục
-  IZI_J="$J" IZI_NAME="$name" IZI_DIR="$dir" IZI_SEC="$sec" IZI_PROMPT="$prompt" IZI_FLAGS="$flags" IZI_BIN="$CLAUDE_BIN" \
+  IZI_J="$J" IZI_NAME="$name" IZI_SID="$sid" IZI_SFLAG="$sflag" IZI_DIR="$dir" IZI_SEC="$sec" IZI_PROMPT="$prompt" IZI_FLAGS="$flags" IZI_BIN="$CLAUDE_BIN" \
   nohup bash -c '
     cd "$IZI_DIR" || { echo 97 > "$IZI_J/$IZI_NAME.exit"; exit 97; }
     if [ -f "$IZI_SEC" ]; then set -a; . "$IZI_SEC"; set +a; fi
     # claude -p mặc định cắt agent nền sau 10 phút kể từ lượt cuối; team con giao agent nền rồi chờ → 0 = chờ tới khi xong
-    export IZI_COMPANY=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-0}"
+    # IZI_J IZI_NAME IZI_SID: hook boss-msg.sh dùng để giao lời nhắn của anh vào đúng phiên
+    export IZI_COMPANY=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-0}" IZI_J IZI_NAME IZI_SID
+    if [ -n "$IZI_SID" ]; then set -- "$IZI_SFLAG" "$IZI_SID"; else set --; fi
     # shellcheck disable=SC2086
-    "$IZI_BIN" -p "$IZI_PROMPT" $IZI_FLAGS 2>&1 | grep --line-buffered -v "^Permission allow rule "
+    "$IZI_BIN" "$@" -p "$IZI_PROMPT" $IZI_FLAGS 2>&1 | grep --line-buffered -v "^Permission allow rule "
     echo "${PIPESTATUS[0]}" > "$IZI_J/$IZI_NAME.exit"
   ' >"$log" 2>&1 </dev/null &
   pid=$!
-  { echo "pid=$pid"; echo "start=$NOW"; echo "dir=$dir"; echo "log=${log#$ROOT/}"; echo "prompt=$prompt"; } > "$J/$name.job"
+  # prompt nhiều dòng (restart kèm lời nhắn) ghi thành một dòng để job_field đọc được
+  { echo "pid=$pid"; echo "start=$NOW"; echo "dir=$dir"; echo "log=${log#$ROOT/}"; echo "prompt=$(printf '%s' "$prompt" | tr '\n\r' '  ')"
+    [ -n "$sid" ] && echo "sid=$sid"
+    [ -n "$resume" ] && echo "resumed=1"
+    [ -n "$RUN_BASE_PROMPT" ] && echo "base_prompt=$(printf '%s' "$RUN_BASE_PROMPT" | tr '\n\r' '  ')"
+  } | write_atomic "$J/$name.job"
   echo "ĐÃ MỞ: $name pid $pid · log ${log#$ROOT/}"
 }
 
@@ -204,9 +267,153 @@ cmd_reap() { # xoá sổ việc đã xong quá 2 ngày (log giữ nguyên)
     [ -f "$f" ] || continue
     name=$(basename "$f" .job); start=$(job_field "$name" start)
     job_alive "$name" && continue
-    [ $((NOW-start)) -gt 172800 ] && rm -f "$f" "$J/$name.exit"
+    [ $((NOW-start)) -gt 172800 ] && rm -f "$f" "$J/$name.exit" "$J/$name".msgs*
   done
   return 0
+}
+
+# chờ_chết <việc> — sau `stop`, chờ tiến trình thật sự thoát (tối đa ~10 giây, rồi KILL) để mở lại không bị "ĐANG CHẠY"
+wait_dead() {
+  local i=0 pid; pid=$(job_field "$1" pid)
+  while job_alive "$1" && [ $i -lt 50 ]; do sleep 0.2; i=$((i+1)); done
+  if job_alive "$1"; then kill -KILL "$pid" 2>/dev/null; sleep 0.5; fi
+  return 0
+}
+
+cmd_restart() {
+  local name="${1:-}" note="" dir prompt sid p
+  [ -n "$name" ] || die "dùng: restart <việc> [--note \"<lời nhắn>\"]"
+  shift
+  if [ "${1:-}" = "--note" ]; then shift; note="$*"; [ -n "$note" ] || die "thiếu lời nhắn sau --note"; fi
+  [ -f "$J/$name.job" ] || die "không có việc $name"
+  dir=$(job_field "$name" dir); sid=$(job_field "$name" sid)
+  # việc đã mở lại kèm lời nhắn thì prompt là lời nhắn; việc gốc nằm ở base_prompt
+  prompt=$(job_field "$name" base_prompt); [ -n "$prompt" ] || prompt=$(job_field "$name" prompt)
+  [ -n "$prompt" ] || die "việc $name không có prompt trong .job"
+  if job_alive "$name"; then cmd_stop "$name"; wait_dead "$name"; fi
+  if [ -z "$note" ]; then cmd_run "$name" "$dir" "$prompt"; return; fi
+  p="Lời nhắn của chủ công ty (gửi qua Trụ sở lúc $(date +%H:%M)): $note
+Phiên này vừa bị dừng để nhận lời nhắn. Đọc lại STATE của team rồi làm tiếp việc đang dở, áp dụng lời nhắn từ bây giờ."
+  RUN_KEEP_MSGS=1; RUN_BASE_PROMPT="$prompt"
+  if [ -n "$sid" ]; then cmd_run --resume "$sid" "$name" "$dir" "$p"
+  else cmd_run "$name" "$dir" "$prompt
+
+$p"; fi
+}
+
+# msg_json ID TS MODE TEXT — một dòng JSON (python lo escape, không tự ghép chuỗi)
+msg_json() {
+  python3 -c 'import json,sys;print(json.dumps({"id":sys.argv[1],"ts":int(sys.argv[2]),"mode":sys.argv[3],"text":sys.argv[4]},ensure_ascii=False))' "$@"
+}
+done_json() { # ID TS AGENT [SID]
+  python3 -c 'import json,sys
+d={"id":sys.argv[1],"ts":int(sys.argv[2]),"agent":sys.argv[3]}
+if len(sys.argv)>4: d["sid"]=sys.argv[4]
+print(json.dumps(d,ensure_ascii=False))' "$@"
+}
+
+# orders_init — company/ORDERS.md: lời dặn của anh cho lượt điều phối sau
+orders_init() {
+  [ -f "$C/ORDERS.md" ] || printf '# Lời dặn của anh cho lượt sau\n\nAnh dặn ở Trụ sở (Nhắn team → Để cho lượt sau). Điều phối đọc mục [MỞ] mỗi lượt.\n\n' > "$C/ORDERS.md"
+}
+
+cmd_msg() {
+  local name="${1:-}" mode="${2:-}" text id n line rc sid
+  [ $# -ge 3 ] || die "dùng: msg <việc> <inject|resume|next> <lời nhắn…>"
+  shift 2; text="$*"
+  printf '%s' "$name" | grep -qE "$JOB_RE" || die "tên việc sai: $name"
+  case "$mode" in inject|resume|next) ;; *) die "chế độ sai: $mode (inject|resume|next)" ;; esac
+  [ -n "$(printf '%s' "$text" | tr -d ' \t\r\n')" ] || die "lời nhắn rỗng"
+  command -v python3 >/dev/null 2>&1 || die "thiếu python3 — cần để ghi lời nhắn"
+  [ "$(nchars "$text")" -le 2000 ] || die "lời nhắn dài quá 2000 ký tự"
+  case "$mode" in
+    inject) job_alive "$name" || { echo "việc không chạy — dùng resume hoặc next"; exit 2; } ;;
+    resume) [ -f "$J/$name.job" ] || die "không có việc $name" ;;
+  esac
+  id="M-$NOW-$(printf '%04d' $((RANDOM % 10000)))"
+  line=$(msg_json "$id" "$NOW" "$mode" "$text") || die "không tạo được lời nhắn"
+  printf '%s\n' "$line" >> "$J/$name.msgs"
+  decide anh "${name%%.*}" "nhắn $name ($mode): $(head_chars 120 "$text")" "qua Trụ sở"
+  case "$mode" in
+    inject) echo "ĐÃ GỬI: chờ team dùng công cụ kế tiếp" ;;
+    resume)
+      ( cmd_restart "$name" --note "$text" ); rc=$?
+      if [ "$rc" = 0 ]; then
+        sid=$(job_field "$name" sid)
+        done_json "$id" "$(date +%s)" resume "$sid" >> "$J/$name.msgs.done"
+      fi
+      return "$rc" ;;
+    next)
+      orders_init
+      n=$(grep -oE '^### O-[0-9]+' "$C/ORDERS.md" | sed 's/^### O-//' | sort -n | tail -1)
+      n=$(( ${n:-0} + 1 ))
+      # khối mới nằm trên cùng (ngay trước mục ### đầu tiên); dòng lời nhắn bắt đầu bằng ### thì lùi vào để không thành mục mới
+      O_HEAD="### O-$n [MỞ] $name — $(date '+%Y-%m-%d %H:%M')" O_BODY="$(printf '%s\n' "$text" | sed 's/^#/ #/')" \
+      awk 'BEGIN { blk = ENVIRON["O_HEAD"] "\n" ENVIRON["O_BODY"] "\n" }
+           !done && /^### / { printf "%s\n", blk; done=1 }
+           { print }
+           END { if (!done) { if (last != "") print ""; printf "%s", blk } }
+           { last = $0 }' "$C/ORDERS.md" | write_atomic "$C/ORDERS.md"
+      done_json "$id" "$(date +%s)" next >> "$J/$name.msgs.done"
+      echo "ĐÃ GHI LỜI DẶN O-$n cho lượt sau" ;;
+  esac
+}
+
+# ---------- điều khiển công ty (Trụ sở và skill dùng chung) ----------
+# set_status PAUSED|RUNNING — đổi dòng STATUS: đầu tiên của STATE.md (qua file tạm)
+set_status() {
+  local f="$C/STATE.md"
+  if [ -f "$f" ] && grep -q '^STATUS:' "$f"; then
+    ST="$1" awk '!d && /^STATUS:/ { print "STATUS: " ENVIRON["ST"]; d=1; next } { print }' "$f" | write_atomic "$f"
+  else
+    { printf 'STATUS: %s\n' "$1"; [ -f "$f" ] && cat "$f"; } | write_atomic "$f"
+  fi
+}
+
+cmd_pause_resume() { # $1 = pause|resume, $2 = ai
+  local act="$1" who="${2:-anh}" want st what
+  who=$(printf '%s' "$who" | tr '|\n\r' '/  ')
+  if [ "$act" = pause ]; then want=PAUSED; what="tạm dừng công ty"; else want=RUNNING; what="cho công ty chạy tiếp"; fi
+  st=$(kv "$C/STATE.md" STATUS)
+  case "$st" in "$want"*) echo "ĐÃ Ở TRẠNG THÁI $want"; return 0 ;; esac
+  set_status "$want"
+  append_line "$C/STATE.md" "- $(date '+%m-%d %H:%M') $who $what (Trụ sở)"
+  decide "$who" - "$what" "qua Trụ sở"
+  if [ "$act" = pause ]; then echo "ĐÃ TẠM DỪNG"; else echo "ĐÃ CHẠY TIẾP"; fi
+}
+
+cmd_answer() {
+  local id="${1:-}" a rc
+  [ $# -ge 2 ] || die "dùng: answer <mã> <trả lời…>"
+  shift; a=$(printf '%s' "$*" | tr '\n\r' '  ' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
+  printf '%s' "$id" | grep -qE '^(G1|G4|G5|G6|H)-[0-9]+$' || die "mã sai: $id (mẫu G1-003, H-002…)"
+  [ -n "$a" ] || die "trả lời rỗng"
+  [ "$(nchars "$a")" -le 1000 ] || die "trả lời dài quá 1000 ký tự"
+  [ -f "$C/INBOX.md" ] || { echo "không có mục $id"; exit 1; }
+  # khối = từ dòng `### <mã> ` tới trước dòng `### ` kế tiếp; có `→ Trả lời:` thì thay, chưa có thì chèn sau dòng không rỗng cuối của khối
+  AID="$id" ANS="→ Trả lời: $a" awk '
+    { L[NR] = $0 }
+    END {
+      id = ENVIRON["AID"]; s = 0
+      for (i = 1; i <= NR; i++) if (L[i] == "### " id || index(L[i], "### " id " ") == 1) { s = i; break }
+      if (!s) exit 3
+      if (index(L[s], "[MỞ]") == 0) exit 4
+      e = NR; for (i = s + 1; i <= NR; i++) if (index(L[i], "### ") == 1) { e = i - 1; break }
+      r = 0; last = s
+      for (i = s + 1; i <= e; i++) { if (index(L[i], "→ Trả lời:") == 1 && !r) r = i; if (L[i] ~ /[^ \t]/) last = i }
+      for (i = 1; i <= NR; i++) {
+        if (i == r) { print ENVIRON["ANS"]; continue }
+        print L[i]
+        if (!r && i == last) print ENVIRON["ANS"]
+      }
+    }' "$C/INBOX.md" > "$C/.INBOX.md.tmp.$$"
+  rc=$?
+  case "$rc" in
+    0) mv -f "$C/.INBOX.md.tmp.$$" "$C/INBOX.md"; echo "ĐÃ GHI: $id → $a" ;;
+    3) rm -f "$C/.INBOX.md.tmp.$$"; echo "không có mục $id"; exit 1 ;;
+    4) rm -f "$C/.INBOX.md.tmp.$$"; echo "mục $id đã xong"; exit 2 ;;
+    *) rm -f "$C/.INBOX.md.tmp.$$"; die "không ghi được INBOX.md" ;;
+  esac
 }
 
 # ---------- đọc trạng thái ----------
@@ -374,8 +581,10 @@ cmd_watch() { # màn hình tự làm mới; Ctrl+C để thoát
 # ---------- lượt theo lịch ----------
 fingerprint() { { cmd_status --stable; cksum "$C/INBOX.md" 2>/dev/null; } | cksum | cut -d' ' -f1; }
 
-cmd_tick() {
-  local st need="" fp last gap hour rh flags log lt rc
+cmd_tick() { # $1 = --force: bỏ qua phép so "có gì đổi" (anh bấm Chạy lượt ngay ở Trụ sở)
+  local force="${1:-}" st need="" fp last gap hour rh flags log lt rc sid
+  # dấu "launchd vừa gọi" cho Trụ sở tính lượt kế; lượt anh bấm (--force) không phải lịch nên không ghi
+  [ "$force" = "--force" ] || date +%s > "$J/.tick-seen"
   TICK_LOCK="$J/.tick.lock"
   if ! mkdir "$TICK_LOCK" 2>/dev/null; then
     lt=$(cat "$TICK_LOCK/at" 2>/dev/null || echo 0)
@@ -385,24 +594,32 @@ cmd_tick() {
   trap 'rm -rf "$TICK_LOCK"' EXIT
   st=$(kv "$C/STATE.md" STATUS)
   case "$st" in PAUSED*) echo "$(date '+%H:%M') công ty đang PAUSED — bỏ qua"; exit 0 ;; esac
-  fp=$(fingerprint); last=$(cat "$J/.last-fp" 2>/dev/null || echo "")
-  [ "$fp" != "$last" ] && need="trạng thái đổi"
-  [ "$(cat "$J/.last-day" 2>/dev/null)" != "$TODAY" ] && need="${need:+$need, }lượt đầu ngày"
-  rh=$(cfg GIỜ_BÁO_CÁO 08); hour=$(date +%H)
-  if [ "$hour" -ge "${rh#0}" ] 2>/dev/null && [ ! -f "$C/reports/$TODAY.md" ]; then need="${need:+$need, }tới giờ báo cáo"; fi
-  gap=$(cfg TICK_MAX_GAP_HOURS 6); lt=$(cat "$J/.last-llm" 2>/dev/null || echo 0)
-  [ $((NOW-lt)) -gt $((gap*3600)) ] && need="${need:+$need, }quá ${gap}h chưa điều phối"
+  if [ "$force" = "--force" ]; then need="anh bấm chạy ngay"
+  else
+    fp=$(fingerprint); last=$(cat "$J/.last-fp" 2>/dev/null || echo "")
+    [ "$fp" != "$last" ] && need="trạng thái đổi"
+    [ "$(cat "$J/.last-day" 2>/dev/null)" != "$TODAY" ] && need="${need:+$need, }lượt đầu ngày"
+    rh=$(cfg GIỜ_BÁO_CÁO 08); hour=$(date +%H)
+    if [ "$hour" -ge "${rh#0}" ] 2>/dev/null && [ ! -f "$C/reports/$TODAY.md" ]; then need="${need:+$need, }tới giờ báo cáo"; fi
+    gap=$(cfg TICK_MAX_GAP_HOURS 6); lt=$(cat "$J/.last-llm" 2>/dev/null || echo 0)
+    [ $((NOW-lt)) -gt $((gap*3600)) ] && need="${need:+$need, }quá ${gap}h chưa điều phối"
+  fi
   if [ -z "$need" ]; then echo "$(date '+%H:%M') không có gì đổi — không gọi Claude"; exit 0; fi
   mkdir -p "$C/runs/$TODAY"; log="$C/runs/$TODAY/tick-$(date +%H%M).log"
   flags=$(cfg CHILD_FLAGS "")
+  sid=$(new_sid)
+  # sổ lượt cho Trụ sở: lượt nào đang chạy, phiên nào, log đâu; xong thì thêm end/rc
+  { echo "pid=$$"; echo "sid=$sid"; echo "start=$(date +%s)"; echo "log=${log#$ROOT/}"; echo "reason=$need"; } | write_atomic "$J/.tick-last"
   echo "$(date '+%H:%M') gọi /company tick ($need) → ${log#$ROOT/}"
   ( cd "$ROOT" || exit 1
     sec=$(secrets_path); if [ -f "$sec" ]; then set -a; . "$sec"; set +a; fi
     export IZI_COMPANY=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-0}"
+    if [ -n "$sid" ]; then set -- --session-id "$sid"; else set --; fi
     # shellcheck disable=SC2086
-    "$CLAUDE_BIN" -p "/izi-company:company tick" $flags 2>&1 | grep --line-buffered -v "^Permission allow rule "
+    "$CLAUDE_BIN" "$@" -p "/izi-company:company tick" $flags 2>&1 | grep --line-buffered -v "^Permission allow rule "
     exit "${PIPESTATUS[0]}" ) >"$log" 2>&1
   rc=$?
+  { cat "$J/.tick-last" 2>/dev/null; echo "end=$(date +%s)"; echo "rc=$rc"; } | write_atomic "$J/.tick-last"
   if [ "$rc" != 0 ]; then
     # lượt hỏng (hết hạn mức, mất mạng, sai model…): không ghi dấu, lượt sau thử lại
     echo "$(date '+%H:%M') LỖI: /company tick thoát mã $rc — lượt sau thử lại · $(tail -1 "$log" 2>/dev/null | cut -c1-160)"
@@ -410,6 +627,18 @@ cmd_tick() {
   fi
   echo "$NOW" > "$J/.last-llm"; echo "$TODAY" > "$J/.last-day"
   NOW=$(date +%s); fingerprint > "$J/.last-fp"
+}
+
+cmd_kick() { # gọi một lượt điều phối ngay, chạy nền (Trụ sở: nút "Chạy lượt ngay", và sau khi anh trả lời INBOX)
+  local lt
+  case "$(kv "$C/STATE.md" STATUS)" in PAUSED*) echo "CÔNG TY ĐANG TẠM DỪNG — bấm Chạy tiếp trước"; exit 5 ;; esac
+  if [ -d "$J/.tick.lock" ]; then
+    lt=$(cat "$J/.tick.lock/at" 2>/dev/null); case "$lt" in ''|*[!0-9]*) lt=$NOW ;; esac
+    [ $((NOW-lt)) -gt 5400 ] || { echo "ĐANG CÓ LƯỢT — đợi lượt này xong"; exit 3; }
+  fi
+  mkdir -p "$C/runs"
+  ( cd "$ROOT" && IZI_COMPANY_ROOT="$ROOT" exec nohup bash "$SELF" tick --force ) >> "$C/runs/cron.log" 2>&1 </dev/null &
+  echo "ĐÃ GỌI LƯỢT ĐIỀU PHỐI"
 }
 
 cmd_install_cron() {
@@ -530,6 +759,7 @@ cmd_init() {
   mkdir -p "$C/reports" "$C/apps" "$C/runs" "$C/bin" "$J" "$root/lab" "$root/apps"
   # chép qua file tạm rồi mv: không ghi đè lên script đang được launchd chạy dở
   if [ "$0" -ef "$C/bin/company.sh" ]; then :; else cp "$0" "$C/bin/.company.sh.new" 2>/dev/null && chmod +x "$C/bin/.company.sh.new" && mv -f "$C/bin/.company.sh.new" "$C/bin/company.sh"; fi
+  orders_init
   [ -f "$C/STATE.md" ] || printf 'STATUS: PAUSED\nBẮT ĐẦU: %s\nLượt gần nhất: (chưa chạy)\n\n## Việc kế tiếp\n- chạy /company-setup cho xong rồi gõ /company\n\n## Nhật ký\n' "$TODAY" > "$C/STATE.md"
   [ -f "$C/PORTFOLIO.md" ] || printf '# Danh mục app\n\n| App | IDEA | Giai đoạn | Marketing | Thư mục | Phát hành | Việc kế tiếp | Cập nhật |\n|---|---|---|---|---|---|---|---|\n' > "$C/PORTFOLIO.md"
   [ -f "$C/INBOX.md" ] || printf '# Việc chờ anh quyết\n\nTrả lời bằng `/company approve <mã> …`, `/company reject <mã> "lý do"`, `/company done <mã>`, hoặc ghi thẳng dòng `→ Trả lời: …` dưới mục đó.\n\n' > "$C/INBOX.md"
@@ -579,7 +809,12 @@ case "$CMD" in
   ps) cmd_ps "${1:-}" ;;
   stop) cmd_stop "${1:-}" ;;
   reap) cmd_reap ;;
-  tick) cmd_tick ;;
+  restart) cmd_restart "$@" ;;
+  msg) cmd_msg "$@" ;;
+  tick) cmd_tick "${1:-}" ;;
+  kick) cmd_kick ;;
+  pause|resume) cmd_pause_resume "$CMD" "${*:-anh}" ;;
+  answer) cmd_answer "$@" ;;
   install-cron) cmd_install_cron "${1:-30}" ;;
   uninstall-cron) cmd_uninstall_cron ;;
   preflight) cmd_preflight ;;
@@ -589,5 +824,5 @@ case "$CMD" in
   secret-get) cmd_secret_get "${1:-}" ;;
   secrets-path) secrets_path; echo ;;
   root) echo "$ROOT" ;;
-  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,/^set -u/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
