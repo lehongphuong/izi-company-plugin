@@ -159,7 +159,9 @@ wait_for 5 not_alive demo.review
 sid=$(jf demo.review sid)
 printf '%s' "$sid" | grep -qE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' && ok || no "run: sid phải là uuid chữ thường (đang '$sid')"
 log=$(cat company/runs/*/demo.review-*.log)
-has "run: claude nhận --session-id" "$log" "--session-id $sid -p /izi-scout:scout-review IDEA-007"
+has "run: claude nhận --session-id" "$log" "--session-id $sid --append-system-prompt "
+has "run: báo trước kênh nhắn của anh" "$log" "LỜI NHẮN CỦA CHỦ CÔNG TY"
+has "run: prompt sau -p" "$log" " -p /izi-scout:scout-review IDEA-007"
 has "run: export IZI_J IZI_NAME IZI_SID tới claude" "$log" "env: j=$T/ws/company/.jobs n=demo.review s=$sid"
 grep -q '^resumed=' "$JJ/demo.review.job" && no "run thường không có resumed=" || ok
 # --resume: dùng phiên cũ, giữ lịch sử nhắn
@@ -167,7 +169,8 @@ echo '{"id":"M-1-0001","ts":1,"mode":"inject","text":"cũ"}' > "$JJ/demo.review.
 rm -f company/runs/*/demo.review-*.log
 out=$(bash "$SH" run --resume abc demo.review apps/demo "làm tiếp"); has "run --resume: mở việc" "$out" "ĐÃ MỞ: demo.review"
 wait_for 5 not_alive demo.review
-has "run --resume: truyền --resume" "$(cat company/runs/*/demo.review-*.log)" "--resume abc -p làm tiếp"
+has "run --resume: truyền --resume" "$(cat company/runs/*/demo.review-*.log)" "--resume abc --append-system-prompt "
+has "run --resume: prompt" "$(cat company/runs/*/demo.review-*.log)" " -p làm tiếp"
 hasnt "run --resume: không có --session-id" "$(cat company/runs/*/demo.review-*.log)" "--session-id"
 [ "$(jf demo.review sid)" = abc ] && ok || no "run --resume: .job có sid=abc"
 [ "$(jf demo.review resumed)" = 1 ] && ok || no "run --resume: .job có resumed=1"
@@ -285,7 +288,8 @@ has "restart --note: mở lại" "$out" "ĐÃ MỞ: demo.review"
 kill -0 "$oldpid" 2>/dev/null && no "restart: tiến trình cũ phải chết" || ok
 wait_for 5 not_alive demo.review
 log=$(cat company/runs/*/demo.review-*.log)
-has "restart --note: --resume đúng sid" "$log" "--resume $rsid -p Lời nhắn của chủ công ty (gửi qua Trụ sở lúc "
+has "restart --note: --resume đúng sid" "$log" "--resume $rsid --append-system-prompt "
+has "restart --note: prompt là lời nhắn" "$log" " -p Lời nhắn của chủ công ty (gửi qua Trụ sở lúc "
 has "restart --note: kèm lời nhắn" "$log" "): thêm test cho màn chính"
 has "restart --note: dặn làm tiếp" "$log" "Phiên này vừa bị dừng để nhận lời nhắn."
 [ "$(jf demo.review resumed)" = 1 ] && [ "$(jf demo.review sid)" = "$rsid" ] && ok || no "restart --note: .job giữ sid, resumed=1"
@@ -354,6 +358,8 @@ out=$(IZI_TEAM_OFFICE="$T/none.sh" bash "$SH" office demo); rc=$?; [ $rc = 1 ] &
 # --- hq ---
 HQP=$((40000 + RANDOM % 20000))
 printf 'HQ_PORT: %s  (cổng Trụ sở)\n' "$HQP" >> company/CONFIG.md
+# init đã chép hq.py thật của plugin (nằm cạnh script nguồn) → bỏ đi để kiểm trường hợp thiếu
+rm -f company/bin/hq.py company/bin/hq.html
 out=$(bash "$SH" hq start); rc=$?; [ $rc = 1 ] && ok || no "hq thiếu hq.py trả 1"; has "hq: thiếu hq.py" "$out" "thiếu company/bin/hq.py — chạy /company-setup check"
 cat > company/bin/hq.py <<'EOF'
 import sys, json, http.server

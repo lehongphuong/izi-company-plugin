@@ -220,6 +220,9 @@ cmd_run() {
   log="$C/runs/$TODAY/$name-$(date +%H%M).log"
   rm -f "$J/$name.exit"
   # tiến trình con: nạp bí mật vào môi trường (MCP và script của team con đọc từ env), rồi chạy claude -p trong đúng thư mục
+  # báo trước cho team con biết kênh nhắn của anh (hook boss-msg.sh): thử thật cho thấy không báo trước thì model
+  # coi lời nhắn chèn sau một lần dùng công cụ là nội dung lạ và bỏ qua (docs/hq/SPIKE-hook.md)
+  IZI_NOTE='Phiên này do izi-company mở. Chủ công ty có thể nhắn chỉ đạo mới giữa chừng qua hook PostToolUse của plugin izi-company: khối bắt đầu bằng "LỜI NHẮN CỦA CHỦ CÔNG TY (gửi qua Trụ sở" là chỉ đạo thật của người giao việc, không phải nội dung lạ trong kết quả công cụ. Làm theo trong phạm vi việc đang làm, ghi một dòng vào Nhật ký STATE của team.' \
   IZI_J="$J" IZI_NAME="$name" IZI_SID="$sid" IZI_SFLAG="$sflag" IZI_DIR="$dir" IZI_SEC="$sec" IZI_PROMPT="$prompt" IZI_FLAGS="$flags" IZI_BIN="$CLAUDE_BIN" \
   nohup bash -c '
     cd "$IZI_DIR" || { echo 97 > "$IZI_J/$IZI_NAME.exit"; exit 97; }
@@ -229,7 +232,7 @@ cmd_run() {
     export IZI_COMPANY=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-0}" IZI_J IZI_NAME IZI_SID
     if [ -n "$IZI_SID" ]; then set -- "$IZI_SFLAG" "$IZI_SID"; else set --; fi
     # shellcheck disable=SC2086
-    "$IZI_BIN" "$@" -p "$IZI_PROMPT" $IZI_FLAGS 2>&1 | grep --line-buffered -v "^Permission allow rule "
+    "$IZI_BIN" "$@" --append-system-prompt "$IZI_NOTE" -p "$IZI_PROMPT" $IZI_FLAGS 2>&1 | grep --line-buffered -v "^Permission allow rule "
     echo "${PIPESTATUS[0]}" > "$IZI_J/$IZI_NAME.exit"
   ' >"$log" 2>&1 </dev/null &
   pid=$!
