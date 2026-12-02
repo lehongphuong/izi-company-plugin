@@ -48,6 +48,8 @@ MAX_JOB_HOURS: 12
 CHILD_FLAGS: --dangerously-skip-permissions
 CHILD_MODEL: (trống)               (trống = theo cài đặt của máy)
 SECRETS: ~/.izi-company/<tên thư mục>/secrets.env
+CHROME_PROFILE_DIR: izi-<tên thư mục>   (thư mục profile Chrome riêng của công ty; trống = dùng profile mặc định của máy)
+CHROME_DEVICE_ID: (trống)          (mã trình duyệt của extension Claude trong profile đó; setup ghi sau khi anh chọn)
 TEAM_ID_APPLE: KJ448VSKKK
 BUNDLE_PREFIX: io.izisoft
 GITHUB_OWNER: lehongphuong
@@ -140,7 +142,9 @@ Không ai trả lời AskUserQuestion. Cấu hình đã có trong scout/CONFIG.m
 Việc chỉ người thật làm được: ghi STATUS: NEED_HUMAN + Lý do + Cần làm vào scout/STATE.md rồi dừng.
 Cổng chọn ý tưởng (Bước 5) giữ nguyên: ghi NEED_HUMAN rồi dừng; izi-company sẽ chuyển câu hỏi cho chủ công ty.
 Tài khoản nghiên cứu (Sensor Tower…) đã đăng nhập sẵn trong Chrome; tên biến đăng nhập lại nằm trong môi trường, không ghi giá trị vào file.
+Trình duyệt: chỉ dùng profile Chrome riêng của công ty. Trước lệnh `mcp__claude-in-chrome__*` đầu tiên gọi `select_browser` với deviceId `<CHROME_DEVICE_ID>` (chủ công ty đã chọn lúc setup, không hỏi lại, không chọn trình duyệt khác). Không thấy deviceId đó trong `list_connected_browsers` → không dùng Chrome; việc bắt buộc cần web thì NEED_HUMAN `Cần làm: bash company/bin/company.sh chrome`.
 ```
+(Dòng `Trình duyệt:` chỉ ghi khi CONFIG có `CHROME_DEVICE_ID`; ghi cả vào mục `## Tài khoản` của `CLAUDE.md` từng app.)
 Kèm `lab/scout/CONFIG.md` do `/company-setup` ghi sẵn theo định dạng của izi-scout (`TRACK`, `THỊ TRƯỜNG`, `NỀN TẢNG`, `NGÂN SÁCH UA`, `MVP TỐI ĐA`, `STACK`, `SENSOR TOWER`, `NGÁCH ƯU TIÊN`).
 
 ## CLAUDE.md của app

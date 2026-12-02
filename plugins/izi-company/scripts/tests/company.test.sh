@@ -90,6 +90,13 @@ sed -i.bak 's/^CHILD_MODEL:.*/CHILD_MODEL: opus  (chú thích)/' company/CONFIG.
 rm -f company/runs/*/demo.setup-*.log; bash "$SH" run demo.setup apps/demo "x" >/dev/null; sleep 1
 has "model có giá trị thì truyền" "$(cat company/runs/*/demo.setup-*.log)" "--model opus cwd"
 sed -i.bak '/^CHILD_MODEL:/d' company/CONFIG.md
+# có profile Chrome riêng đã ghép → phiên con được bật --chrome
+out=$(bash "$SH" chrome 2>&1); has "chrome: chưa cấu hình thì báo" "$out" "CHROME_PROFILE_DIR"
+printf 'CHROME_PROFILE_DIR: izi-test\nCHROME_DEVICE_ID: dev-123  (chú thích)\n' >> company/CONFIG.md
+rm -f company/runs/*/demo.setup-*.log; bash "$SH" run demo.setup apps/demo "x" >/dev/null; sleep 1
+has "có trình duyệt riêng thì bật --chrome" "$(cat company/runs/*/demo.setup-*.log)" "--flag-x --chrome cwd"
+has "live: dòng trình duyệt" "$(bash "$SH" live)" 'trình duyệt: profile "izi-test"'
+sed -i.bak '/^CHROME_/d' company/CONFIG.md
 FAKE_EXIT=7 bash "$SH" run demo.spec apps/demo "x" >/dev/null; sleep 1
 out=$(bash "$SH" ps); has "mã thoát của claude được ghi đúng" "$out" "demo.spec EXITED(7)"
 bash "$SH" reap; [ $? = 0 ] && ok || no "reap trả 0"

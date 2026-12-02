@@ -119,7 +119,7 @@ bash plugins/izi-company/scripts/tests/company.test.sh
 
 Chạy `company.sh` và `secret-guard.sh` trên một workspace giả với một `claude` giả: đọc trạng thái, mở/giới hạn việc chạy nền, lượt tick chỉ gọi Claude khi có thay đổi, không lộ bí mật.
 
-## Giới hạn hiện tại (0.1.2)
+## Giới hạn hiện tại (0.1.3)
 
 - Chưa chạy trọn một app thật qua cả bốn plugin. Script có kiểm thử tự động; hai skill điều phối thì chưa được thử trên dữ liệu thật, và lần chạy đầu gần như chắc chắn lộ chỗ lệch ở các điểm nối file.
 - Chế độ chạy không người cần izi-scout ≥ 0.2.2, izi-team ≥ 0.6.6, izi-marketing ≥ 0.1.2 (hook `unattended.sh` chặn hộp hỏi khi `IZI_COMPANY=1`). Bản cũ hơn vẫn chạy nhờ `CLAUDE.md`, nhưng câu hỏi lọt qua sẽ treo tới khi quá `MAX_JOB_HOURS`.
@@ -132,6 +132,7 @@ Chạy `company.sh` và `secret-guard.sh` trên một workspace giả với mộ
 - [x] 0.1 — khung điều phối, setup hỏi một lần, tick theo lịch, INBOX, báo cáo ngày
 - [x] 0.1.1 — ba plugin con hiểu trực tiếp `IZI_COMPANY=1` (chặn hộp hỏi, lấy trả lời sẵn)
 - [x] 0.1.2 — sửa sau lượt chạy thật đầu tiên: `CHILD_MODEL: (trống)` không còn thành `--model`; phiên con chờ agent nền tới khi xong; `status` in mọi lab (`lab-<track>/`) kèm 3 thẻ điểm cao nhất; tick không gọi Claude khi team con chỉ đổi bước; tick hỏng thì lượt sau thử lại; màn hình theo dõi `company.sh watch`; thông báo màn hình khi chưa có Lark; scout 0 KEEP thì điều phối tự xoay tới `SCOUT_TỰ_XOAY` vòng trước khi hỏi; `stop` dừng cả cây tiến trình; log bỏ cảnh báo quyền; quy trình rõ cho vòng scout 0 KEEP
+- [x] 0.1.3 — profile Chrome riêng cho công ty (`CHROME_PROFILE_DIR`, `CHROME_DEVICE_ID`, lệnh `company.sh chrome`): agent không dùng profile cá nhân của chủ máy
 - [ ] 0.2 — sửa các điểm nối sau khi chạy trọn app đầu tiên
 - [ ] 0.3 — trả lời cổng duyệt ngay trên Lark; trang theo dõi nhiều app (tái dùng hub của `/team-office`)
 - [ ] 0.4 — nhiều app song song, tự nâng mức tự chủ theo kết quả các app trước
