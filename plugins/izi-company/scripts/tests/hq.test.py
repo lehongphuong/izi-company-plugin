@@ -1,0 +1,573 @@
+#!/usr/bin/env python3
+"""Kiểm thử hq.py (Trụ sở) bằng workspace giả, thư mục claude giả và company.sh giả.
+Chạy: python3 plugins/izi-company/scripts/tests/hq.test.py   (SPEC §3.9)"""
+import http.client
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS = os.path.dirname(HERE)
+FX = os.path.join(HERE, "fixtures", "hq")
+HQ_PY = os.path.join(SCRIPTS, "hq.py")
+
+SECRET = "hqtest-FAKE-secret-7c1e9"            # có trong lệnh Bash của transcript
+SECRET2 = "https://hooks.example.invalid/hqtest-fake-hook"   # có trong log của việc
+REGEX_SECRET = "ghp_hqtestFAKEtoken0001"        # che bằng regex (DECISIONS.md)
+SID = "11111111-2222-4333-8444-555555555555"
+LEAKS = ["RESULT-BODY-SHOULD-NOT-LEAK", "PRIVATE-FILE-CONTENT-XYZ", "AGENT-RESULT-SHOULD-NOT-LEAK",
+         "SIDECHAIN-SHOULD-SKIP", "BLOB-SHOULD-SKIP", "PROMPT-OF-AGENT"]
+
+spec = importlib.util.spec_from_file_location("hq", HQ_PY)
+hq = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hq)
+
+
+def enc(p):
+    return re.sub(r"[^A-Za-z0-9]", "-", p)
+
+
+def dead_pid():
+    p = subprocess.Popen(["true"])
+    p.wait()
+    return p.pid
+
+
+class HQTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="hqtest-")
+        T = cls.tmp
+        cls.root = root = os.path.join(T, "ws")
+        shutil.copytree(os.path.join(FX, "workspace"), root)
+        home = os.path.join(T, "home")
+        os.makedirs(os.path.join(home, "Library", "LaunchAgents"))
+        os.environ["HOME"] = home
+        open(os.path.join(home, "Library", "LaunchAgents", "io.izisoft.company.ws.plist"), "w").close()
+
+        # file bí mật giả
+        sec = os.path.join(T, "secrets", "secrets.env")
+        os.makedirs(os.path.dirname(sec))
+        with open(sec, "w") as f:
+            f.write("# giả\nPOST_FOR_ME_API_KEY=%s\nexport LARK_WEBHOOK_URL=\"%s\"\nSHORT=abc\nEMPTY=\n" % (SECRET, SECRET2))
+        cfg = os.path.join(root, "company", "CONFIG.md")
+        with open(cfg) as f:
+            s = f.read()
+        with open(cfg, "w") as f:
+            f.write(s.replace("__SECRETS__", sec))
+
+        # .jobs: một việc đang chạy (pid của test), một việc scout đang chạy không có transcript, một việc đã thoát
+        now = int(time.time())
+        cls.now = now
+        J = os.path.join(root, "company", ".jobs")
+        os.makedirs(J)
+        demo = os.path.join(root, "apps", "demo")
+        lab_ads = os.path.join(root, "lab-ads")
+        os.makedirs(os.path.join(root, "company", "runs", "2026-12-02"))
+        log = os.path.join(root, "company", "runs", "2026-12-02", "demo.build-0900.log")
+        with open(log, "w") as f:
+            f.write("".join("dòng %d\n" % i for i in range(1, 121)))
+            f.write("gửi lark %s\nAPI GITHUB_TOKEN=%s\ndòng cuối\n" % (SECRET2, REGEX_SECRET))
+
+        def job(name, lines):
+            with open(os.path.join(J, name + ".job"), "w") as f:
+                f.write("".join("%s=%s\n" % kv for kv in lines))
+
+        job("demo.build", [("pid", os.getpid()), ("start", now - 600), ("dir", demo), ("log", "company/runs/2026-12-02/demo.build-0900.log"),
+                           ("prompt", "/izi-team:team"), ("sid", SID)])
+        job("lab-ads.scout", [("pid", os.getpid()), ("start", now - 300), ("dir", lab_ads), ("log", "company/runs/2026-12-02/lab-ads.scout-0910.log"),
+                              ("prompt", "/izi-scout:scout ads")])
+        job("lab-ads.spec", [("pid", dead_pid()), ("start", now - 7200), ("dir", lab_ads), ("log", "company/runs/2026-12-02/lab-ads.spec-0700.log"),
+                             ("prompt", "validator")])
+        with open(os.path.join(J, "lab-ads.spec.exit"), "w") as f:
+            f.write("1\n")
+        os.utime(os.path.join(J, "lab-ads.spec.exit"), (now - 3600, now - 3600))
+        with open(os.path.join(J, ".hidden.job"), "w") as f:
+            f.write("pid=1\n")
+        os.makedirs(os.path.join(lab_ads, "scout", ".agents"))
+        with open(os.path.join(lab_ads, "scout", ".agents", "aX1"), "w") as f:
+            f.write("agent_type=izi-scout:pain-miner\nsession_id=x\nstarted=%d\n" % (now - 100))
+        with open(os.path.join(J, "demo.build.msgs"), "w") as f:
+            f.write(json.dumps({"id": "M-1-0001", "ts": now - 200, "mode": "inject", "text": "ưu tiên BUG-002"}, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"id": "M-2-0002", "ts": now - 50, "mode": "next", "text": "lượt sau làm tiếp"}, ensure_ascii=False) + "\n")
+        with open(os.path.join(J, "demo.build.msgs.done"), "w") as f:
+            f.write(json.dumps({"id": "M-1-0001", "ts": now - 150, "agent": "chính", "sid": SID}) + "\n")
+        with open(os.path.join(J, ".cron-interval"), "w") as f:
+            f.write("30\n")
+        with open(os.path.join(J, ".tick-seen"), "w") as f:
+            f.write("%d\n" % (now - 60))
+        with open(os.path.join(J, ".tick-last"), "w") as f:
+            f.write("pid=%d\nsid=99999999-0000-4000-8000-000000000000\nstart=%d\nlog=company/runs/2026-12-02/tick-0900.log\nreason=trạng thái đổi\nend=%d\nrc=0\n"
+                    % (dead_pid(), now - 900, now - 800))
+        cls.token = "0123456789abcdef0123456789abcdef"
+        with open(os.path.join(J, "hq.token"), "w") as f:
+            f.write(cls.token + "\n")
+
+        # thư mục claude giả: transcript phiên chính + 3 agent con
+        cls.claude = os.path.join(T, "claude")
+        pd = os.path.join(cls.claude, "projects", enc(demo))
+        sd = os.path.join(pd, SID, "subagents")
+        os.makedirs(sd)
+        cls.main_path = os.path.join(pd, SID + ".jsonl")
+        cls.a111_path = os.path.join(sd, "agent-a111.jsonl")
+
+        def cp(src, dst):
+            with open(os.path.join(FX, "transcript", src), encoding="utf-8") as f:
+                s = f.read().replace("__DIR__", demo)
+            with open(dst, "w", encoding="utf-8") as f:
+                f.write(s)
+        cp("main.jsonl", cls.main_path)
+        for a in ("a111", "a222", "a333"):
+            cp("agent-%s.jsonl" % a, os.path.join(sd, "agent-%s.jsonl" % a))
+            cp("agent-%s.meta.json" % a, os.path.join(sd, "agent-%s.meta.json" % a))
+
+        # company.sh giả: ghi lại đối số
+        cls.calls = os.path.join(T, "calls.jsonl")
+        fake = os.path.join(T, "company.sh")
+        with open(fake, "w") as f:
+            f.write("#!/bin/bash\n"
+                    "python3 -c 'import json,sys,os; open(os.environ[\"HQ_FAKE_CALLS\"],\"a\").write(json.dumps({\"args\":sys.argv[1:],\"root\":os.environ.get(\"IZI_COMPANY_ROOT\"),\"cwd\":os.getcwd()},ensure_ascii=False)+\"\\n\")' \"$@\"\n"
+                    "case \"$1\" in\n"
+                    "  office) echo \"🏢 đang mở\"; echo \"VĂN PHÒNG: http://localhost:7777/office/\" ;;\n"
+                    "  answer) echo \"ĐÃ GHI: $2 → $3\" ;;\n"
+                    "  kick) echo \"ĐÃ GỌI LƯỢT ĐIỀU PHỐI\" ;;\n"
+                    "  stop) echo \"key %s\"; exit 2 ;;\n"
+                    "  *) echo \"ok $1\" ;;\n"
+                    "esac\n" % SECRET)
+        os.environ["HQ_FAKE_CALLS"] = cls.calls
+        os.environ["IZI_COMPANY_SH"] = fake
+
+        cls.srv = hq.make_server(root, 0, cls.claude)
+        cls.port = cls.srv.server_address[1]
+        cls.th = threading.Thread(target=cls.srv.serve_forever, daemon=True)
+        cls.th.start()
+        cls.bodies = []
+        cls.appended = False
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    # ----- trợ giúp HTTP
+    def req(self, method, path, body=None, headers=None, host=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        h = {"Host": host or "127.0.0.1:%d" % self.port}
+        h.update(headers or {})
+        data = None
+        if body is not None:
+            data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode("utf-8")
+        c.request(method, path, body=data, headers=h)
+        r = c.getresponse()
+        raw = r.read().decode("utf-8")
+        hdrs = dict((k.lower(), v) for k, v in r.getheaders())
+        c.close()
+        self.bodies.append(raw)
+        return r.status, raw, hdrs
+
+    def get(self, path, **kw):
+        st, raw, h = self.req("GET", path, **kw)
+        return st, (json.loads(raw) if raw.startswith("{") else raw), h
+
+    def post(self, body, token=True, origin=None, ctype="application/json", host=None):
+        h = {"Content-Type": ctype}
+        if token:
+            h["X-HQ-Token"] = self.token if token is True else token
+        if origin:
+            h["Origin"] = origin
+        st, raw, _ = self.req("POST", "/api/action", body=body, headers=h, host=host)
+        return st, json.loads(raw)
+
+    def calls_log(self):
+        try:
+            with open(self.calls) as f:
+                return [json.loads(x) for x in f if x.strip()]
+        except FileNotFoundError:
+            return []
+
+    def assert_clean(self, text):
+        for s in (SECRET, SECRET2, REGEX_SECRET):
+            self.assertNotIn(s, text)
+
+    # ----- tài nguyên
+    def test_ping_and_page(self):
+        st, d, h = self.get("/api/ping")
+        self.assertEqual(st, 200)
+        self.assertEqual(d, {"ok": True, "version": "0.1.5", "name": "Công ty Thử"})
+        self.assertNotIn("access-control-allow-origin", h)
+        st, raw, h = self.req("GET", "/")
+        self.assertEqual(st, 200)
+        self.assertEqual(h.get("cache-control"), "no-store")
+        self.assertIn("text/html", h.get("content-type"))
+        if os.path.isfile(os.path.join(SCRIPTS, "hq.html")):
+            self.assertNotIn("__HQ_TOKEN__", raw)
+        else:
+            self.assertIn("thiếu hq.html", raw)
+
+    # ----- state
+    def test_state(self):
+        st, s, _ = self.get("/api/state")
+        self.assertEqual(st, 200)
+        self.assertEqual(s["version"], "0.1.5")
+        c = s["company"]
+        self.assertEqual((c["name"], c["status"], c["workspace"], c["last_report"]), ("Công ty Thử", "RUNNING", "ws", "2026-12-02"))
+        self.assertTrue(c["last_turn"].startswith("2026-12-02 23:14"))
+        sc = s["schedule"]
+        self.assertTrue(sc["cron"])
+        self.assertEqual(sc["interval_min"], 30)
+        self.assertEqual(sc["next_eta"], sc["last_seen"] + 1800)
+        self.assertEqual(sc["tick"]["rc"], 0)
+        self.assertFalse(sc["tick"]["running"])
+        self.assertEqual(sc["tick"]["reason"], "trạng thái đổi")
+        self.assertEqual(s["chrome"]["profile"], "Profile 9")
+        self.assertFalse(s["chrome"]["paired"])
+        self.assertEqual(s["hq"]["port"], self.port)
+
+        # inbox
+        ids = [i["id"] for i in s["inbox"]]
+        self.assertEqual(ids, ["G1-003", "H-004"])
+        g = s["inbox"][0]
+        self.assertEqual((g["kind"], g["title"], g["date"], g["app"]), ("G1", "Chọn ý tưởng ads sau kiểm chứng", "2026-12-02", "(chưa có)"))
+        self.assertEqual(g["team"], "scout (lab-ads/, track ads)")
+        self.assertEqual([o["key"] for o in g["options"]], ["a", "b", "c"])
+        self.assertEqual(g["options"][2]["label"], "dừng cả hai, chưa mở vòng mới")
+        self.assertEqual(g["recommended"], "c")
+        self.assertTrue(g["recommend_text"].startswith("c) hoặc b)"))
+        self.assertTrue(g["reply_hint"].startswith("/company approve G1-003 a|b|c"))
+        self.assertIsNone(g["answer"])
+        self.assertEqual(g["ideas"], ["lab-ads:IDEA-001", "lab-ads:IDEA-007"])
+        self.assertNotIn("App:", g["body"])
+        self.assertNotIn("Trả lời:", g["body"])
+        self.assertIn("Em khuyên:", g["body"])
+        self.assertTrue(g["body"].startswith("- ads:IDEA-001"))
+        self.assertIsInstance(g["age_s"], int)
+        h4 = s["inbox"][1]
+        self.assertEqual(h4["answer"], "đã đăng nhập")
+        self.assertIsNone(h4["recommended"])        # Em khuyên nêu mã ý tưởng, không có chữ cái
+        self.assertEqual((h4["app"], h4["team"]), ("demo", "release"))
+        self.assertEqual(s["inbox_done"], [{"id": "H-002", "title": "Hai lab scout xong, không có KEEP", "date": "2026-12-02",
+                                            "result": "a — vòng ads mới ở lab-ads (ph,mx), tạm dừng sub"}])
+        # orders
+        self.assertEqual(len(s["orders"]), 1)
+        self.assertEqual(s["orders"][0], {"id": "O-2", "job": "demo.build", "date": "2026-12-02 08:20",
+                                          "text": "Ưu tiên bug thanh toán trước.\nRồi mới tới giao diện."})
+        # portfolio
+        p = s["portfolio"][0]
+        self.assertEqual((p["slug"], p["idea"], p["stage"], p["marketing"], p["dir"], p["updated"]),
+                         ("demo", "IDEA-007", "build", "pre", "apps/demo", "2026-12-02"))
+        self.assertEqual(p["features"], {"merged": 1, "doing": 2, "todo": 1, "dropped": 1})
+        self.assertEqual(p["bugs"], {"urgent": 1, "high": 1, "medium": 1, "low": 0, "done": 2})
+        self.assertTrue(p["office"])
+        # labs
+        labs = {l["name"]: l for l in s["labs"]}
+        self.assertEqual(sorted(labs), ["lab", "lab-ads"])
+        la = labs["lab-ads"]
+        self.assertEqual(la["track"], "ads")
+        self.assertEqual(la["state"]["status"], "NEED_HUMAN")
+        self.assertEqual(la["state"]["fields"], {"BƯỚC": "5 chờ duyệt", "VÒNG": "2026-W49c"})
+        self.assertEqual(la["state"]["reason"], "chờ chọn ý tưởng sau kiểm chứng")
+        self.assertEqual(la["state"]["last_log"], "13:08 validator IDEA-007 OK: CẦN TEST TRẢ PHÍ")
+        self.assertEqual(la["ideas"], {"validated": 1, "approved": 0, "parked": 2, "killed": 2})
+        self.assertEqual([t["id"] for t in la["top"]], ["IDEA-008", "IDEA-007", "IDEA-001"])
+        self.assertEqual(la["top"][1], {"id": "IDEA-007", "name": "Lịch Mùa Thử", "score": 61, "verdict": "PARK", "status": "parked", "round": "W49c"})
+        # jobs
+        names = [(j["name"], j["status"]) for j in s["jobs"]]
+        self.assertEqual(names, [("lab-ads.scout", "RUNNING"), ("demo.build", "RUNNING"), ("lab-ads.spec", "EXITED")])
+        jb = {j["name"]: j for j in s["jobs"]}
+        d = jb["demo.build"]
+        self.assertEqual((d["app"], d["kind"], d["team"], d["dir"], d["sid"], d["resumed"], d["exit"]),
+                         ("demo", "build", "izi-team", "apps/demo", SID, False, None))
+        self.assertTrue(590 <= d["elapsed_s"] <= 700)
+        self.assertTrue(d["office"])
+        self.assertEqual(d["state"]["status"], "RUNNING")
+        self.assertEqual(d["state"]["fields"], {"VÒNG": "2", "CHUYẾN": "1", "MỨC FIX": "mặc định"})
+        self.assertEqual([(a["id"], a["type"], a["desc"]) for a in d["agents"]], [("a111", "dev", "Sửa BUG-001")])
+        # test_feed có thể đã nối thêm 2 dòng (input +15, output +2) trước khi test này chạy
+        extra = (15, 2) if HQTest.appended else (0, 0)
+        self.assertEqual(d["tokens"], {"input": 147 + extra[0], "output": 116 + extra[1], "cache_read": 4109})
+        self.assertEqual(d["msgs"][0]["delivered_to"], "chính")
+        self.assertEqual(d["msgs"][0]["delivered_ts"], self.now - 150)
+        self.assertIsNone(d["msgs"][1]["delivered_ts"])
+        sc = jb["lab-ads.scout"]
+        self.assertEqual(sc["team"], "izi-scout")
+        self.assertFalse(sc["office"])
+        self.assertIsNone(sc["tokens"])
+        self.assertEqual([(a["id"], a["type"], a["since"]) for a in sc["agents"]], [("aX1", "pain-miner", self.now - 100)])
+        ex = jb["lab-ads.spec"]
+        self.assertEqual((ex["exit"], ex["end"], ex["agents"]), (1, self.now - 3600, []))
+        self.assertEqual(ex["elapsed_s"], 3600)
+        # STATE: kế tiếp, nhật ký (tách giờ, mới nhất trước), quyết định, báo cáo
+        self.assertEqual(s["next"], ["demo.build đang chạy chuyến fix 1", "chờ anh trả lời G1-003"])
+        self.assertEqual(s["log"][0], {"t": "12-02 23:14", "text": "mở demo.build (/izi-team:team)"})
+        self.assertEqual(s["log"][1], {"t": "2026-12-02 01:57", "text": "lab-ads.scout xong, mở INBOX G1-003"})
+        self.assertEqual(s["log"][2], {"t": "2026-12-02 00:25", "text": "lab-ads.scout RUNNING 45m, để yên"})
+        self.assertEqual(s["log"][3], {"t": "12-01", "text": "setup xong (company-setup)"})
+        self.assertEqual(len(s["decisions"]), 2)
+        self.assertEqual(s["decisions"][0]["who"], "anh")
+        self.assertEqual(s["decisions"][0]["why"], "GITHUB_TOKEN=••• dán nhầm")
+        self.assertEqual(s["report"]["date"], "2026-12-02")
+        self.assertEqual(s["report"]["path"], "company/reports/2026-12-02.md")
+        self.assertTrue(s["report"]["head"].startswith("# Báo cáo ngày 2026-12-02"))
+
+    # ----- feed
+    def test_feed(self):
+        st, f, _ = self.get("/api/feed?job=demo.build")
+        self.assertEqual(st, 200)
+        evs = f["events"]
+        kinds = {e["kind"] for e in evs}
+        self.assertTrue({"tool", "agent_start", "agent_end", "error", "text", "msg"} <= kinds, kinds)
+        seqs = [e["seq"] for e in evs]
+        self.assertEqual(seqs, sorted(seqs))
+        self.assertEqual(f["seq"], seqs[-1])
+        by = lambda k: [(e["who"], e["what"]) for e in evs if e["kind"] == k]
+        self.assertEqual(by("agent_start"), [("pm", "giao dev: Sửa BUG-001"), ("pm", "giao dev: Sửa BUG-002"), ("pm", "giao reviewer: Duyệt chuyến 1")])
+        self.assertEqual(by("agent_end"), [("dev#2", "nộp báo cáo: BUG-002 đã sửa, commit abc123 trên fix/bug-002"),
+                                           ("reviewer", "nộp báo cáo: APPROVE cả chuyến 1, không có xung đột")])
+        self.assertEqual(by("error"), [("pm", "Exit code 1 flutter test failed: 2 tests")])
+        self.assertEqual(by("text"), [("pm", "Bắt đầu chuyến fix 1: hai dev sửa BUG-001 và BUG-002 song song.")])
+        tools = by("tool")
+        self.assertIn(("pm", "Bash · curl -s -H 'Authorization: Bearer •••' https://api.example.invalid/ping"), tools)
+        self.assertIn(("pm", "Read · demo/qa/BUGS.md"), tools)
+        self.assertIn(("pm", "browser_navigate · http://localhost:3000/admin"), tools)
+        self.assertIn(("dev", "Bash · flutter analyze lib/"), tools)
+        self.assertIn(("dev", "Edit · features/stamp/stamp_screen.dart"), tools)
+        self.assertIn(("dev#2", "Grep · BUG-002"), tools)
+        self.assertIn(("reviewer", "Bash · git diff main...fix/bug-001"), tools)
+        msgs = by("msg")
+        self.assertIn(("anh", "lời nhắn: ưu tiên BUG-002"), msgs)
+        self.assertIn(("anh", "đã giao cho chính"), msgs)
+        ts = [e["ts"] for e in evs if e["kind"] == "agent_start"]
+        self.assertEqual(ts[0], 1796176820)   # 2026-12-02T02:00:20Z
+        self.assertTrue(all(isinstance(e["ts"], int) for e in evs))
+        self.assertEqual([a["id"] for a in f["agents"]], ["a111"])
+        self.assertEqual(f["tokens"]["input"], 147)
+        raw = self.bodies[-1]
+        for s in LEAKS:
+            self.assertNotIn(s, raw)
+        self.assert_clean(raw)
+
+        # limit
+        st, f2, _ = self.get("/api/feed?job=demo.build&limit=3")
+        self.assertEqual([e["seq"] for e in f2["events"]], seqs[-3:])
+
+        # nối thêm dòng → after chỉ nhận cái mới
+        last = f["seq"]
+        HQTest.appended = True
+        with open(self.main_path, "a") as fh:
+            fh.write(json.dumps({"type": "assistant", "isSidechain": False, "timestamp": "2026-12-02T02:05:00.000Z",
+                                 "message": {"id": "msg_new1", "role": "assistant", "content": [{"type": "tool_use", "id": "tu_n1", "name": "Glob", "input": {"pattern": "**/*.dart"}}],
+                                             "usage": {"input_tokens": 10, "output_tokens": 1, "cache_read_input_tokens": 0}}}) + "\n")
+            fh.write('{"type": "assistant", "timestamp": "2026-12-02T02:05:0')   # dòng chưa ghi xong: chưa được đọc
+        with open(self.a111_path, "a") as fh:
+            fh.write(json.dumps({"type": "assistant", "isSidechain": True, "timestamp": "2026-12-02T02:05:01.000Z",
+                                 "message": {"id": "msg_new2", "role": "assistant", "content": [{"type": "tool_use", "id": "tu_n2", "name": "Bash", "input": {"command": "flutter test test/new_test.dart"}}],
+                                             "usage": {"input_tokens": 5, "output_tokens": 1, "cache_read_input_tokens": 0}}}) + "\n")
+        st, f3, _ = self.get("/api/feed?job=demo.build&after=%d" % last)
+        self.assertEqual([(e["who"], e["kind"], e["what"]) for e in f3["events"]],
+                         [("pm", "tool", "Glob · **/*.dart"), ("dev", "tool", "Bash · flutter test test/new_test.dart")])
+        self.assertTrue(all(e["seq"] > last for e in f3["events"]))
+        self.assertEqual(f3["seq"], last + 2)
+        self.assertEqual(f3["tokens"]["input"], 162)
+        # gọi lại: không có gì mới
+        st, f4, _ = self.get("/api/feed?job=demo.build&after=%d" % f3["seq"])
+        self.assertEqual(f4["events"], [])
+        self.assertEqual(f4["seq"], f3["seq"])
+        # hoàn tất dòng dở → được đọc
+        with open(self.main_path, "a") as fh:
+            fh.write('2.000Z", "message": {"id": "msg_new3", "role": "assistant", "content": [{"type": "text", "text": "Chuyến 1 xong phần test, chờ dev còn lại."}]}}\n')
+        st, f5, _ = self.get("/api/feed?job=demo.build&after=%d" % f3["seq"])
+        self.assertEqual([(e["kind"], e["what"]) for e in f5["events"]], [("text", "Chuyến 1 xong phần test, chờ dev còn lại.")])
+
+    def test_feed_other_jobs(self):
+        st, f, _ = self.get("/api/feed?job=lab-ads.spec")
+        self.assertEqual(st, 200)
+        self.assertEqual((f["events"], f["agents"], f["tokens"]), ([], [], None))
+        st, f, _ = self.get("/api/feed?job=tick")
+        self.assertEqual(st, 200)
+        self.assertEqual(f["events"], [])
+        st, _, _ = self.get("/api/feed?job=nope.build")
+        self.assertEqual(st, 404)
+        st, _, _ = self.get("/api/feed?job=../../etc")
+        self.assertEqual(st, 400)
+
+    # ----- log, file
+    def test_log_and_file(self):
+        st, d, _ = self.get("/api/log?job=demo.build&lines=5")
+        self.assertEqual(st, 200)
+        self.assertEqual(d["text"].split("\n"), ["dòng 119", "dòng 120", "gửi lark •••", "API GITHUB_TOKEN=•••", "dòng cuối"])
+        st, d, _ = self.get("/api/log?job=demo.build&lines=999")
+        self.assertEqual(len(d["text"].split("\n")), 123)   # cả file (123 dòng < 200)
+        st, d, _ = self.get("/api/log?job=tick")
+        self.assertEqual((st, d["text"]), (200, None))
+        st, d, _ = self.get("/api/file?name=report")
+        self.assertEqual((d["name"], d["path"]), ("report", "company/reports/2026-12-02.md"))
+        st, d, _ = self.get("/api/file?name=report&date=2026-12-01")
+        self.assertIn("2026-12-01", d["text"])
+        st, d, _ = self.get("/api/file?name=decisions")
+        self.assertIn("GITHUB_TOKEN=•••", d["text"])
+        st, d, _ = self.get("/api/file?name=inbox")
+        self.assertIn("### G1-003 [MỞ]", d["text"])
+        for bad in ("/api/file?name=CONFIG", "/api/file?name=../company/CONFIG.md", "/api/file?name=report&date=../../x"):
+            st, _, _ = self.get(bad)
+            self.assertEqual(st, 404, bad)
+
+    # ----- inbox chi tiết
+    def test_inbox_detail(self):
+        st, d, _ = self.get("/api/inbox/G1-003")
+        self.assertEqual(st, 200)
+        self.assertEqual(d["item"]["id"], "G1-003")
+        ideas = {i["ref"]: i for i in d["ideas"]}
+        self.assertEqual(list(ideas), ["lab-ads:IDEA-001", "lab-ads:IDEA-007"])
+        a, b = ideas["lab-ads:IDEA-001"], ideas["lab-ads:IDEA-007"]
+        self.assertEqual((a["name"], a["score"], a["verdict"], a["status"], a["round"]), ("Máy Tính Thử", 58, "PARK", "parked", "W49b"))
+        self.assertEqual(a["validation"], "KHÔNG ĐỦ")
+        self.assertEqual(a["pitch"], "Người lao động dùng để tính phụ cấp ngay, không phải xem quảng cáo trước.")
+        self.assertEqual(a["against"], "trần doanh thu thấp, đối thủ chép được trong một bản cập nhật.")
+        self.assertEqual(a["card"], "lab-ads/scout/ideas/IDEA-001-may-tinh-thu.md")
+        self.assertEqual(b["validation"], "CẦN TEST TRẢ PHÍ")
+        self.assertEqual(b["pitch"], "Xem giờ theo mùa của đúng huyện mình, không quảng cáo che đồng hồ.")
+        self.assertEqual(b["against"], "Chỉ có phiên trong một tháng mỗi năm.")
+        for path in ("/api/inbox/H-002", "/api/inbox/G1-999", "/api/inbox/X-1"):
+            st, _, _ = self.get(path)
+            self.assertEqual(st, 404, path)
+
+    def test_ref_resolution(self):
+        h = self.srv.hq
+        self.assertEqual(h.resolve_refs("IDEA-001 và IDEA-008"), ["lab:IDEA-001", "lab-ads:IDEA-001", "lab-ads:IDEA-008"])
+        self.assertEqual(h.resolve_refs("xem lab-ads/scout: IDEA-001"), ["lab-ads:IDEA-001"])
+        self.assertEqual(h.resolve_refs("sub:IDEA-005 lab-ads:IDEA-002"), ["lab:IDEA-005", "lab-ads:IDEA-002"])
+
+    # ----- bảo vệ
+    def test_guards(self):
+        st, d, _ = self.get("/api/state", host="evil.example:%d" % self.port)
+        self.assertEqual((st, d["ok"]), (403, False))
+        st, _, _ = self.get("/api/ping", host="127.0.0.1:1")
+        self.assertEqual(st, 403)
+        st, d, _ = self.get("/api/ping", host="localhost:%d" % self.port)
+        self.assertEqual(st, 200)
+        n = len(self.calls_log())
+        st, d = self.post({"action": "kick"}, token=False)
+        self.assertEqual((st, d["ok"]), (403, False))
+        st, d = self.post({"action": "kick"}, token="deadbeef" * 4)
+        self.assertEqual(st, 403)
+        st, d = self.post({"action": "kick"}, origin="http://evil.example")
+        self.assertEqual(st, 403)
+        st, d = self.post({"action": "kick"}, ctype="text/plain")
+        self.assertEqual(st, 403)
+        st, d = self.post({"action": "kick"}, host="evil.example:%d" % self.port)
+        self.assertEqual(st, 403)
+        st, d = self.post({"action": "kick", "pad": "x" * (70 * 1024)})
+        self.assertEqual(st, 403)
+        for bad in ({"action": "stop", "job": "demo"}, {"action": "stop", "job": "demo.build; rm -rf /"}, {"action": "msg", "job": "demo.build", "mode": "x", "text": "a"},
+                    {"action": "msg", "job": "demo.build", "mode": "inject", "text": "x" * 2001}, {"action": "answer", "id": "G2-1", "answer": "a"},
+                    {"action": "answer", "id": "G1-003", "answer": "  "}, {"action": "office", "slug": "../x"}, {"action": "rm"}, ["kick"]):
+            st, d = self.post(bad)
+            self.assertEqual(st, 400, bad)
+        st, raw, _ = self.req("POST", "/api/action", body=b"{nope", headers={"Content-Type": "application/json", "X-HQ-Token": self.token})
+        self.assertEqual(st, 400)
+        self.assertEqual(len(self.calls_log()), n, "không lệnh nào được gọi khi bị chặn")
+
+    # ----- hành động
+    def test_actions(self):
+        n = len(self.calls_log())
+        st, d = self.post({"action": "msg", "job": "demo.build", "mode": "inject", "text": "xin chào\x07\nđọc lại BUG-002"}, origin="http://127.0.0.1:%d" % self.port)
+        self.assertEqual(st, 200)
+        self.assertEqual((d["ok"], d["rc"]), (True, 0))
+        calls = self.calls_log()[n:]
+        self.assertEqual(calls[0]["args"], ["msg", "demo.build", "inject", "xin chào\nđọc lại BUG-002"])
+        self.assertEqual(os.path.realpath(calls[0]["root"]), os.path.realpath(self.root))
+        self.assertEqual(os.path.realpath(calls[0]["cwd"]), os.path.realpath(self.root))
+
+        n = len(self.calls_log())
+        st, d = self.post({"action": "answer", "id": "G1-003", "answer": "c\nvì doanh thu thấp"})
+        self.assertTrue(d["ok"])
+        self.assertEqual([c["args"] for c in self.calls_log()[n:]], [["answer", "G1-003", "c vì doanh thu thấp"], ["kick"]])
+        self.assertIn("ĐÃ GHI: G1-003", d["output"])
+        self.assertIn("ĐÃ GỌI LƯỢT ĐIỀU PHỐI", d["output"])
+
+        n = len(self.calls_log())
+        for body, args in (({"action": "pause"}, ["pause", "anh"]), ({"action": "resume"}, ["resume", "anh"]), ({"action": "kick"}, ["kick"]),
+                           ({"action": "restart", "job": "lab-ads.spec"}, ["restart", "lab-ads.spec"])):
+            st, d = self.post(body)
+            self.assertEqual((st, d["ok"]), (200, True), body)
+            self.assertEqual(self.calls_log()[-1]["args"], args)
+        st, d = self.post({"action": "office", "slug": "demo"})
+        self.assertEqual(d["url"], "http://localhost:7777/office/")
+        st, d = self.post({"action": "stop", "job": "demo.build"})
+        self.assertEqual((st, d["ok"], d["rc"]), (200, False, 2))
+        self.assertIn("key •••", d["output"])
+        self.assert_clean(json.dumps(d))
+
+        with open(os.path.join(self.root, "company", "runs", "hq-actions.log")) as f:
+            log = f.read()
+        self.assertRegex(log, r"(?m)^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} msg demo\.build inject xin chào đọc lại BUG-002 rc=0$")
+        self.assertRegex(log, r"(?m) answer G1-003 c vì doanh thu thấp rc=0$")
+        self.assertRegex(log, r"(?m) stop demo\.build rc=2$")
+
+    # ----- bí mật: không phản hồi nào chứa giá trị bí mật
+    def test_zz_no_secret_anywhere(self):
+        for p in ("/api/state", "/api/feed?job=demo.build", "/api/log?job=demo.build&lines=200", "/api/file?name=decisions",
+                  "/api/inbox/G1-003", "/api/file?name=state"):
+            self.get(p)
+        self.assertGreater(len(self.bodies), 5)
+        for b in self.bodies:
+            self.assert_clean(b)
+        self.assertTrue(any("•••" in b for b in self.bodies))
+
+    def test_masker_reload(self):
+        m = self.srv.hq.masker
+        self.assertEqual(m.text("a %s b" % SECRET), "a ••• b")
+        self.assertEqual(m.text("SHORT=abc ok"), "SHORT=abc ok")
+        self.assertEqual(m.text("MY_API_KEY: abcdef123"), "MY_API_KEY: •••")
+        sec = self.srv.hq.secrets_path()
+        with open(sec, "a") as f:
+            f.write("NEW_ONE=brand-new-value-42\n")
+        st = os.stat(sec)
+        os.utime(sec, (st.st_atime, st.st_mtime + 5))
+        self.assertEqual(m.text("x brand-new-value-42"), "x •••")
+
+    # ----- dòng lệnh
+    def test_dump_state_cli(self):
+        r = subprocess.run([sys.executable, "-I", HQ_PY, "--root", self.root, "--claude-dir", self.claude, "--dump-state"],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = r.stdout.decode("utf-8")
+        s = json.loads(out)
+        self.assertEqual(s["inbox"][0]["recommended"], "c")
+        self.assert_clean(out)
+        # workspace chưa có token: dump-state không tạo gì
+        bare = os.path.join(self.tmp, "bare")
+        os.makedirs(os.path.join(bare, "company"))
+        with open(os.path.join(bare, "company", "CONFIG.md"), "w") as f:
+            f.write("TÊN: Trống\n")
+        r = subprocess.run([sys.executable, "-I", HQ_PY, "--root", bare, "--claude-dir", self.claude, "--dump-state"],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        s = json.loads(r.stdout.decode("utf-8"))
+        self.assertEqual((s["inbox"], s["jobs"], s["labs"], s["portfolio"], s["report"]), ([], [], [], [], None))
+        self.assertEqual(s["company"]["name"], "Trống")
+        self.assertEqual(os.listdir(os.path.join(bare, "company")), ["CONFIG.md"])
+
+    def test_token_created(self):
+        bare = os.path.join(self.tmp, "bare2")
+        os.makedirs(os.path.join(bare, "company"))
+        with open(os.path.join(bare, "company", "CONFIG.md"), "w") as f:
+            f.write("TÊN: X\n")
+        h = hq.HQ(bare, port=1, claude_dir=self.claude)
+        p = os.path.join(bare, "company", ".jobs", "hq.token")
+        self.assertRegex(h.token, r"^[0-9a-f]{32}$")
+        self.assertEqual(oct(os.stat(p).st_mode & 0o777), "0o600")
+        self.assertEqual(hq.HQ(bare, port=1, claude_dir=self.claude).token, h.token)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
