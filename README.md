@@ -80,6 +80,7 @@ Mục nào bỏ qua thì khả năng tương ứng bị tắt ngay từ đầu v
 | Lệnh | |
 |---|---|
 | `/company` | chạy một lượt điều phối ngay (bình thường lịch tự gọi) |
+| `/company hq` | mở trang **Trụ sở** (xem bên dưới) |
 | `/company status` | cả công ty trong ≤15 dòng |
 | `/company app <slug>` | một app: giai đoạn, tính năng, bug, marketing, việc đang chạy |
 | `/company report` | viết báo cáo ngày ngay bây giờ |
@@ -87,7 +88,29 @@ Mục nào bỏ qua thì khả năng tương ứng bị tắt ngay từ đầu v
 | `/company pause` · `resume` · `stop` | tạm dừng điều phối · chạy lại · dừng cả việc đang chạy nền |
 | `/company-setup check` · `accounts` · `reconfig` | kiểm lại môi trường · bổ sung tài khoản · chọn lại định hướng (track, nước, nền tảng, ngân sách, cổng, mức phát hành) |
 
-Không mở Claude cũng xem được: `bash company/bin/company.sh status`, hoặc đọc file.
+Không mở Claude cũng xem được: trang Trụ sở, `bash company/bin/company.sh status`, hoặc đọc file.
+
+### 🏢 Trụ sở — trang theo dõi và điều khiển
+
+`http://127.0.0.1:7710/` — luôn bật sau `/company-setup` (launchd giữ sống), hoặc `bash company/bin/company.sh hq start`.
+
+```
+┌ IZI Software · Trụ sở · ĐANG CHẠY · lượt kế 08:30 (còn 12') · Chrome ✓ ────── [Tạm dừng] [Chạy lượt ngay] ┐
+│ CHỜ ANH      G1-003 Chọn ý tưởng   [a] [b] [c ★em khuyên] [Trả lời khác…]                             │
+│ DÒNG CHẢY    Scout │ Spec │ Setup │ Build │ QA │ Phát hành │ Chờ store │ Live                          │
+│ ĐANG CHẠY    sitestamp.build · 2h14m · đợt B2 · dev#1 sửa stamp_list.dart · reviewer → APPROVE …    │
+│              [Chi tiết] [Văn phòng pixel] [Nhắn team] [Dừng]                                         │
+│ NHẬT KÝ      08:02 mở sitestamp.build · 07:40 việc chết, tự mở lại · tự quyết: chọn thông điệp A   │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Nhìn**: team nào đang chạy, bước nào, agent con nào đang làm gì, từng lệnh vừa chạy (đọc transcript Claude Code của đúng phiên nhờ `--session-id`), số token, lượt điều phối gần nhất, app ở giai đoạn nào, nhật ký những gì điều phối tự quyết.
+- **Can thiệp**: trả lời INBOX bằng một nút (điều phối chạy lượt ngay, không chờ 30 phút); tạm dừng / chạy tiếp; chạy lượt ngay; dừng hoặc mở lại một việc; mở văn phòng pixel của izi-team cho app.
+- **Nhắn team đang chạy**: *chèn vào phiên* (hook `boss-msg.sh` đưa lời nhắn vào lần dùng công cụ kế tiếp, team không phải dừng) · *dừng rồi chạy tiếp* (`claude --resume` giữ nguyên ngữ cảnh) · *để cho lượt sau* (`company/ORDERS.md`). Mọi lời nhắn có dòng trong DECISIONS.
+- **Thông báo**: tiêu đề tab hiện số việc chờ; bật thông báo trình duyệt để biết khi có mục INBOX mới hoặc một việc chết.
+- **An toàn**: chỉ nghe `127.0.0.1`; nút bấm cần token trong trang và từ chối Host/Origin lạ; giá trị trong file bí mật bị che `•••` ở mọi chỗ trang hiện; nút chỉ gọi các lệnh `company.sh` cố định.
+
+Đặc tả: [`docs/hq/SPEC.md`](docs/hq/SPEC.md).
 
 ### Báo cáo và trạng thái theo ngày
 
@@ -115,15 +138,23 @@ Chi tiền dưới mọi hình thức · tạo tài khoản mới trên dịch v
 
 ```
 bash plugins/izi-company/scripts/tests/company.test.sh
+python3 plugins/izi-company/scripts/tests/hq.test.py
+bash plugins/izi-company/scripts/tests/boss-msg.test.sh
+python3 plugins/izi-company/scripts/tests/hq_mock.py --port 7799   # trang Trụ sở với dữ liệu mẫu, không cần workspace
 ```
 
-Chạy `company.sh` và `secret-guard.sh` trên một workspace giả với một `claude` giả: đọc trạng thái, mở/giới hạn việc chạy nền, lượt tick chỉ gọi Claude khi có thay đổi, không lộ bí mật.
+- `company.test.sh`: `company.sh` và `secret-guard.sh` trên một workspace giả với một `claude` giả: đọc trạng thái, mở/giới hạn việc chạy nền, lượt tick chỉ gọi Claude khi có thay đổi, các lệnh của Trụ sở (answer, pause, msg, restart, hq), không lộ bí mật.
+- `hq.test.py`: server Trụ sở trên workspace và transcript giả: hình JSON của API, đọc transcript tăng dần, che bí mật, chặn token/Host/Origin sai, nút gọi đúng lệnh.
+- `boss-msg.test.sh`: hook nhắn tin giao đúng một lần, gộp lời nhắn, không chạy ngoài phiên do công ty mở.
 
-## Giới hạn hiện tại (0.1.4)
+## Giới hạn hiện tại (0.1.5)
 
+- Trụ sở chỉ xem được trên chính máy chạy công ty (chưa mở ra mạng, chưa xem từ điện thoại).
+- Việc mở bằng bản cũ hơn 0.1.5 không có mã phiên: Trụ sở đoán transcript theo thời gian mở việc, và "dừng rồi chạy tiếp" mở lại từ đầu kèm lời nhắn thay vì `--resume`.
+- Hook nhắn tin chỉ có trong phiên con khi plugin izi-company đã cập nhật lên 0.1.5 (hook đọc từ bản plugin đã cài).
 - Chưa chạy trọn một app thật qua cả bốn plugin. Script có kiểm thử tự động; hai skill điều phối thì chưa được thử trên dữ liệu thật, và lần chạy đầu gần như chắc chắn lộ chỗ lệch ở các điểm nối file.
 - Chế độ chạy không người cần izi-scout ≥ 0.2.2, izi-team ≥ 0.6.6, izi-marketing ≥ 0.1.2 (hook `unattended.sh` chặn hộp hỏi khi `IZI_COMPANY=1`). Bản cũ hơn vẫn chạy nhờ `CLAUDE.md`, nhưng câu hỏi lọt qua sẽ treo tới khi quá `MAX_JOB_HOURS`.
-- Chỉ trả lời INBOX được bằng lệnh hoặc sửa file. Trả lời thẳng trên Lark chưa có.
+- Trả lời INBOX bằng lệnh, sửa file hoặc nút trên Trụ sở. Trả lời thẳng trên Lark chưa có.
 - Kiểm trạng thái duyệt của store mỗi ngày dựa vào agent `release` của izi-team; chưa có lệnh riêng.
 - Lịch tự động mới có cho macOS (launchd); Linux in sẵn dòng crontab.
 
@@ -134,8 +165,9 @@ Chạy `company.sh` và `secret-guard.sh` trên một workspace giả với mộ
 - [x] 0.1.2 — sửa sau lượt chạy thật đầu tiên: `CHILD_MODEL: (trống)` không còn thành `--model`; phiên con chờ agent nền tới khi xong; `status` in mọi lab (`lab-<track>/`) kèm 3 thẻ điểm cao nhất; tick không gọi Claude khi team con chỉ đổi bước; tick hỏng thì lượt sau thử lại; màn hình theo dõi `company.sh watch`; thông báo màn hình khi chưa có Lark; scout 0 KEEP thì điều phối tự xoay tới `SCOUT_TỰ_XOAY` vòng trước khi hỏi; `stop` dừng cả cây tiến trình; log bỏ cảnh báo quyền; quy trình rõ cho vòng scout 0 KEEP
 - [x] 0.1.3 — profile Chrome riêng cho công ty (`CHROME_PROFILE_DIR`, `CHROME_DEVICE_ID`, lệnh `company.sh chrome`): agent không dùng profile cá nhân của chủ máy
 - [x] 0.1.4 — `/company-setup reconfig` hỏi lại định hướng kèm nước của từng track; `accounts`/`check` in định hướng đang dùng; AppMagic là nguồn số liệu của scout (`APPMAGIC: web`)
+- [x] 0.1.5 — trang **Trụ sở** (`company.sh hq`): xem team con và agent con theo thời gian thực từ transcript, trả lời INBOX bằng nút, tạm dừng/chạy lượt ngay, dừng/mở lại việc, nhắn team đang chạy (chèn vào phiên, `--resume`, dặn cho lượt sau), thông báo trình duyệt; `company.sh` thêm `pause resume kick answer restart msg hq office`
 - [ ] 0.2 — sửa các điểm nối sau khi chạy trọn app đầu tiên
-- [ ] 0.3 — trả lời cổng duyệt ngay trên Lark; trang theo dõi nhiều app (tái dùng hub của `/team-office`)
+- [ ] 0.3 — trả lời cổng duyệt ngay trên Lark; xem Trụ sở từ điện thoại
 - [ ] 0.4 — nhiều app song song, tự nâng mức tự chủ theo kết quả các app trước
 
 ## Giấy phép

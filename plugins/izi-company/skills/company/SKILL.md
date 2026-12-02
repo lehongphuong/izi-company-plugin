@@ -1,6 +1,6 @@
 ---
 name: company
-description: Điều phối "công ty" izi-company — nối ba team ảo izi-scout (tìm ý tưởng), izi-team (build, test–fix, nộp store) và izi-marketing (kéo người dùng) thành một vòng khép kín cho nhiều app; mỗi lượt đọc trạng thái ba team, mở team cần chạy làm tiến trình nền, chuyển việc cần người duyệt vào INBOX, viết báo cáo ngày theo từng app. Dùng khi người dùng gõ /company (kèm tick, status, report, approve, reject, done, pause, resume, stop, app <slug>), hỏi "công ty đang chạy tới đâu", "dự án X thế nào rồi", hoặc muốn chạy tự động cả vòng từ ý tưởng tới app trên store.
+description: Điều phối "công ty" izi-company — nối ba team ảo izi-scout (tìm ý tưởng), izi-team (build, test–fix, nộp store) và izi-marketing (kéo người dùng) thành một vòng khép kín cho nhiều app; mỗi lượt đọc trạng thái ba team, mở team cần chạy làm tiến trình nền, chuyển việc cần người duyệt vào INBOX, viết báo cáo ngày theo từng app. Dùng khi người dùng gõ /company (kèm tick, status, hq, report, approve, reject, done, pause, resume, stop, app <slug>), hỏi "công ty đang chạy tới đâu", "dự án X thế nào rồi", hoặc muốn chạy tự động cả vòng từ ý tưởng tới app trên store.
 ---
 
 # BẠN LÀ ĐIỀU PHỐI CÔNG TY — KHÔNG LÀM VIỆC CỦA TEAM
@@ -13,11 +13,12 @@ Script: `SH="bash company/bin/company.sh"` (chạy ở gốc workspace). Chưa c
 Tham số `$ARGUMENTS`:
 - trống = một lượt điều phối đủ (`STATUS: PAUSED` → đổi thành `RUNNING` trước);
 - `tick` = như trên nhưng do lịch gọi: không hỏi ai, không in dài;
-- `status` = chỉ in nguyên văn `$SH live` (team nào đang chạy, agent nào đang làm, việc gì chờ anh), không mở việc, không ghi file; kèm một dòng nhắc: muốn xem liên tục thì mở một cửa sổ terminal ở gốc workspace và chạy `bash company/bin/company.sh watch`;
+- `status` = chỉ in nguyên văn `$SH live` (team nào đang chạy, agent nào đang làm, việc gì chờ anh, link Trụ sở), không mở việc, không ghi file; kèm một dòng nhắc: muốn xem và bấm trên trang web thì `/company hq`, muốn xem trong terminal thì `bash company/bin/company.sh watch`;
+- `hq` = `$SH hq start` rồi in đúng dòng `TRỤ SỞ: …` script trả về và một câu: "Trang Trụ sở: xem team nào đang chạy, agent nào đang làm, trả lời INBOX, tạm dừng/chạy lượt ngay, nhắn team đang chạy." Script báo không lên được → in 5 dòng cuối `company/runs/hq.log`;
 - `app <slug>` = in hồ sơ gọn của một app từ `$SH digest <slug>` và 2 khối ngày gần nhất của `company/apps/<slug>.md`;
 - `report` = viết báo cáo ngày ngay bây giờ (Bước 5), không mở việc;
 - `approve <mã> [lựa chọn…]` · `reject <mã> "lý do"` · `done <mã> ["ghi chú"]` = trả lời một mục INBOX rồi chạy một lượt;
-- `pause` / `resume` = ghi `STATUS: PAUSED` / `RUNNING` (việc đang chạy nền vẫn chạy nốt); `stop` = `pause` rồi `$SH stop all`.
+- `pause` / `resume` = `$SH pause anh` / `$SH resume anh` (script đổi STATUS, ghi Nhật ký và DECISIONS; việc đang chạy nền vẫn chạy nốt); `stop` = `$SH pause anh` rồi `$SH stop all`.
 
 # MỘT LƯỢT
 
@@ -29,6 +30,13 @@ Tham số `$ARGUMENTS`:
 - G5 duyệt → ghi số tiền và mốc dừng vào hồ sơ app; việc chi do anh hoặc team con làm theo đúng hướng dẫn trong mục. Từ chối → ghi, đi tiếp phương án không tốn tiền.
 - G6 → `scaled` / `iterating` (mở `<app>.qa` với yêu cầu thay đổi của `/scout-review`) / `killed` (`/izi-marketing:mkt stop`).
 - H `done` → mở lại đúng việc đã dừng.
+- Trả lời đến từ trang Trụ sở có dạng `→ Trả lời: <chữ cái>` (một lựa chọn trong mục) hoặc chữ tự do; đọc như anh gõ lệnh `approve` với lựa chọn đó. Ghi DECISIONS với `Ai` là `anh (Trụ sở)`.
+
+Rồi đọc lời dặn cho lượt sau: `grep -n '^### .*\[MỞ\]' company/ORDERS.md 2>/dev/null` (anh dặn trên Trụ sở bằng "Nhắn team → Để cho lượt sau"). Mỗi mục `[MỞ]`:
+- việc đó đang chạy → `$SH msg <việc> inject "<lời dặn>"` (team nhận ngay giữa chừng);
+- việc của app → ghi lời dặn vào `apps/<slug>/handoff/CHANGE-<hôm nay>.md` và nhắc file đó trong lệnh `run` kế tiếp của app;
+- việc của lab → thêm lời dặn vào cuối prompt của lần `run` kế tiếp cho lab đó;
+rồi đổi thành `[XONG <ngày>: <đã làm gì>]` và ghi một dòng DECISIONS. Lời dặn nói về hướng của cả công ty (track, ngân sách, cổng) mà không thuộc một việc → làm như một câu trả lời của anh, nếu cần đổi CONFIG thì ghi rõ vào DECISIONS.
 
 **Bước 3 — Quyết và mở việc.** Đi từng dòng của `$SH status` theo thứ tự: việc chạy nền → lab → từng app. Với mỗi cái, tra bảng trong PIPELINE.md:
 - việc `RUNNING` chưa quá hạn → để yên; `STALE` hoặc `EXITED` mà chưa xong → xử lý theo mục "Việc chết";

@@ -108,9 +108,25 @@ Vòng scout kết thúc mà không có thẻ KEEP là chuyện thường; xử l
 - Dừng hẳn một app đã có người dùng; gỡ app khỏi store.
 - Bất cứ thứ gì đụng `server-live` của dự án khác, hoặc tài khoản không thuộc team đã khai trong ACCOUNTS.md.
 
+## Anh can thiệp từ Trụ sở
+
+Trang Trụ sở (`company.sh hq start`, `http://127.0.0.1:7710/`) gọi đúng các lệnh `company.sh` dưới đây, nên điều phối gặp lại dấu vết của chúng trong file:
+
+| Anh bấm | Lệnh | Dấu vết điều phối thấy |
+|---|---|---|
+| chọn lựa chọn / trả lời tự do một mục INBOX | `answer <mã> "<trả lời>"` rồi `kick` | dòng `→ Trả lời:` dưới mục; một lượt điều phối chạy ngay |
+| Tạm dừng / Chạy tiếp | `pause anh` / `resume anh` | `STATUS`, dòng Nhật ký, dòng DECISIONS |
+| Chạy lượt ngay | `kick` (= `tick --force` chạy nền) | lượt điều phối mới |
+| Dừng / Mở lại một việc | `stop <việc>` / `restart <việc>` | `.jobs/<việc>.exit` = 143; việc mở lại |
+| Nhắn team · chèn vào phiên | `msg <việc> inject "…"` | hook `boss-msg.sh` đưa lời nhắn vào phiên đang chạy; `.jobs/<việc>.msgs.done` ghi lúc giao |
+| Nhắn team · dừng rồi chạy tiếp | `msg <việc> resume "…"` | việc được mở lại bằng `claude --resume <sid>` kèm lời nhắn |
+| Nhắn team · để cho lượt sau | `msg <việc> next "…"` | mục `[MỞ]` trong `company/ORDERS.md` (Bước 2 của skill xử lý) |
+
+Mọi lời nhắn đều có một dòng DECISIONS (`Ai` = `anh`). Lời nhắn chỉ là chỉ đạo về cách làm: không mở cổng nào, không thay cho câu trả lời ở cổng đang bật.
+
 ## Giữ dòng chảy
 
 - **Nạp ý tưởng**: số app đang ở `setup`…`store-wait` < `MAX_APPS` và không còn thẻ `approved` chờ → mở `<lab>.scout` cho từng lab (không quá một vòng mỗi `SCOUT_MỖI` ngày mỗi lab, trừ ngoại lệ ở "Scout không ra ý tưởng" và khi anh bảo). App đầu tiên chưa `live` thì không mở vòng scout mới, trừ khi anh bảo.
-- **Việc chết**: job `EXITED` khác 0 → trước khi mở lại, đọc 5 dòng cuối log (`tail -5 <log>`): lỗi cấu hình (sai model, sai cờ, thiếu plugin) thì sửa nguyên nhân rồi mới mở lại, và báo theo luật "Sửa lỗi của chính hệ thống". Job `STALE` → `company.sh stop <job>` rồi mở lại đúng lệnh cũ (ba team đều đọc STATE chạy tiếp). Job `EXITED` khác 0 mà STATE con vẫn `RUNNING` → mở lại; cùng một việc chết 3 lần trong một ngày → INBOX kèm 10 dòng cuối log, thôi mở lại.
+- **Việc chết**: job `EXITED` khác 0 → trước khi mở lại, đọc 5 dòng cuối log (`tail -5 <log>`): lỗi cấu hình (sai model, sai cờ, thiếu plugin) thì sửa nguyên nhân rồi mới mở lại, và báo theo luật "Sửa lỗi của chính hệ thống". Job `STALE` → `company.sh restart <job>` (dừng rồi mở lại đúng lệnh cũ; ba team đều đọc STATE chạy tiếp). Job `EXITED` khác 0 mà STATE con vẫn `RUNNING` → `company.sh restart <job>`; cùng một việc chết 3 lần trong một ngày → INBOX kèm 10 dòng cuối log, thôi mở lại.
 - **Không chờ trong phiên**: mở việc xong là xong lượt. Lượt sau (launchd) đọc kết quả. Cấm `sleep`, cấm vòng lặp đợi file.
 - **Một lượt không quá 6 việc mới**, ưu tiên: gỡ việc chết → việc đang chặn app gần phát hành nhất → marketing tick → scout.

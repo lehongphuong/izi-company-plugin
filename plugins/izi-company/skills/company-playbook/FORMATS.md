@@ -8,12 +8,18 @@
     STATE.md                 trạng thái điều phối (chỉ /company ghi)
     PORTFOLIO.md             mỗi app một dòng
     INBOX.md                 việc chờ anh quyết
+    ORDERS.md                lời dặn của anh cho lượt sau (anh gửi từ Trụ sở; điều phối xử lý ở Bước 2)
     DECISIONS.md             nhật ký quyết định (của anh và của điều phối)
     apps/<slug>.md           hồ sơ một app: mỗi ngày thêm một khối
     reports/YYYY-MM-DD.md    báo cáo ngày của cả công ty
     runs/YYYY-MM-DD/         log từng lần mở team con và từng lượt tick   (không commit)
-    bin/company.sh           bản chép của script                           (không commit)
+    bin/company.sh, hq.py, hq.html   bản chép của script và trang Trụ sở   (không commit)
     .jobs/                   sổ việc chạy nền                              (không commit)
+      <việc>.job               pid, start, dir, log, prompt, sid (mã phiên Claude Code), resumed
+      <việc>.exit              mã thoát
+      <việc>.msgs / .msgs.done lời nhắn của anh (JSON mỗi dòng) / lúc hook giao cho team
+      .tick-last, .tick-seen   lượt điều phối gần nhất (pid, sid, start, end, rc, lý do) / lần tick gần nhất
+      hq.port, hq.pid, hq.token   server Trụ sở (token quyền 600)
   lab/                       izi-scout chạy ở đây: lab/scout/ (và lab/mkt/ khi thử ý tưởng t0)
     CLAUDE.md                câu trả lời sẵn cho /scout
   lab-<track>/               thêm một lab cho mỗi track chạy song song (lab-ads/, lab-sub/…), cấu trúc như lab/
@@ -43,6 +49,8 @@ T0: bỏ qua                         (bỏ qua | chạy trước)
 SCOUT_MỖI: 7                       (ngày)
 SCOUT_TỰ_XOAY: 3                   (số vòng scout 0 KEEP liền nhau điều phối tự đổi ngách/nước chạy tiếp trước khi hỏi anh; 0 = luôn hỏi)
 GIỜ_BÁO_CÁO: 08
+HQ: bật                            (bật | tắt — trang Trụ sở luôn chạy qua launchd)
+HQ_PORT: 7710
 TICK_MAX_GAP_HOURS: 6
 MAX_JOB_HOURS: 12
 CHILD_FLAGS: --dangerously-skip-permissions
@@ -92,6 +100,20 @@ Em khuyên: IDEA-007 vì …
 Trả lời: /company approve G1-003 IDEA-007      (hoặc /company reject G1-003 "lý do")
 ```
 Mã: `G1|G4|G5|G6|H` + số tăng dần, không dùng lại. Trạng thái trong ngoặc vuông: `[MỞ]` → `[XONG <ngày>: <trả lời>]`. Anh có thể trả lời bằng lệnh hoặc ghi dòng `→ Trả lời: …` ngay dưới khối; lượt sau điều phối đọc, làm theo, đổi trạng thái. Khối `[XONG]` quá 14 ngày chuyển sang `company/runs/INBOX_ARCHIVE.md`.
+
+## company/ORDERS.md — lời dặn cho lượt sau, mới nhất ở trên
+```
+# Lời dặn của anh cho lượt sau
+
+Anh dặn ở Trụ sở (Nhắn team → Để cho lượt sau). Điều phối đọc mục [MỞ] mỗi lượt.
+
+### O-2 [MỞ] sitestamp.build — 2026-12-03 08:20
+Màn chủ dùng tông xanh lá, bỏ đăng nhập Google.
+
+### O-1 [XONG 2026-12-02: đã chèn vào lab.scout đang chạy] lab.scout — 2026-12-02 21:05
+Ưu tiên ngách cho thợ xây dựng.
+```
+Chỉ `company.sh msg … next` thêm mục; chỉ điều phối đổi `[MỞ]` → `[XONG <ngày>: …]`.
 
 ## company/apps/<slug>.md — hồ sơ app
 ```
