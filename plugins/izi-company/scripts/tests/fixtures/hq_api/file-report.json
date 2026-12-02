@@ -1,0 +1,5 @@
+{
+  "name": "report",
+  "path": "company/reports/2026-12-03.md",
+  "text": "# Báo cáo ngày 2026-12-03\n\n**Cần anh quyết (2):** G1-003 chọn ý tưởng ads · H-004 tạo app trên Play Console\n**Tóm tắt:** SiteStamp build ngày 2, 3/9 tính năng (+2). lab-vn đang chạy vòng vn đầu. quanlyhocphi.feedback chết lúc 07:40 (máy ảo offline), lượt sau tự mở lại.\n\n| App | Giai đoạn | Tiến độ hôm nay | Bug mở |\n|---|---|---|---|\n| sitestamp | build | 3/9 tính năng | 0U 1H 2M |\n| quanlyhocphi | live ngày 9 | feedback chết 07:40 | 0U 0H 1M |\n\n## Ý tưởng\n- lab-vn: vòng 2026-W49d đang chạy (bước 2 đào nỗi đau)\n- lab-ads: G1-003 chờ anh — 001 **KHÔNG ĐỦ**, 007 **CẦN TEST TRẢ PHÍ**\n\n## Việc đang chạy\n- sitestamp.build đợt B2 (mở 06:01)\n- lab-vn.scout (mở 07:34)\n\n## Điều phối đã tự quyết hôm nay\n- 07:32 chọn thông điệp tuần 1 của SiteStamp theo phương án A\n- 07:41 quanlyhocphi.feedback chết → để lượt sau tự mở lại (lần 2/3)\n\n## Còn thiếu từ setup\n- Thiếu `SUPPORT_EMAIL`, service account Play → chưa nộp store Android tự động được\n"
+}

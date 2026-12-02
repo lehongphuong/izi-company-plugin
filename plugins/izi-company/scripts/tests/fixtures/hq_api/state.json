@@ -1,0 +1,539 @@
+{
+  "now": 1796260500,
+  "version": "0.1.5",
+  "company": {
+    "name": "IZI Software",
+    "status": "RUNNING",
+    "root": "/Volumes/Code/izi-company/company1",
+    "workspace": "company1",
+    "last_turn": "2026-12-03 08:02 · mở 1 việc · inbox 2 mở (G1-003, H-004)",
+    "last_report": "2026-12-03",
+    "max_job_hours": 12
+  },
+  "schedule": {
+    "cron": true,
+    "interval_min": 30,
+    "last_seen": 1796259720,
+    "next_eta": 1796261520,
+    "tick": {
+      "running": false,
+      "start": 1796259720,
+      "end": 1796259820,
+      "rc": 0,
+      "reason": "trạng thái đổi",
+      "sid": "0a9b8c7d-6e5f-4a3b-2c1d-0e9f8a7b6c5d",
+      "log": "company/runs/2026-12-03/tick-0802.log"
+    }
+  },
+  "chrome": {
+    "profile": "izi-company1",
+    "paired": true,
+    "running": true
+  },
+  "hq": {
+    "port": 7799
+  },
+  "inbox": [
+    {
+      "id": "H-004",
+      "kind": "H",
+      "title": "Tạo app SiteStamp trên Google Play Console",
+      "date": "2026-12-03",
+      "app": "sitestamp",
+      "team": "team (apps/sitestamp/)",
+      "body": "Bot không được tạo app trên Play Console (Google chặn tự động hoá trang này). Anh làm giúp:\n- Vào [Play Console](https://play.google.com/console) → **Tạo ứng dụng**\n- Tên `SiteStamp`, ngôn ngữ mặc định Tiếng Việt, loại Ứng dụng, Miễn phí\n- Package sẽ dùng: `io.izisoft.sitestamp` (đã khoá trong build.gradle)\nChưa chặn việc nào: chỉ cần trước bước phát hành Android (dự kiến ngày 5 của build).\nAnh chọn:\n  a) đã tạo xong trên Play Console\n  b) nhắc lại khi build xong đợt B3\n  c) bỏ Android, chỉ phát hành iOS\nEm khuyên: a) — tạo sớm để kịp điền Data safety và mời tester nội bộ.",
+      "options": [
+        {
+          "key": "a",
+          "label": "đã tạo xong trên Play Console"
+        },
+        {
+          "key": "b",
+          "label": "nhắc lại khi build xong đợt B3"
+        },
+        {
+          "key": "c",
+          "label": "bỏ Android, chỉ phát hành iOS"
+        }
+      ],
+      "recommended": "a",
+      "recommend_text": "a) — tạo sớm để kịp điền Data safety và mời tester nội bộ.",
+      "reply_hint": "/company approve H-004 a|b|c   ·   /company done H-004",
+      "answer": null,
+      "ideas": [],
+      "age_s": 29700
+    },
+    {
+      "id": "G1-003",
+      "kind": "G1",
+      "title": "Chọn ý tưởng ads sau kiểm chứng",
+      "date": "2026-12-02",
+      "app": "(chưa có)",
+      "team": "scout (lab-ads/, track ads)",
+      "body": "- ads:IDEA-001 Acerto na Hora (tính rescisão CLT, br, android) — critic PARK 59đ. Validator: **KHÔNG ĐỦ**. Thuộc `LOẠI THÊM` (\"tính lương/trợ cấp nghỉ việc theo luật lao động\") và br không còn trong THỊ TRƯỜNG ads; dù gỡ hai chỗ đó, giả định lượt tải vẫn GÃY (cụm ≈25k tải/tháng theo số thấp, không app nào chứng minh >100k).\n- ads:IDEA-007 Sade İmsakiye 2027 (lịch giờ Ramazan, tr, android) — critic PARK 60đ. Validator: **CẦN TEST TRẢ PHÍ**. Nhu cầu ĐỨNG, API Diyanet dùng được; doanh thu LUNG LAY: ≈$0,013/lượt cài → $260–650/mùa (20–50k cài). NGÂN SÁCH UA = 0 nên test chưa chạy được.\nChi tiết: lab-ads/scout/handoff/IDEA-00{1,7}/VALIDATION.md\nAnh chọn:\n  a) đi tiếp ads:IDEA-007 → /scout-spec rồi build (bỏ qua test trả phí)\n  b) duyệt ngân sách test trả phí cho ads:IDEA-007 (mục Test trả phí trong VALIDATION.md) rồi mới quyết\n  c) dừng cả hai, chưa mở vòng mới\nEm khuyên: c) hoặc b) — 007 chỉ ~$260–650 mỗi mùa Ramazan, khó đáng 2 tuần dev nếu không có số thật; 001 không nên đi tiếp.\nGhi chú 12-02 23:14: anh vừa đặt NGÂN SÁCH UA 300 USD/tháng → phương án b chạy được; chọn b thì ghi kèm số tiền test và mốc dừng.",
+      "options": [
+        {
+          "key": "a",
+          "label": "đi tiếp ads:IDEA-007 → /scout-spec rồi build (bỏ qua test trả phí)"
+        },
+        {
+          "key": "b",
+          "label": "duyệt ngân sách test trả phí cho ads:IDEA-007 (mục Test trả phí trong VALIDATION.md) rồi mới quyết"
+        },
+        {
+          "key": "c",
+          "label": "dừng cả hai, chưa mở vòng mới"
+        }
+      ],
+      "recommended": "c",
+      "recommend_text": "c) hoặc b) — 007 chỉ ~$260–650 mỗi mùa Ramazan, khó đáng 2 tuần dev nếu không có số thật; 001 không nên đi tiếp.",
+      "reply_hint": "/company approve G1-003 a|b|c   ·   /company reject G1-003 \"lý do\"",
+      "answer": null,
+      "ideas": [
+        "lab-ads:IDEA-001",
+        "lab-ads:IDEA-007"
+      ],
+      "age_s": 116100
+    }
+  ],
+  "inbox_done": [
+    {
+      "id": "H-002",
+      "title": "Cả hai lab scout xong, không có ý tưởng KEEP",
+      "result": "a — vòng ads mới ở lab-ads (ph,mx,tr,eg), tạm dừng sub"
+    },
+    {
+      "id": "H-001",
+      "title": "Hai vòng scout liền không có ý tưởng KEEP",
+      "result": "a — đổi TRACK sang sub (us,gb,de), mở scout vòng 3"
+    }
+  ],
+  "orders": [
+    {
+      "id": "O-2",
+      "job": "sitestamp.build",
+      "date": "2026-12-03 07:55",
+      "text": "Đợt B3 làm FEAT-009 web admin sau cùng; nếu trễ thì bỏ sang bản 1.1."
+    },
+    {
+      "id": "O-1",
+      "job": "lab-vn.scout",
+      "date": "2026-12-02 23:20",
+      "text": "Vòng vn này tránh mọi ngách giáo dục và trường học."
+    }
+  ],
+  "portfolio": [
+    {
+      "slug": "sitestamp",
+      "idea": "IDEA-007",
+      "stage": "build",
+      "marketing": "pre",
+      "dir": "apps/sitestamp",
+      "release": "-",
+      "next": "đợt B2 đang làm 3/9 tính năng",
+      "updated": "2026-12-03",
+      "features": {
+        "merged": 3,
+        "doing": 2,
+        "todo": 4,
+        "dropped": 0
+      },
+      "bugs": {
+        "urgent": 0,
+        "high": 1,
+        "medium": 2,
+        "low": 0,
+        "done": 5
+      },
+      "office": true
+    },
+    {
+      "slug": "quanlyhocphi",
+      "idea": "IDEA-002",
+      "stage": "live",
+      "marketing": "live",
+      "dir": "apps/quanlyhocphi",
+      "release": "2026-11-24",
+      "next": "feedback ngày 9 · chờ mở lại",
+      "updated": "2026-12-03",
+      "features": {
+        "merged": 8,
+        "doing": 0,
+        "todo": 0,
+        "dropped": 1
+      },
+      "bugs": {
+        "urgent": 0,
+        "high": 0,
+        "medium": 1,
+        "low": 3,
+        "done": 21
+      },
+      "office": true
+    }
+  ],
+  "labs": [
+    {
+      "name": "lab-vn",
+      "track": "vn",
+      "state": {
+        "status": "RUNNING",
+        "fields": {
+          "BƯỚC": "2 đào nỗi đau",
+          "VÒNG": "2026-W49d"
+        },
+        "reason": null,
+        "todo": null,
+        "last_log": "- 12-03 08:02 trend-scout nộp SIGNALS.md: 4 ngách đề xuất (sổ thu chi hộ kinh doanh, lịch tưới cây, ...)"
+      },
+      "ideas": {
+        "validated": 0,
+        "approved": 0,
+        "parked": 0,
+        "killed": 0
+      },
+      "top": []
+    },
+    {
+      "name": "lab-ads",
+      "track": "ads",
+      "state": {
+        "status": "NEED_HUMAN",
+        "fields": {
+          "BƯỚC": "5 chờ duyệt",
+          "VÒNG": "2026-W49c"
+        },
+        "reason": "validator xong: 001 KHÔNG ĐỦ, 007 CẦN TEST TRẢ PHÍ — chờ anh ở G1-003",
+        "todo": "anh trả lời G1-003",
+        "last_log": "- 12-02 13:00 validator xong 2 thẻ, chờ G1-003"
+      },
+      "ideas": {
+        "validated": 0,
+        "approved": 0,
+        "parked": 2,
+        "killed": 9
+      },
+      "top": [
+        {
+          "id": "IDEA-007",
+          "name": "Sade İmsakiye 2027",
+          "score": 60,
+          "verdict": "PARK",
+          "status": "parked",
+          "round": "W49c"
+        },
+        {
+          "id": "IDEA-001",
+          "name": "Acerto na Hora",
+          "score": 59,
+          "verdict": "PARK",
+          "status": "parked",
+          "round": "W49b"
+        },
+        {
+          "id": "IDEA-004",
+          "name": "Kalkulator Zakat",
+          "score": 41,
+          "verdict": "KILL",
+          "status": "killed",
+          "round": "W49c"
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "name": "sitestamp.build",
+      "app": "sitestamp",
+      "kind": "build",
+      "team": "izi-team",
+      "status": "RUNNING",
+      "exit": null,
+      "start": 1796252460,
+      "end": null,
+      "elapsed_s": 8040,
+      "pid": 48213,
+      "dir": "apps/sitestamp",
+      "log": "company/runs/2026-12-03/sitestamp.build-0601.log",
+      "prompt": "/izi-team:team-build auto no-release handoff/REQUIREMENTS.md handoff/CHANGE-2026-12-02.md",
+      "sid": "3f6d2b8e-1c55-4a8e-9a51-6e0c2b7d9f10",
+      "resumed": false,
+      "state": {
+        "status": "RUNNING",
+        "fields": {
+          "Đợt": "B2 / 3 · dev làm song song",
+          "VÒNG": "build ngày 2",
+          "MỨC FIX": "default"
+        },
+        "reason": null,
+        "todo": null,
+        "last_log": "- 08:11 reviewer APPROVE FEAT-003; giao FEAT-004 → dev#1, FEAT-005 → dev#2"
+      },
+      "agents": [
+        {
+          "id": "a41c9e",
+          "type": "dev",
+          "desc": "FEAT-004 danh sách chấm công theo ngày",
+          "since": 1796259960
+        },
+        {
+          "id": "b7720d",
+          "type": "dev",
+          "desc": "FEAT-005 xuất bảng công ra Excel",
+          "since": 1796259960
+        },
+        {
+          "id": "c90a13",
+          "type": "reviewer",
+          "desc": "đọc diff FEAT-003",
+          "since": 1796259540
+        }
+      ],
+      "tokens": {
+        "input": 1284300,
+        "output": 96400,
+        "cache_read": 18400000
+      },
+      "office": true,
+      "msgs": [
+        {
+          "id": "M-1796250720-4821",
+          "ts": 1796259150,
+          "mode": "inject",
+          "text": "Màn đăng nhập chỉ cần số điện thoại, bỏ email.",
+          "delivered_ts": 1796259180,
+          "delivered_to": "chính"
+        },
+        {
+          "id": "M-1796259900-1173",
+          "ts": 1796259900,
+          "mode": "inject",
+          "text": "Ưu tiên làm xong FEAT-006 tính lương trước FEAT-008 paywall.",
+          "delivered_ts": null,
+          "delivered_to": null
+        }
+      ]
+    },
+    {
+      "name": "lab-vn.scout",
+      "app": "lab-vn",
+      "kind": "scout",
+      "team": "izi-scout",
+      "status": "RUNNING",
+      "exit": null,
+      "start": 1796258040,
+      "end": null,
+      "elapsed_s": 2460,
+      "pid": 36100,
+      "dir": "lab-vn",
+      "log": "company/runs/2026-12-03/lab-vn.scout-0734.log",
+      "prompt": "/izi-scout:scout vn",
+      "sid": "9b1e4f22-7d3a-4c19-8f0e-2a6b5c4d3e21",
+      "resumed": false,
+      "state": {
+        "status": "RUNNING",
+        "fields": {
+          "BƯỚC": "2 đào nỗi đau",
+          "VÒNG": "2026-W49d"
+        },
+        "reason": null,
+        "todo": null,
+        "last_log": "- 12-03 08:02 trend-scout nộp SIGNALS.md: 4 ngách đề xuất (sổ thu chi hộ kinh doanh, lịch tưới cây, ...)"
+      },
+      "agents": [
+        {
+          "id": "d10f77",
+          "type": "pain-miner",
+          "desc": "đọc review 1–3 sao của app sổ thu chi",
+          "since": 1796259780
+        },
+        {
+          "id": "e55a02",
+          "type": "pain-miner",
+          "desc": "đọc thảo luận nhóm Facebook hộ kinh doanh",
+          "since": 1796259840
+        }
+      ],
+      "tokens": {
+        "input": 412000,
+        "output": 38100,
+        "cache_read": 5200000
+      },
+      "office": false,
+      "msgs": []
+    },
+    {
+      "name": "quanlyhocphi.feedback",
+      "app": "quanlyhocphi",
+      "kind": "feedback",
+      "team": "izi-team",
+      "status": "EXITED",
+      "exit": 1,
+      "start": 1796256300,
+      "end": 1796258400,
+      "elapsed_s": 2100,
+      "pid": 47002,
+      "dir": "apps/quanlyhocphi",
+      "log": "company/runs/2026-12-03/quanlyhocphi.feedback-0705.log",
+      "prompt": "/izi-team:team feedback auto",
+      "sid": "5c2a7e19-0b4d-4f6a-b8c1-7e3d9a2f1b44",
+      "resumed": false,
+      "state": {
+        "status": "RUNNING",
+        "fields": {
+          "VÒNG": "feedback ngày 9",
+          "Bước": "QA mobile retest"
+        },
+        "reason": null,
+        "todo": null,
+        "last_log": "- 07:40 qa-mobile: máy ảo emulator-5554 không phản hồi"
+      },
+      "agents": [],
+      "tokens": {
+        "input": 230500,
+        "output": 12800,
+        "cache_read": 2100000
+      },
+      "office": true,
+      "msgs": []
+    },
+    {
+      "name": "sitestamp.mkttick",
+      "app": "sitestamp",
+      "kind": "mkttick",
+      "team": "izi-marketing",
+      "status": "EXITED",
+      "exit": 0,
+      "start": 1796259180,
+      "end": 1796259900,
+      "elapsed_s": 720,
+      "pid": 48877,
+      "dir": "apps/sitestamp",
+      "log": "company/runs/2026-12-03/sitestamp.mkttick-0753.log",
+      "prompt": "/izi-marketing:mkt tick",
+      "sid": "77d0c3aa-2e91-4b5f-9c6d-1f8e2a3b4c55",
+      "resumed": false,
+      "state": {
+        "status": "RUNNING",
+        "fields": {
+          "TUẦN": "1",
+          "GIAI ĐOẠN": "pre"
+        },
+        "reason": null,
+        "todo": null,
+        "last_log": "- 08:05 4 bài đã lên lịch, 1 bài chờ duyệt (chạm giá)"
+      },
+      "agents": [],
+      "tokens": {
+        "input": 88000,
+        "output": 9100,
+        "cache_read": 640000
+      },
+      "office": false,
+      "msgs": []
+    },
+    {
+      "name": "lab-ads.spec",
+      "app": "lab-ads",
+      "kind": "spec",
+      "team": "izi-scout",
+      "status": "EXITED",
+      "exit": 0,
+      "start": 1796190600,
+      "end": 1796191200,
+      "elapsed_s": 600,
+      "pid": 30512,
+      "dir": "lab-ads",
+      "log": "company/runs/2026-12-02/lab-ads.spec-1250.log",
+      "prompt": "/izi-scout:scout-spec IDEA-001 IDEA-007 chỉ validator",
+      "sid": null,
+      "resumed": false,
+      "state": {
+        "status": "NEED_HUMAN",
+        "fields": {
+          "BƯỚC": "5 chờ duyệt",
+          "VÒNG": "2026-W49c"
+        },
+        "reason": "validator xong: 001 KHÔNG ĐỦ, 007 CẦN TEST TRẢ PHÍ — chờ anh ở G1-003",
+        "todo": "anh trả lời G1-003",
+        "last_log": "- 12-02 13:00 validator xong 2 thẻ, chờ G1-003"
+      },
+      "agents": [],
+      "tokens": {
+        "input": 150000,
+        "output": 21000,
+        "cache_read": 900000
+      },
+      "office": false,
+      "msgs": []
+    }
+  ],
+  "next": [
+    "sitestamp.build đợt B2 đang chạy (FEAT-004, FEAT-005); xong → đợt B3",
+    "lab-vn.scout đang chạy vòng vn đầu: xong mà có KEEP → G1",
+    "quanlyhocphi.feedback chết mã 1 (máy ảo offline) → lượt sau tự mở lại (lần 2/3)",
+    "chờ anh G1-003 và H-004"
+  ],
+  "log": [
+    {
+      "t": "12-03 08:02",
+      "text": "mở sitestamp.build đợt B2 (đợt B1 đã merge đủ 3 tính năng); mở INBOX H-004 tạo app trên Play Console"
+    },
+    {
+      "t": "12-03 07:41",
+      "text": "quanlyhocphi.feedback EXITED(1): máy ảo offline. Lượt sau tự mở lại"
+    },
+    {
+      "t": "12-03 07:32",
+      "text": "chọn thông điệp tuần 1 của SiteStamp theo phương án A strategist khuyên"
+    },
+    {
+      "t": "12-03 07:05",
+      "text": "mở quanlyhocphi.feedback (/izi-team:team feedback auto)"
+    },
+    {
+      "t": "12-02 23:37",
+      "text": "lab-vn.scout đang chạy 22m; G1-003 chưa trả lời; mở 0 việc"
+    },
+    {
+      "t": "12-02 23:14",
+      "text": "/company: mở lab-vn.scout (/izi-scout:scout vn, track vn anh vừa thêm); G1-003 chưa trả lời"
+    },
+    {
+      "t": "2026-12-02 13:00",
+      "text": "lab-ads.spec EXITED(0), validator xong (001 KHÔNG ĐỦ, 007 CẦN TEST TRẢ PHÍ) → INBOX G1-003"
+    },
+    {
+      "t": "2026-12-02 11:50",
+      "text": "anh duyệt H-002 a: lab-ads vòng mới (ph,mx,tr,eg), sub tạm dừng; mở lab-ads.scout"
+    }
+  ],
+  "decisions": [
+    {
+      "date": "2026-12-03",
+      "who": "điều phối",
+      "app": "sitestamp",
+      "what": "chọn thông điệp tuần 1 theo phương án A của strategist",
+      "why": "điểm reviewer cao hơn, khớp chân dung chủ thầu nhỏ"
+    },
+    {
+      "date": "2026-12-02",
+      "who": "anh",
+      "app": "sitestamp",
+      "what": "nhắn sitestamp.build (inject): Màn đăng nhập chỉ cần số điện thoại, bỏ email.",
+      "why": "qua Trụ sở"
+    },
+    {
+      "date": "2026-12-02",
+      "who": "điều phối",
+      "app": "-",
+      "what": "mở lab-vn.scout vòng vn đầu tiên ở lab-vn (không đợi SCOUT_MỖI)",
+      "why": "anh vừa thêm track vn lúc setup lại"
+    }
+  ],
+  "report": {
+    "date": "2026-12-03",
+    "path": "company/reports/2026-12-03.md",
+    "head": "# Báo cáo ngày 2026-12-03\n\n**Cần anh quyết (2):** G1-003 chọn ý tưởng ads · H-004 tạo app trên Play Console\n**Tóm tắt:** SiteStamp build ngày 2, 3/9 tính năng (+2). lab-vn đang chạy vòng vn đầu. quanlyhocphi.feedback chết lúc 07:40 (máy ảo offline), lượt sau tự mở lại.\n\n| App | Giai đoạn | Tiến độ hôm nay | Bug mở |\n|---|---|---|---|\n| sitestamp | build | 3/9 tính năng | 0U 1H 2M |"
+  }
+}

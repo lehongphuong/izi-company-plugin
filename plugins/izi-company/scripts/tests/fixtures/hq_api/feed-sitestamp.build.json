@@ -1,0 +1,185 @@
+{
+  "job": "sitestamp.build",
+  "seq": 22,
+  "events": [
+    {
+      "seq": 1,
+      "ts": 1796256060,
+      "who": "pm",
+      "kind": "text",
+      "what": "Bắt đầu đợt B2: 3 tính năng FEAT-004, FEAT-005, FEAT-006. Đọc lại FEATURES.md và handoff/CHANGE-2026-12-02.md trước khi giao."
+    },
+    {
+      "seq": 2,
+      "ts": 1796256120,
+      "who": "pm",
+      "kind": "tool",
+      "what": "Read · sitestamp/qa/FEATURES.md"
+    },
+    {
+      "seq": 3,
+      "ts": 1796256180,
+      "who": "pm",
+      "kind": "tool",
+      "what": "Read · sitestamp/handoff/CHANGE-2026-12-02.md"
+    },
+    {
+      "seq": 4,
+      "ts": 1796256900,
+      "who": "devops",
+      "kind": "tool",
+      "what": "Bash · git merge --no-ff fix/FEAT-002 -m \"FEAT-002 tạo công trình\""
+    },
+    {
+      "seq": 5,
+      "ts": 1796257020,
+      "who": "devops",
+      "kind": "tool",
+      "what": "Bash · flutter build apk --debug"
+    },
+    {
+      "seq": 6,
+      "ts": 1796258100,
+      "who": "qa-mobile",
+      "kind": "error",
+      "what": "mobile_take_screenshot timeout 30s"
+    },
+    {
+      "seq": 7,
+      "ts": 1796258160,
+      "who": "qa-mobile",
+      "kind": "tool",
+      "what": "mobile_take_screenshot · emulator-5554"
+    },
+    {
+      "seq": 8,
+      "ts": 1796259150,
+      "who": "anh",
+      "kind": "msg",
+      "what": "lời nhắn: Màn đăng nhập chỉ cần số điện thoại, bỏ email."
+    },
+    {
+      "seq": 9,
+      "ts": 1796259180,
+      "who": "anh",
+      "kind": "msg",
+      "what": "đã giao cho chính"
+    },
+    {
+      "seq": 10,
+      "ts": 1796259540,
+      "who": "pm",
+      "kind": "agent_start",
+      "what": "giao reviewer: đọc diff FEAT-003"
+    },
+    {
+      "seq": 11,
+      "ts": 1796259900,
+      "who": "anh",
+      "kind": "msg",
+      "what": "lời nhắn: Ưu tiên làm xong FEAT-006 tính lương trước FEAT-008 paywall."
+    },
+    {
+      "seq": 12,
+      "ts": 1796259940,
+      "who": "pm",
+      "kind": "agent_start",
+      "what": "giao dev: FEAT-004 danh sách chấm công theo ngày"
+    },
+    {
+      "seq": 13,
+      "ts": 1796259960,
+      "who": "pm",
+      "kind": "agent_start",
+      "what": "giao dev: FEAT-005 xuất bảng công ra Excel"
+    },
+    {
+      "seq": 14,
+      "ts": 1796260020,
+      "who": "dev",
+      "kind": "tool",
+      "what": "Read · sitestamp/handoff/REQUIREMENTS.md"
+    },
+    {
+      "seq": 15,
+      "ts": 1796260080,
+      "who": "dev#2",
+      "kind": "tool",
+      "what": "Grep · ExcelExporter"
+    },
+    {
+      "seq": 16,
+      "ts": 1796260140,
+      "who": "dev#2",
+      "kind": "tool",
+      "what": "Bash · flutter test test/stamp_export_test.dart"
+    },
+    {
+      "seq": 17,
+      "ts": 1796260160,
+      "who": "dev#2",
+      "kind": "error",
+      "what": "Exit code 1 · 1 failed: stamp_export_test.dart: Expected 14 rows, got 13"
+    },
+    {
+      "seq": 18,
+      "ts": 1796260200,
+      "who": "dev",
+      "kind": "tool",
+      "what": "Edit · lib/screens/stamp_list.dart"
+    },
+    {
+      "seq": 19,
+      "ts": 1796260260,
+      "who": "reviewer",
+      "kind": "agent_end",
+      "what": "nộp báo cáo: FEAT-003 → APPROVE. Chấm công ảnh + GPS đúng tiêu chí, test 22/22 qua, không đổi API."
+    },
+    {
+      "seq": 20,
+      "ts": 1796260320,
+      "who": "dev#2",
+      "kind": "tool",
+      "what": "Edit · lib/services/excel_exporter.dart"
+    },
+    {
+      "seq": 21,
+      "ts": 1796260380,
+      "who": "dev",
+      "kind": "tool",
+      "what": "Bash · flutter analyze lib/screens"
+    },
+    {
+      "seq": 22,
+      "ts": 1796260440,
+      "who": "dev#2",
+      "kind": "tool",
+      "what": "Bash · flutter test test/stamp_export_test.dart"
+    }
+  ],
+  "agents": [
+    {
+      "id": "a41c9e",
+      "type": "dev",
+      "desc": "FEAT-004 danh sách chấm công theo ngày",
+      "since": 1796259960
+    },
+    {
+      "id": "b7720d",
+      "type": "dev",
+      "desc": "FEAT-005 xuất bảng công ra Excel",
+      "since": 1796259960
+    },
+    {
+      "id": "c90a13",
+      "type": "reviewer",
+      "desc": "đọc diff FEAT-003",
+      "since": 1796259540
+    }
+  ],
+  "tokens": {
+    "input": 1284300,
+    "output": 96400,
+    "cache_read": 18400000
+  }
+}

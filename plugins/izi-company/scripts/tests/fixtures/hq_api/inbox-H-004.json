@@ -1,0 +1,32 @@
+{
+  "item": {
+    "id": "H-004",
+    "kind": "H",
+    "title": "Tạo app SiteStamp trên Google Play Console",
+    "date": "2026-12-03",
+    "app": "sitestamp",
+    "team": "team (apps/sitestamp/)",
+    "body": "Bot không được tạo app trên Play Console (Google chặn tự động hoá trang này). Anh làm giúp:\n- Vào [Play Console](https://play.google.com/console) → **Tạo ứng dụng**\n- Tên `SiteStamp`, ngôn ngữ mặc định Tiếng Việt, loại Ứng dụng, Miễn phí\n- Package sẽ dùng: `io.izisoft.sitestamp` (đã khoá trong build.gradle)\nChưa chặn việc nào: chỉ cần trước bước phát hành Android (dự kiến ngày 5 của build).\nAnh chọn:\n  a) đã tạo xong trên Play Console\n  b) nhắc lại khi build xong đợt B3\n  c) bỏ Android, chỉ phát hành iOS\nEm khuyên: a) — tạo sớm để kịp điền Data safety và mời tester nội bộ.",
+    "options": [
+      {
+        "key": "a",
+        "label": "đã tạo xong trên Play Console"
+      },
+      {
+        "key": "b",
+        "label": "nhắc lại khi build xong đợt B3"
+      },
+      {
+        "key": "c",
+        "label": "bỏ Android, chỉ phát hành iOS"
+      }
+    ],
+    "recommended": "a",
+    "recommend_text": "a) — tạo sớm để kịp điền Data safety và mời tester nội bộ.",
+    "reply_hint": "/company approve H-004 a|b|c   ·   /company done H-004",
+    "answer": null,
+    "ideas": [],
+    "age_s": 29700
+  },
+  "ideas": []
+}
