@@ -100,6 +100,16 @@ Vòng scout kết thúc mà không có thẻ KEEP là chuyện thường; xử l
    Trong mục ghi rõ tiêu chí nào kéo điểm xuống nhiều nhất ở các thẻ đầu bảng (đọc mục `## Chấm điểm` của tối đa 3 thẻ đó: đây là ngoại lệ được đọc file của scout).
 3. Sau khi anh trả lời, mỗi lựa chọn chỉ mở đúng một việc; kết quả vẫn 0 KEEP thì quay lại bước 2, không tự mở thêm.
 
+## Anh để lâu không trả lời
+
+`TỰ_CHỌN_SAU` trong CONFIG (giờ; `0` = luôn chờ anh). Mục loại **H** còn `[MỞ]`, chưa có dòng `→ Trả lời`, chờ quá số giờ đó → script gọi một lượt điều phối và in dòng `== TỰ CHỌN: …` trong `status`. Mỗi mục chỉ được xét một lần; mỗi ngày tối đa `TỰ_CHỌN_MỖI_NGÀY` mục (mặc định 3) để vòng "tự chọn → vẫn 0 KEEP → mục mới → tự chọn" không chạy suốt ngày.
+
+Với mỗi mục được xét:
+1. Lấy phương án ở dòng `Em khuyên:`. Phương án đó cần anh làm tay (chỉ ngách, đưa ý tưởng, gửi số liệu, đăng nhập, chi tiền, tạo tài khoản) → lấy phương án dự phòng ghi trong cùng dòng (`Không có ngách thì a`). Không có dự phòng tự làm được → không chọn, ghi lý do dưới mục, để `[MỞ]`.
+2. Không bao giờ tự chọn thay anh: mục loại **G** (cổng), bất cứ thứ gì trong "Luôn chờ anh", phương án dừng hẳn một app đã có người dùng.
+3. Chọn được → làm đúng như anh trả lời phương án đó (Bước 2 của skill, luật "Scout không ra ý tưởng" bước 3: mỗi lựa chọn mở đúng một việc), đổi tiêu đề thành `[XONG <ngày>: em tự chọn <x> sau <N>h anh chưa trả lời]`, ghi DECISIONS với `Ai` = `điều phối (tự chọn)`, và báo trong báo cáo ngày ở mục "Điều phối đã tự quyết hôm nay" để anh đảo lại được.
+4. Phương án dẫn tới cổng đang bật (vd ép thẻ đi spec → G1) thì việc vẫn dừng ở cổng đó như thường.
+
 ## Luôn chờ anh, ở mọi mức tự chủ
 
 - Chi tiền dưới mọi hình thức: quảng cáo, KOC, mua công cụ, nâng gói dịch vụ, tên miền.

@@ -48,6 +48,8 @@ CỔNG: G1, G5, G6                   (cổng đang bật; G5 luôn bật; thêm 
 T0: bỏ qua                         (bỏ qua | chạy trước)
 SCOUT_MỖI: 7                       (ngày)
 SCOUT_TỰ_XOAY: 3                   (số vòng scout 0 KEEP liền nhau điều phối tự đổi ngách/nước chạy tiếp trước khi hỏi anh; 0 = luôn hỏi)
+TỰ_CHỌN_SAU: 4                     (giờ; mục INBOX loại H anh chưa trả lời quá số giờ này thì điều phối tự chọn phương án em khuyên; 0 = luôn chờ anh; cổng G không bao giờ tự chọn)
+TỰ_CHỌN_MỖI_NGÀY: 3                (số mục tối đa được tự chọn mỗi ngày)
 GIỜ_BÁO_CÁO: 08
 HQ: bật                            (bật | tắt — trang Trụ sở luôn chạy qua launchd)
 HQ_PORT: 7710

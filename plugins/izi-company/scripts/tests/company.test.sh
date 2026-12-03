@@ -128,6 +128,27 @@ out=$(bash "$SH" tick); has "tick: team con đổi trạng thái thì gọi lạ
 echo '### H-001 [MỞ] x' >> company/INBOX.md
 out=$(bash "$SH" tick); has "tick: INBOX đổi thì gọi lại" "$out" "trạng thái đổi"
 
+# --- tự chọn mục H anh để lâu ---
+bash "$SH" tick >/dev/null
+out=$(bash "$SH" tick); has "tự chọn: chưa bật thì không gọi" "$out" "không gọi Claude"
+printf 'TỰ_CHỌN_SAU: 4   (giờ)\nTỰ_CHỌN_MỖI_NGÀY: 1\n' >> company/CONFIG.md
+printf '\n### H-002 [MỞ] y\n→ Trả lời: a\n\n### G1-003 [MỞ] z\n' >> company/INBOX.md
+bash "$SH" status >/dev/null
+has "tự chọn: ghi lúc thấy mục H" "$(cat "company/.jobs/.inbox-seen")" "H-001 "
+hasnt "tự chọn: mục đã có trả lời thì không tính" "$(cat "company/.jobs/.inbox-seen")" "H-002"
+hasnt "tự chọn: cổng G không tính" "$(cat "company/.jobs/.inbox-seen")" "G1-003"
+bash "$SH" tick >/dev/null
+out=$(bash "$SH" tick); has "tự chọn: chưa quá hạn thì không gọi" "$out" "không gọi Claude"
+old=$(( $(date +%s) - 5*3600 )); sed -i.bak "s/^H-001 .*/H-001 $old/" "company/.jobs/.inbox-seen"
+has "tự chọn: status in dòng TỰ CHỌN" "$(bash "$SH" status)" "== TỰ CHỌN: anh chưa trả lời quá 4h"
+out=$(bash "$SH" tick); has "tự chọn: quá hạn thì gọi Claude" "$out" "anh chưa trả lời quá 4h: H-001"
+out=$(bash "$SH" tick); has "tự chọn: mỗi mục chỉ xét một lần" "$out" "không gọi Claude"
+echo '### H-004 [MỞ] w' >> company/INBOX.md; bash "$SH" status >/dev/null
+sed -i.bak "s/^H-004 .*/H-004 $old/" "company/.jobs/.inbox-seen"; bash "$SH" tick >/dev/null
+out=$(bash "$SH" tick); has "tự chọn: hết lượt trong ngày thì thôi" "$out" "không gọi Claude"
+hasnt "tự chọn: hết lượt thì status không in" "$(bash "$SH" status)" "TỰ CHỌN"
+sed -i.bak '/^TỰ_CHỌN_/d' company/CONFIG.md
+
 out=$(bash "$SH" secret-keys); has "secret-keys chỉ in tên" "$out" "POST_FOR_ME_API_KEY"; hasnt "secret-keys không in giá trị" "$out" "abc123456789"
 out=$(bash "$SH" secret-has POST_FOR_ME_API_KEY); has "secret-has có" "$out" "yes"
 out=$(bash "$SH" secret-has LARK_WEBHOOK_URL); has "secret-has trống" "$out" "no"

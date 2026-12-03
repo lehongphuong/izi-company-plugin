@@ -476,6 +476,10 @@ cmd_status() {
   if [ "$stable" = "--stable" ]; then printf '== CÔNG TY STATUS %s · inbox mở %s\n' "$(kv "$C/STATE.md" STATUS)" "$inbox"
   else printf '== CÔNG TY STATUS %s · %s · inbox mở %s\n' "$(kv "$C/STATE.md" STATUS)" "$(date '+%Y-%m-%d %H:%M %a')" "$inbox"; fi
   echo "== VIỆC CHẠY NỀN"; cmd_ps "$stable" | sed 's/^/  /'
+  if [ "$STABLE" != 1 ]; then
+    local od; od=$(inbox_overdue | tr '\n' ' ' | sed 's/ $//')
+    [ -n "$od" ] && printf '== TỰ CHỌN: anh chưa trả lời quá %sh → chọn phương án em khuyên (PIPELINE "Anh để lâu không trả lời"): %s\n' "$(cfg TỰ_CHỌN_SAU 0)" "$od"
+  fi
   local lab ld top=""
   for lab in $(labs); do
     ld="$ROOT/$lab"
@@ -584,11 +588,41 @@ cmd_watch() { # màn hình tự làm mới; Ctrl+C để thoát
   while :; do clear; NOW=$(date +%s); cmd_live; printf '\n(tự làm mới mỗi %ss · Ctrl+C để thoát)\n' "$every"; sleep "$every"; done
 }
 
+# ---------- mục INBOX anh để lâu: điều phối tự chọn phương án em khuyên ----------
+# inbox_wait — mỗi mục loại H đang [MỞ] mà chưa có dòng `→ Trả lời`: "mã<TAB>số giây đã chờ".
+# Lúc thấy mục lần đầu ghi vào .jobs/.inbox-seen (INBOX chỉ có ngày, không có giờ).
+inbox_wait() {
+  [ -f "$C/INBOX.md" ] || return 0
+  local code t
+  touch "$J/.inbox-seen"
+  for code in $(awk '/^### /{ if (id!="" && !ans) print id; id=""; ans=0; if ($0 ~ /\[MỞ\]/) id=$2; next }
+                     /^→ Trả lời/{ans=1} END{ if (id!="" && !ans) print id }' "$C/INBOX.md" | grep -E '^H-[0-9]+$'); do
+    t=$(awk -v c="$code" '$1==c{print $2; exit}' "$J/.inbox-seen")
+    case "$t" in ''|*[!0-9]*) t=$NOW; printf '%s %s\n' "$code" "$t" >> "$J/.inbox-seen" ;; esac
+    printf '%s\t%s\n' "$code" $((NOW-t))
+  done
+}
+# inbox_overdue — mã H chờ quá TỰ_CHỌN_SAU giờ, chưa từng đưa điều phối xét tự chọn, và hôm nay
+# chưa hết TỰ_CHỌN_MỖI_NGÀY lượt (chặn vòng lặp tự chọn → 0 KEEP → mục mới → tự chọn… đốt token cả ngày)
+inbox_overdue() {
+  local h cap used code age
+  h=$(cfg TỰ_CHỌN_SAU 0); case "$h" in ''|*[!0-9]*) h=0 ;; esac
+  [ "$h" -gt 0 ] || return 0
+  cap=$(cfg TỰ_CHỌN_MỖI_NGÀY 3); case "$cap" in ''|*[!0-9]*) cap=3 ;; esac
+  used=$(grep -c " $TODAY\$" "$J/.autopick-fired" 2>/dev/null); used=${used:-0}
+  inbox_wait | while IFS="$(printf '\t')" read -r code age; do
+    [ "$used" -lt "$cap" ] || continue
+    [ "$age" -ge $((h*3600)) ] || continue
+    grep -q "^$code " "$J/.autopick-fired" 2>/dev/null && continue
+    echo "$code"; used=$((used+1))
+  done
+}
+
 # ---------- lượt theo lịch ----------
 fingerprint() { { cmd_status --stable; cksum "$C/INBOX.md" 2>/dev/null; } | cksum | cut -d' ' -f1; }
 
 cmd_tick() { # $1 = --force: bỏ qua phép so "có gì đổi" (anh bấm Chạy lượt ngay ở Trụ sở)
-  local force="${1:-}" st need="" fp last gap hour rh flags log lt rc sid
+  local force="${1:-}" st need="" fp last gap hour rh flags log lt rc sid od code
   # dấu "launchd vừa gọi" cho Trụ sở tính lượt kế; lượt anh bấm (--force) không phải lịch nên không ghi
   [ "$force" = "--force" ] || date +%s > "$J/.tick-seen"
   TICK_LOCK="$J/.tick.lock"
@@ -610,6 +644,8 @@ cmd_tick() { # $1 = --force: bỏ qua phép so "có gì đổi" (anh bấm Chạ
     gap=$(cfg TICK_MAX_GAP_HOURS 6); lt=$(cat "$J/.last-llm" 2>/dev/null || echo 0)
     [ $((NOW-lt)) -gt $((gap*3600)) ] && need="${need:+$need, }quá ${gap}h chưa điều phối"
   fi
+  od=$(inbox_overdue | tr '\n' ' ' | sed 's/ $//')
+  [ -n "$od" ] && [ "$force" != "--force" ] && need="${need:+$need, }anh chưa trả lời quá $(cfg TỰ_CHỌN_SAU 0)h: $od"
   if [ -z "$need" ]; then echo "$(date '+%H:%M') không có gì đổi — không gọi Claude"; exit 0; fi
   mkdir -p "$C/runs/$TODAY"; log="$C/runs/$TODAY/tick-$(date +%H%M).log"
   flags=$(cfg CHILD_FLAGS "")
@@ -631,6 +667,8 @@ cmd_tick() { # $1 = --force: bỏ qua phép so "có gì đổi" (anh bấm Chạ
     echo "$(date '+%H:%M') LỖI: /company tick thoát mã $rc — lượt sau thử lại · $(tail -1 "$log" 2>/dev/null | cut -c1-160)"
     return 0
   fi
+  # mục quá hạn đã đưa điều phối xét một lần: tự chọn được hay không (cần tay anh) cũng không gọi lại vì nó
+  for code in $od; do printf '%s %s\n' "$code" "$TODAY" >> "$J/.autopick-fired"; done
   echo "$NOW" > "$J/.last-llm"; echo "$TODAY" > "$J/.last-day"
   NOW=$(date +%s); fingerprint > "$J/.last-fp"
 }

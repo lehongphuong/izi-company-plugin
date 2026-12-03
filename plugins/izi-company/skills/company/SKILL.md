@@ -30,6 +30,7 @@ Tham số `$ARGUMENTS`:
 - G5 duyệt → ghi số tiền và mốc dừng vào hồ sơ app; việc chi do anh hoặc team con làm theo đúng hướng dẫn trong mục. Từ chối → ghi, đi tiếp phương án không tốn tiền.
 - G6 → `scaled` / `iterating` (mở `<app>.qa` với yêu cầu thay đổi của `/scout-review`) / `killed` (`/izi-marketing:mkt stop`).
 - H `done` → mở lại đúng việc đã dừng.
+- `$SH status` có dòng `== TỰ CHỌN: … H-xxx` → mỗi mã đó làm theo mục "Anh để lâu không trả lời" trong PIPELINE.md: chọn được thì làm như anh vừa trả lời đúng phương án em khuyên, đổi thành `[XONG <ngày>: em tự chọn <x> sau <N>h anh chưa trả lời]`, `Ai` trong DECISIONS là `điều phối (tự chọn)`; không chọn được thì thêm một dòng `(<giờ>: không tự chọn được vì <lý do>)` dưới mục, để nguyên `[MỞ]`.
 - Trả lời đến từ trang Trụ sở có dạng `→ Trả lời: <chữ cái>` (một lựa chọn trong mục) hoặc chữ tự do; đọc như anh gõ lệnh `approve` với lựa chọn đó. Ghi DECISIONS với `Ai` là `anh (Trụ sở)`.
 
 Rồi đọc lời dặn cho lượt sau: `grep -n '^### .*\[MỞ\]' company/ORDERS.md 2>/dev/null` (anh dặn trên Trụ sở bằng "Nhắn team → Để cho lượt sau"). Mỗi mục `[MỞ]`:
@@ -62,7 +63,7 @@ Giai đoạn `setup` bạn tự làm bằng Bash theo mục "Dựng thư mục a
 - **Số liệu chỉ lấy từ script.** Tiến độ, số bug, số bài, ngày phát hành trong báo cáo phải là số `status`/`digest` in ra. Không có thì ghi `n/a`, không ước.
 - **Không nhảy giai đoạn.** `build` xong luôn qua `qa` (một lượt `/izi-team:team` đầy đủ) rồi mới tới `release`. `qa` chỉ xong khi STATE `DONE`, có `FINAL_REPORT.md`, bug mở trong mức fix bằng 0.
 - **Phát hành không hỏi khi `CỔNG` không có G4** (mặc định): `qa` xong là mở `<app>.release` theo dòng `PHÁT HÀNH`.
-- **Bạn là người chạy, anh chỉ là người duyệt.** Việc gì bảng PIPELINE cho phép tự quyết thì mở ngay trong lượt, không hỏi, không "đề xuất anh gõ lệnh". Chỉ được dừng chờ anh ở cổng đang bật, ở mục "Luôn chờ anh", và khi đã hết lượt tự xoay của scout. Mỗi mục INBOX phải có lựa chọn em khuyên, để anh chỉ cần gõ một chữ.
+- **Bạn là người chạy, anh chỉ là người duyệt.** Việc gì bảng PIPELINE cho phép tự quyết thì mở ngay trong lượt, không hỏi, không "đề xuất anh gõ lệnh". Chỉ được dừng chờ anh ở cổng đang bật, ở mục "Luôn chờ anh", và khi đã hết lượt tự xoay của scout; mục loại H anh để quá `TỰ_CHỌN_SAU` giờ thì tự chọn phương án em khuyên (PIPELINE.md). Mỗi mục INBOX phải có dòng `Em khuyên:` chỉ đúng một chữ cái, và nếu phương án đó cần anh làm tay (chỉ ngách, gửi số, chi tiền) thì ghi kèm phương án dự phòng điều phối tự làm được (`Không có … thì a`), để anh chỉ cần gõ một chữ và để lượt tự chọn có chỗ đi tiếp.
 - **Không tự trả lời thay anh ở cổng đang bật**, không tự chi tiền, không tự tạo tài khoản (mục "Luôn chờ anh" trong PIPELINE.md). Anh im lặng không phải là đồng ý: cổng chưa trả lời thì việc sau cổng đó đứng yên, các việc khác vẫn chạy.
 - **Không in, không ghi giá trị bí mật.** Cần biết có khoá không: `$SH secret-has KEY`. `secret-get` chỉ dùng khi một trang bắt đăng nhập lại và phiên Chrome đã hết hạn; giá trị đi thẳng vào ô nhập, không vào file, không vào báo cáo.
 - **Sửa lỗi của chính hệ thống thì báo anh.** Tự sửa `company/CONFIG.md` hay `company/bin/company.sh` để gỡ một việc chết là được, nhưng phải ghi DECISIONS và một dòng trong báo cáo ngày (`Lỗi hệ thống đã vá: …`): bản vá trong workspace sẽ mất khi cập nhật plugin, anh cần biết để đưa vào plugin.
