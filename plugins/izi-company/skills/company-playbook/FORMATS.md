@@ -14,6 +14,11 @@
     brand/                   logo, avatar-<nền tảng>.png, cover-<nền tảng>.png; brand/<slug>/ cho kênh riêng của app
     LEDGER.md                sổ chi: mỗi khoản G5 đã duyệt một dòng (CEO ghi)
     OPS_LOG.md               mỗi thao tác tạo/sửa trên console/web một dòng (Ops, Infra, Brand, agent team con)
+    STAFF.md                 nhân sự: mỗi agent do HR tuyển một dòng NV-<nnn> (`company.sh staff` ghi)
+    hr/                      hồ sơ tuyển của HR
+      REQ-<nnn>.md           một lần tuyển: nhu cầu, đã soát, JD, phỏng vấn, kết luận
+      REQ-<nnn>/             bản nháp agent.md, SKILL.md và trial/ (đầu ra phỏng vấn)
+      out/STAFF-<vai>.md     kết quả việc cấp công ty của nhân viên
     apps/<slug>.md           hồ sơ một app: mỗi ngày thêm một khối
     reports/YYYY-MM-DD.md    báo cáo ngày của cả công ty
     runs/YYYY-MM-DD/         log từng lần mở team con và từng lượt tick   (không commit)
@@ -30,6 +35,7 @@
   apps/<slug>/               mỗi app một repo riêng: handoff/ qa/ mkt/ + mã nguồn + CLAUDE.md
     handoff/OPS.md           chuẩn bị store: mỗi mã việc của Platform Ops một dòng (Ops ghi)
     handoff/INFRA.md         hạ tầng production: URL, nơi chạy, cách deploy lại (Infra ghi; release đọc)
+    handoff/STAFF-<vai>.md   kết quả việc <slug>.<vai> của nhân viên izi-staff (nhân viên ghi; CEO đọc qua status/digest)
 ```
 
 `apps/` nằm ngoài `lab/` có chủ ý: hook của izi-scout tìm `scout/STATE.md` ngược lên 8 cấp thư mục; để app trong cùng nhánh với `scout/` thì phiên build app sẽ bị hook của scout giữ lại.
@@ -50,7 +56,7 @@ MAX_APPS: 1                        (số app cùng lúc ở setup…store-wait)
 MAX_BUILDS: 1                      (số việc nặng cùng lúc: máy ảo ăn RAM)
 MỨC FIX: mặc định                  (quick | mặc định | all — tham số của /team)
 PHÁT HÀNH: web: không · android: production · ios: review
-CỔNG: G1, G5                       (G5 luôn bật; G6 chỉ hỏi khi dừng app có người dùng; thêm G4 nếu muốn duyệt trước khi nộp store)
+CỔNG: G1, G5                       (G5, G7 luôn bật; G6 chỉ hỏi khi dừng app có người dùng; thêm G4 nếu muốn duyệt trước khi nộp store)
 CEO: tự quyết                       (tự quyết | hỏi anh — "hỏi anh" = hành vi cũ: mọi QUYẾT thành mục H)
 ĐIỂM TỰ DUYỆT: 80                  (dùng khi G1 tắt)
 T0: bỏ qua                         (bỏ qua | chạy trước)
@@ -81,6 +87,8 @@ REPO_APP: private                  (private | không tạo repo từ xa)
 DEPLOY_DOMAIN: (trống)             (tên miền công ty đã có, vd izisoft.app; khoá Cloudflare/SSH nằm trong file bí mật)
 PLAY_DEVELOPER_ACCOUNT: (trống)    (tên tài khoản nhà phát triển trên Play Console dùng cho app của công ty)
 HẠ TẦNG: (trống)                   (tóm tắt setup tự ghi: "server có · cloudflare có" / "chưa có server → trang tĩnh miễn phí, backend chờ anh")
+STAFF_REPO_URL: https://github.com/lehongphuong/izi-company-plugin.git  (repo chứa plugins/izi-staff; HR push vào đây)
+HR_TỐI_ĐA_TUẦN: 2  (số REQ tối đa được đưa lên G7 mỗi tuần)
 ```
 `company.sh` đọc các dòng `KHÓA: giá trị`; phần trong ngoặc ở cuối dòng là chú thích, và giá trị chỉ là một cặp ngoặc (`(trống)`) được đọc là trống. Dòng không dùng thì để trống sau dấu hai chấm hoặc ghi `(trống)`, đừng ghi chữ khác.
 
@@ -118,6 +126,21 @@ Cần anh quyết: chọn 1 ý tưởng để làm (có thể chọn thêm ý t�
 Em khuyên: IDEA-007 vì …
 Trả lời: /company approve G1-003 IDEA-007      (hoặc /company reject G1-003 "lý do")
 
+### G7-002 [MỞ] Tuyển Biên tập nội dung (content-editor) — 2026-12-05
+App: geomsu-jlpt · Team: hr
+Vì sao: H-014 mục 2 — cần ≥300 mục N3 trước 2026-12-24; đã soát izi-team:demo-data, izi-marketing:writer: không đủ (lý do trong REQ)
+Làm: viết lô mục từ vựng theo schema app, đối chiếu JMdict bằng script, tự soát 2 lượt, nhập ở trạng thái chưa kiểm · Không làm: xuất bản, đánh dấu đã kiểm
+Phỏng vấn: 20 mục — 20/20 đúng cách đọc, 2 cờ nghĩa · mẫu company/hr/REQ-003/trial/
+Chi phí: ~25 phút máy / 100 mục · 0 USD ngoài gói Claude
+Rủi ro: nghĩa tiếng Hàn vẫn cần người soát (H-014 mục 2 còn lại ≈2–3 giờ)
+Chi tiết: company/hr/REQ-003.md
+Anh chọn:
+  a) tuyển — HR đưa vào izi-staff, cài lên máy, CEO giao việc thử việc
+  b) tuyển nhưng sửa — ghi điều cần sửa trong trả lời
+  c) không tuyển — giữ việc tay
+Em khuyên: a) — <một câu>
+Trả lời: /company approve G7-002 a   ·   /company approve G7-002 b "…"   ·   /company approve G7-002 c
+
 ### H-012 [MỞ] Việc tay cho SiteStamp — 2026-12-03
 App: sitestamp · Team: ops
 Cần anh làm (không chặn):
@@ -128,7 +151,9 @@ Trả lời: /company done H-012      (làm xong phần nào thì ghi rõ: /comp
 ```
 Mục loại H chỉ dành cho việc tay, không bao giờ cho tiền (chi tiền luôn là mục G5) (danh sách "Luôn cần chủ công ty" trong mẫu `## Quyền tự làm (izi-company)` cuối file này; PIPELINE.md mục "Luôn cần anh" có cùng danh sách) và luôn có dòng `Trong lúc chờ: <phương án dự phòng CEO đã cho chạy>`; không có dự phòng thì ghi `Trong lúc chờ: <việc X> đứng yên, việc khác vẫn chạy`. Mỗi app chỉ một mục "Việc tay cho <app>" đang `[MỞ]`; việc tay mới của app đó thêm dòng vào mục đang mở. Câu hỏi chọn cách làm (`Loại: QUYẾT`) không vào INBOX khi `CEO: tự quyết`, trừ phương án cần tiền (G5) hoặc dừng app có người dùng (G6).
 
-Mã: `G1|G4|G5|G6|H` + số tăng dần, không dùng lại. Trạng thái trong ngoặc vuông: `[MỞ]` → `[XONG <ngày>: <trả lời>]`. Anh có thể trả lời bằng lệnh hoặc ghi dòng `→ Trả lời: …` ngay dưới khối; lượt sau điều phối đọc, làm theo, đổi trạng thái. Khối `[XONG]` quá 14 ngày chuyển sang `company/runs/INBOX_ARCHIVE.md`.
+Mục G7 (tuyển nhân sự) chỉ CEO ghi, khi việc `company.hr` kết luận `ĐỀ XUẤT TUYỂN` (REQ `Trạng thái: chờ G7`); dòng `G7:` trong REQ trỏ về mã mục. G7 không tắt được và không bao giờ tự chọn khi anh im lặng. Anh trả lời → CEO đổi REQ: `a`/`b` → `duyệt` (rồi mở `company.hr` `onboard`, ghi chú của `b` đi kèm lệnh), `c` → `không tuyển`, mục TAY gốc giữ nguyên.
+
+Mã: `G1|G4|G5|G6|G7|H` + số tăng dần, không dùng lại. Trạng thái trong ngoặc vuông: `[MỞ]` → `[XONG <ngày>: <trả lời>]`. Anh có thể trả lời bằng lệnh hoặc ghi dòng `→ Trả lời: …` ngay dưới khối; lượt sau điều phối đọc, làm theo, đổi trạng thái. Khối `[XONG]` quá 14 ngày chuyển sang `company/runs/INBOX_ARCHIVE.md`.
 
 ## company/ORDERS.md — lời dặn cho lượt sau, mới nhất ở trên
 ```
@@ -180,6 +205,72 @@ Mỗi thao tác tạo/sửa trên console/dashboard một dòng (Ops, Infra, Bra
 | 2026-12-03 10:40 | company.brand | TikTok | sửa tên hiển thị → IZI Software, avatar, bio VN | xong | https://www.tiktok.com/@izisoftware |
 ```
 `Ai` luôn là tên việc `<slug>.<vai>` (`sitestamp.ops`, `sitestamp.infra`, `company.brand`, `sitestamp.release`, `sitestamp.mkt`); agent team con dùng tên việc đang chạy nó. Không ghi khoá, mật khẩu, mã 2 bước vào file này; khoá mới chỉ ghi "đã lưu `<TÊN_BIẾN>`".
+
+## company/STAFF.md — nhân sự (`company.sh staff` ghi)
+```
+# Nhân sự — agent do HR tuyển
+
+Mỗi nhân viên một dòng. `company.sh staff` đọc/ghi; CEO giao việc theo cột Vai. Trạng thái: thử việc | chính thức | tạm nghỉ | nghỉ.
+
+| Mã | Vai | Tên | Plugin | Tuyển | REQ | Trạng thái | Việc | Đạt/Trượt | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| NV-001 | content-editor | Biên tập nội dung | izi-staff | 2026-12-05 | trực tiếp | thử việc | 0 | 0/0 | N3 geomsu-jlpt |
+```
+Cột theo `awk -F'|'`: `$2` Mã, `$3` Vai, `$4` Tên, `$5` Plugin, `$6` Tuyển, `$7` REQ, `$8` Trạng thái, `$9` Việc, `$10` Đạt/Trượt, `$11` Ghi chú. Vai đang làm việc = Trạng thái `thử việc` hoặc `chính thức`. Chỉ `company.sh staff` và `company.sh hire` ghi bảng; không sửa tay. `<vai>` khớp `^[a-z][a-z0-9-]{1,30}$`, không trùng loại việc gốc (`scout spec review setup build qa release feedback mkt mkttick ops infra brand hr company`); việc của nhân viên là `<app>.<vai>` (agent `izi-staff:<vai>`, skill `/izi-staff:<vai>`), STATE con ở `.izi-company` như ops. `init` tạo file chỉ có tiêu đề, câu giới thiệu và dòng đầu bảng.
+
+## company/hr/REQ-<nnn>.md — một lần tuyển (HR ghi)
+```
+# REQ-003 Biên tập nội dung (content-editor) — 2026-12-05
+Trạng thái: chờ G7
+Loại: tuyển mới            (hoặc: sửa NV-001)
+Nguồn: H-014 mục 2 · App: geomsu-jlpt · G7: G7-002
+Vai: content-editor
+Tên: Biên tập nội dung
+Model: claude-opus-5-5
+Kết luận: ĐỀ XUẤT TUYỂN   (hoặc: DÙNG izi-team:demo-data · KHÔNG TUYỂN ĐƯỢC — <lý do>)
+
+## Nhu cầu
+<việc gì, cho app nào, hạn nào, vì sao đang thiếu — 3–6 dòng>
+
+## Đã soát agent có sẵn
+| Agent | Gần nhất ở chỗ | Vì sao không đủ |
+|---|---|---|
+
+## Mô tả việc (JD)
+- Làm: …
+- Không làm: … (luôn có: không chi tiền, không đăng nhập danh tính mới, không đánh dấu thay người)
+- Đầu vào: <file/đường dẫn cụ thể>
+- Đầu ra: <file cụ thể> + `handoff/STAFF-<vai>.md`
+- Công cụ: <danh sách tools> — <vì sao từng cái ngoài Read/Glob/Grep>
+- Quyền: <phần nào của "Quyền tự làm" được dùng; không gì ngoài đó>
+
+## Tiêu chí đạt (chấm thử việc)
+1. … (đo được: số, tỉ lệ, kiểm bằng script)
+
+## Việc thử việc
+Lệnh: `/izi-staff:<vai> <tham số> thử` · Thư mục: apps/<slug> · Quy mô: <nhỏ>
+
+## Phỏng vấn
+Bản nháp chạy trên: <mẫu> · Kết quả: <điểm theo tiêu chí> · Mẫu đầu ra: `company/hr/REQ-003/trial/`
+<≤15 dòng trích>
+
+## Chi phí ước tính
+<phút máy / lô; tiền ngoài gói Claude: 0 hoặc → G5>
+
+## Rủi ro
+- …
+
+## Lịch sử
+- 2026-12-05 10:20 HR mở REQ (nguồn H-014 mục 2)
+```
+Trạng thái (dòng `Trạng thái:`): `mở` → `phỏng vấn` → `chờ G7` → `duyệt` → `đã tuyển NV-nnn`; kết thúc khác: `dùng <plugin:agent>`, `không tuyển được`, `không tuyển`. Chỉ HR và `company.sh hire` đổi dòng này, trừ `chờ G7 → duyệt|không tuyển` do CEO đổi khi anh trả lời G7. Mỗi lần đổi thêm một dòng vào `## Lịch sử`. `company.sh hire` đọc `Trạng thái:`, `Loại:`, `Vai:`, `Tên:` và mã `G7:` trong dòng `Nguồn:` — giữ đúng tên các dòng này. Số REQ tăng dần, không dùng lại; mỗi 7 ngày tối đa `HR_TỐI_ĐA_TUẦN` REQ có `G7:`.
+
+### Bản nháp trong `company/hr/REQ-<nnn>/`
+- `agent.md`: frontmatter `name: <vai>`, `description:` (một đoạn, bắt đầu bằng tên tiếng Việt, kết thúc "Do skill /izi-staff:<vai> giao."), `tools:` (chỉ trong `Read, Glob, Grep, Bash, Write, Edit, MultiEdit, WebFetch, WebSearch, Skill, mcp__claude-in-chrome__*`; không `Agent`), `model:` (`claude-opus-5-5` | `claude-sonnet-5-5` | `claude-haiku-5-5`), `effort:`; thân theo khung agent nhân viên của skill `hr` (mục "Không làm" luôn có câu trung thực: không ghi rằng người viết/kiểm, không đánh dấu thay người).
+- `SKILL.md`: frontmatter `name: <vai>`, `description:`; thân: đọc tham số, chuẩn bị biến, giao agent `izi-staff:<vai>`, kiểm đầu ra, ghi `handoff/STAFF-<vai>.md`, in một dòng `KẾT QUẢ: …`.
+- `trial/`: đầu ra phỏng vấn. Không bao giờ nằm trong app.
+
+Khi tuyển, `company.sh hire` chép hai file sang `plugins/izi-staff/agents/<vai>.md` và `plugins/izi-staff/skills/<vai>/SKILL.md` trong bản clone riêng của repo `STAFF_REPO_URL` (`~/.izi-company/<tên workspace>/staff-repo`); không ai sửa tay plugin `izi-staff`.
 
 ## company/BRAND.md — nhận diện và kênh (Brand ghi)
 ```
@@ -252,6 +343,27 @@ Lúc: <YYYY-MM-DD HH:MM>
 Dòng `Kiểm lần cuối: <ngày giờ> · INFRA: …` chỉ Infra ghi, và có dòng này mới coi việc `infra` là xong. Ops chỉ được tạo/sửa mục `## Khoá public (không bí mật)`, không đụng phần khác. Mục `## Cần CEO quyết` có khối → `company.sh status` in `infra QUYẾT: <Lý do>`; CEO trả lời vào `CLAUDE.md` app rồi mở lại `<app>.infra`. Mọi tên của app là subdomain một cấp (`<slug>-api`, `<slug>-admin`, `<slug>-legal`), không bao giờ `api.<slug>.…`.
 Ô đầu của trang tĩnh bắt đầu bằng `Trang tĩnh`, của backend bằng `Backend` — `company.sh status` lấy URL https đầu tiên của hai loại dòng này. Thứ không cần ghi `không cần` ở cột URL; thiếu thì ghi `thiếu server` ở cột URL và dòng ở mục Thiếu nêu dự phòng đang chạy. Lệnh deploy lại dùng tên biến của file bí mật (`$SERVER_SSH_HOST`…), không ghi giá trị.
 
+## apps/<slug>/handoff/STAFF-<vai>.md — kết quả việc của nhân viên (nhân viên ghi, CEO đọc qua `status`/`digest`)
+```
+# <Tên> (<vai>) — <app>
+Trạng thái: xong | đang làm | vướng QUYẾT | vướng TAY
+Kết quả: <một dòng: làm được gì, số lượng>
+Lần cuối: <YYYY-MM-DD HH:MM> · việc <app>.<vai> · <thử|đủ>
+
+## Chi tiết
+…
+
+## Cần CEO quyết          (chỉ khi vướng QUYẾT; khối như PIPELINE "Team con hỏi")
+Lý do: …
+Phương án: a) … · b) …
+Khuyên: …
+Dự phòng: …
+Lúc: …
+
+## Việc tay                (chỉ khi vướng TAY: đúng trang + nút; tiền → ghi (G5))
+```
+Việc cấp công ty (không thuộc app) ghi cùng mẫu vào `company/hr/out/STAFF-<vai>.md`. `company.sh status`/`digest` in mỗi file `    <vai>: <Trạng thái> · <Kết quả>`; có `## Cần CEO quyết` với dòng `Lý do:` thì in thêm `    <vai> QUYẾT: <Lý do>` (cả khi `--stable`). CEO trả lời như mọi QUYẾT (dòng trong `## Quyết định của CEO (izi-company)` của `CLAUDE.md` app, rồi mở lại `<app>.<vai>`); `vướng TAY` → mục H của app. Không ghi giá trị bí mật; sản phẩm của nhân viên không bao giờ ghi là người viết hay người kiểm.
+
 ## company/apps/<slug>.md — hồ sơ app
 ```
 # SiteStamp (IDEA-007) — apps/sitestamp
@@ -275,6 +387,7 @@ Mỗi ngày đúng một khối, khối mới ở cuối. Số lấy từ `compa
 
 **Cần anh quyết (2):** G1-003 chọn ý tưởng · G5-004 Spark Ads 50 USD cho SiteStamp (còn lại sau khoản này: 44 USD)
 **Việc tay của anh (không chặn):** H-012 ký Paid Apps Agreement cho SiteStamp — trong lúc chờ: iOS nộp bản chưa bật subscription
+**Nhân sự:** 3 người (1 thử việc, 2 chính thức) · REQ mở: REQ-004 chờ G7-003 · hôm nay: NV-001 đạt thử việc
 **Kẹt:** (không)
 **Ngân sách tháng 12:** duyệt 56 · đã chi 12 · còn lại 94 / 150 USD (UA + marketing)
 **Tóm tắt:** một đến ba câu: hôm qua tới hôm nay cái gì đã xong, cái gì đang chạy, cái gì kẹt.
@@ -298,7 +411,7 @@ Anh đảo lại: /company reject D-<n> "lý do"
 ## Số liệu sau phát hành        (chỉ khi có app live)
 | App | Ngày thứ | Lượt cài | Trial | Trả tiền | D1 | D7 | Doanh thu | So với dự đoán |
 ```
-Quy tắc viết: ≤60 dòng; dòng "Cần anh quyết" luôn đứng đầu và chỉ gồm cổng G, không có thì ghi `(không)`; dòng "Việc tay của anh (không chặn)" liệt kê mục H đang mở kèm phần `Trong lúc chờ`, không có thì `(không)`; dòng "Kẹt" liệt kê việc mà team con hỏi cùng một lý do lần thứ 3 (CEO không mở lại, việc đó đứng yên): `<việc>: <lý do> (D-<n>, D-<m>)`, không có thì `(không)`; dòng ngân sách lấy từ `company.sh ledger`; mục "CEO đã quyết hôm nay" liệt kê mọi dòng DECISIONS hôm nay có `Ai` = `CEO` (kèm mã D) hoặc `điều phối (tự chọn)`, không có thì `(không)`; con số phải là số script in ra, số chưa có ghi `n/a`; so với hôm qua thì ghi phần chênh trong ngoặc; không chép log. Bản gửi Lark là phần từ đầu tới hết bảng app (≤25 dòng) kèm đường dẫn file.
+Quy tắc viết: ≤60 dòng; dòng "Cần anh quyết" luôn đứng đầu và chỉ gồm cổng G, không có thì ghi `(không)`; dòng "Việc tay của anh (không chặn)" liệt kê mục H đang mở kèm phần `Trong lúc chờ`, không có thì `(không)`; dòng "Nhân sự" lấy số người và trạng thái từ `company.sh staff list`, REQ chưa kết thúc từ khối `NHÂN SỰ` của `company.sh status`, phần "hôm nay" là tuyển/đạt/trượt/nghỉ trong ngày (không có thì bỏ phần này); chưa có STAFF.md và không có REQ thì `(chưa có)`; dòng "Kẹt" liệt kê việc mà team con hỏi cùng một lý do lần thứ 3 (CEO không mở lại, việc đó đứng yên): `<việc>: <lý do> (D-<n>, D-<m>)`, không có thì `(không)`; dòng ngân sách lấy từ `company.sh ledger`; mục "CEO đã quyết hôm nay" liệt kê mọi dòng DECISIONS hôm nay có `Ai` = `CEO` (kèm mã D) hoặc `điều phối (tự chọn)`, không có thì `(không)`; con số phải là số script in ra, số chưa có ghi `n/a`; so với hôm qua thì ghi phần chênh trong ngoặc; không chép log. Bản gửi Lark là phần từ đầu tới hết bảng app (≤25 dòng) kèm đường dẫn file.
 
 ## CLAUDE.md của lab/
 ```
@@ -420,7 +533,9 @@ Luôn cần chủ công ty (không tự làm, không lách; ghi NEED_HUMAN `Lo�
 - Mã 2 bước, xác minh số điện thoại, xác minh danh tính, captcha không qua được.
 - Tạo tài khoản mới trên nền tảng (kênh mạng xã hội mới, tài khoản developer, tài khoản Cloudflare/server).
 - Cấp hạ tầng chưa có: server SSH, tên miền, Cloudflare token.
-- Chuyên gia người thật (biên tập viên ngôn ngữ, luật sư) — chỉ khi CEO đã quyết giữ lời hứa cần người đó.
+- Người thật phải đứng tên hoặc chịu trách nhiệm pháp lý (người kiểm khi app hứa "có người kiểm", luật sư ký, kế toán ký).
+  Phần việc agent làm được (viết, dịch, biên tập, soát, nhập liệu…) không phải TAY: ghi `Lý do:` nói rõ thiếu người làm
+  gì, CEO cho HR tuyển agent làm trước; TAY chỉ còn phần người phải làm, ghi ước lượng giờ.
 - Đăng vào nhóm/diễn đàn của người khác (chỉ soạn).
 - Tài khoản/app không thuộc công ty (team Apple khác, app ngoài PORTFOLIO, `server-live` của khách).
 ```

@@ -13,6 +13,10 @@ Mục tiêu: sau setup, ba team chạy nhiều tuần mà không phải dừng v
 
 claude CLI · git · python3 · node · jq · gh đã đăng nhập · flutter · Xcode · Android SDK + một system image · ffmpeg · edge-tts · firebase CLI đã đăng nhập · Google Chrome + extension Claude · bốn plugin `izi-scout`, `izi-team`, `izi-marketing`, `izi-company`.
 
+Thêm cho bộ phận Nhân sự (HR), không chặn setup:
+- Plugin `izi-staff` (nhân viên do HR tuyển; `/plugin install izi-staff@izi-company`, cùng marketplace với `izi-company`). Thiếu thì CEO chưa giao được việc cho nhân viên đã tuyển.
+- `gh` đã đăng nhập (`gh auth status`) bằng tài khoản có quyền push và merge PR vào repo `STAFF_REPO_URL` của CONFIG (mặc định repo izi-company-plugin). `company.sh hire` đưa nhân viên mới vào `plugins/izi-staff/` bằng nhánh `hr/REQ-<nnn>` + PR + tự merge; thiếu quyền thì HR vẫn viết JD, phỏng vấn, đề xuất G7, nhưng anh duyệt xong `hire` báo `LỖI GIT`. `STAFF_REPO_URL`, `HR_TỐI_ĐA_TUẦN` có mặc định, setup không hỏi.
+
 Máy phải bật liên tục và không ngủ (`sudo pmset -a sleep 0` hoặc `caffeinate`), vì launchd không chạy khi máy ngủ.
 
 ## B. Định hướng (một AskUserQuestion gộp, ghi vào `company/CONFIG.md`)
@@ -26,7 +30,7 @@ Hỏi lúc setup lần đầu; về sau chọn lại bằng `/company-setup reco
 2. Stack mặc định: Flutter + Firebase không backend riêng (khuyên cho app tự phát hành) · Flutter + Supabase · base source của công ty (đưa đường dẫn).
 3. Thời gian MVP tối đa (1 · 2 · 3 tuần) và số app chạy cùng lúc (1 khuyên cho lần đầu · 2 · 3).
 4. Ngân sách: quảng cáo/tháng và marketing/tháng. `0` vẫn chạy được; có số thì các team mới được *đề xuất* chi, và mọi khoản chi vẫn chờ duyệt.
-5. Cổng duyệt: mặc định `G1, G5` (anh chỉ duyệt ý tưởng và chi tiền). G6 không cần bật: chỉ còn hỏi khi dừng hẳn một app đã có người dùng thật; sửa hay mở rộng app CEO tự quyết. Nộp store không cần duyệt: izi-team đã test–fix, soát luật store và chỉ phát hành khi sạch bug trong mức fix. Muốn xem trước khi nộp thì thêm `G4`. Mọi câu hỏi cách làm của team con CEO tự quyết (`CEO: tự quyết`, không hỏi; anh muốn mọi câu tới anh như cũ thì bảo đổi thành `hỏi anh`).
+5. Cổng duyệt: mặc định `G1, G5` (anh chỉ duyệt ý tưởng và chi tiền). G6 không cần bật: chỉ còn hỏi khi dừng hẳn một app đã có người dùng thật; sửa hay mở rộng app CEO tự quyết. Nộp store không cần duyệt: izi-team đã test–fix, soát luật store và chỉ phát hành khi sạch bug trong mức fix. Muốn xem trước khi nộp thì thêm `G4`. Tuyển agent mới (`G7`) luôn qua anh như G5: không tắt được, không hỏi ở đây. Mọi câu hỏi cách làm của team con CEO tự quyết (`CEO: tự quyết`, không hỏi; anh muốn mọi câu tới anh như cũ thì bảo đổi thành `hỏi anh`).
 6. Mức phát hành mặc định: Android `production`, iOS `review` (gửi xét duyệt, lên store công khai). Lựa chọn khác: Android `internal` · `closed`; iOS `testflight`.
 7. Quyền của team con: `--dangerously-skip-permissions` (tự động hoàn toàn; chỉ nên dùng trên máy riêng cho việc này) · allowlist của từng plugin (an toàn hơn, sẽ có lúc việc dừng vì bị chặn quyền).
 8. Giờ nhận báo cáo ngày và chu kỳ lượt điều phối (mặc định 08:00, 30 phút).
@@ -102,7 +106,7 @@ Việc tay còn lại (mục 4 của SPEC; CEO gom thành **một** mục H "Vi�
 
 ## Điều setup phải nói rõ với anh
 
-- Anh chỉ duyệt ý tưởng (G1) và chi tiền (G5), cộng việc dừng hẳn một app đã có người dùng. Mọi câu hỏi về cách làm của team con CEO quyết ngay trong lượt, ghi `D-<n>` vào DECISIONS và báo ở mục "CEO đã quyết hôm nay" của báo cáo ngày; anh đảo lại bằng `/company reject D-<n> "…"`.
+- Anh chỉ duyệt ý tưởng (G1), chi tiền (G5) và tuyển agent mới (G7), cộng việc dừng hẳn một app đã có người dùng. Việc agent làm được mà chưa có ai làm (viết, dịch, biên tập, soát, nhập liệu…) không đẩy về anh: HR viết JD, phỏng vấn thử rồi đề xuất G7 kèm kết quả; anh duyệt một chữ là có nhân viên trong plugin `izi-staff`. Mọi câu hỏi về cách làm của team con CEO quyết ngay trong lượt, ghi `D-<n>` vào DECISIONS và báo ở mục "CEO đã quyết hôm nay" của báo cáo ngày; anh đảo lại bằng `/company reject D-<n> "…"`.
 - Đăng ký tài khoản mới hoàn toàn tự động là không đáng tin: Google, TikTok, Facebook, Apple đều có xác minh số điện thoại, captcha, và điều khoản cấm bot đăng ký. Tài khoản tạo bằng bot dễ bị khoá đúng lúc app vừa lên. Vì vậy **tài khoản mới** trên nền tảng được tạo có anh ngồi cùng (ở bước D, hoặc qua mục việc tay về sau). Thao tác bên trong tài khoản đã có (tạo app record, khai App content, tạo khoá mới, nối kênh, sửa hồ sơ kênh) thì Platform Ops, Infra, Brand tự làm qua phiên đăng nhập, không hỏi; khi tạo app Play, Ops được tick hai ô cam kết chuẩn (Developer Program Policies, US export laws). Không agent nào xoá hoặc thu hồi khoá, chứng chỉ đang dùng.
 - `--dangerously-skip-permissions` cho team con quyền chạy mọi lệnh trên máy. Chỉ để thông tin dev/staging trong các repo app; không để khoá production của dự án khách hàng trên máy này.
 - Mật khẩu được nạp vào biến môi trường của team con. Log trong `company/runs/` chỉ chứa câu trả lời cuối của mỗi phiên, không chứa biến môi trường, nhưng vẫn không nên commit thư mục đó (đã có trong `.gitignore`).
