@@ -18,6 +18,7 @@ import json
 import os
 import re
 import secrets as _secrets
+import shlex
 import subprocess
 import sys
 import threading
@@ -31,7 +32,9 @@ VERSION = "0.1.5"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 STATE_FIELDS = ["BƯỚC", "Bước", "VÒNG", "Vòng", "Đợt", "GIAI ĐOẠN", "TUẦN", "CHUYẾN", "MỨC FIX", "PHÁT HÀNH", "NGÀY RA MẮT"]
-JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick)$")
+# ops/infra/brand: vai của izi-company (app `company` = việc cấp công ty ở gốc workspace) — khớp JOB_KINDS của company.sh
+JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand)$")
+COMPANY_ROLES = {"ops": "Platform Ops", "infra": "Hạ tầng", "brand": "Thương hiệu"}
 INBOX_ID_RE = re.compile(r"^(G1|G4|G5|G6|H)-[0-9]+$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -176,7 +179,7 @@ def safe(fn, default=None):
 
 # ---------------------------------------------------------------- che bí mật
 class Masker:
-    PAT = re.compile(r"([A-Z][A-Z0-9_]*(PASSWORD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|WEBHOOK_URL)\s*[=:]\s*)\S{6,}")
+    PAT = re.compile(r"([A-Z][A-Z0-9_]*(PASSWORD|SECRET|SECRET_KEY|TOKEN|API_KEY|PRIVATE_KEY|WEBHOOK_URL)\s*[=:]\s*)\S{6,}")
 
     def __init__(self, path_fn):
         self.path_fn = path_fn
@@ -199,8 +202,16 @@ class Masker:
             if not m:
                 continue
             v = m.group(2).strip()
-            if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
-                v = v[1:-1]
+            if v[:1] in "\"'":
+                # giá trị có nháy (secret-set bọc nháy đơn, ' thành '\''): đọc như shell để che đúng nguyên văn
+                try:
+                    parts = shlex.split(v)
+                    if len(parts) == 1 and len(parts[0]) >= 6:
+                        vals.add(parts[0])
+                except ValueError:
+                    pass
+                if len(v) >= 2 and v[0] == v[-1]:
+                    v = v[1:-1]
             if len(v) >= 6:
                 vals.add(v)
         self.rx = re.compile("|".join(re.escape(v) for v in sorted(vals, key=len, reverse=True))) if vals else None
@@ -289,6 +300,8 @@ class JobFeed:
         self.hq, self.name, self.team, self.dir, self.sid = hq, name, team, wdir, sid
         self.start, self.end = start, end
         self.main_who = {"izi-team": "pm", "izi-scout": "scout", "izi-marketing": "mkt", "điều phối": "điều phối"}.get(team, "pm")
+        if team == "izi-company":
+            self.main_who = COMPANY_ROLES.get(str(name).rsplit(".", 1)[-1], "izi-company")
         self.lock = threading.Lock()
         self.base = os.path.join(hq.claude_dir, "projects", re.sub(r"[^A-Za-z0-9]", "-", wdir or ""))
         self.files = {}        # path -> {"off": int|None}
@@ -682,6 +695,9 @@ class HQ:
                 last = ln[2:]
         return {"status": kv_lines(lines, "STATUS") or None, "fields": fields,
                 "reason": kv_lines(lines, "Lý do") or None, "todo": kv_lines(lines, "Cần làm") or None,
+                # khối câu hỏi dưới công ty (SPEC §2): Loại QUYẾT|TAY, Phương án, Khuyên, Dự phòng
+                "ask_kind": kv_lines(lines, "Loại") or None, "ask_options": kv_lines(lines, "Phương án") or None,
+                "ask_recommend": kv_lines(lines, "Khuyên") or None, "ask_fallback": kv_lines(lines, "Dự phòng") or None,
                 "last_log": short(last, 200) if last else None}
 
     # ----- INBOX
@@ -767,6 +783,7 @@ class HQ:
                 title, date = t.strip(), d.strip()
         app = team = None
         options, recommended, rec_text, hint, answer, body = [], None, None, None, None, []
+        meanwhile = None   # `Trong lúc chờ: <dự phòng CEO đã cho chạy>` → mục TAY không chặn công ty
         for ln in b["lines"]:
             s = ln.strip()
             m = re.match(r"^App:\s*(.*?)\s*(?:·\s*Team:\s*(.*))?$", s)
@@ -780,6 +797,8 @@ class HQ:
                 hint = s.split(":", 1)[1].strip()
                 continue
             body.append(ln)
+            if meanwhile is None and s.startswith("Trong lúc chờ:"):
+                meanwhile = s.split(":", 1)[1].strip() or None
             m = re.match(r"^\s*([a-h])\)\s+(.+)", ln)
             if m:
                 options.append({"key": m.group(1), "label": m.group(2).strip()})
@@ -801,7 +820,8 @@ class HQ:
         text = "\n".join([b["rest"]] + b["lines"])
         return {"id": b["id"], "kind": b["id"].split("-")[0], "title": title, "date": date, "app": app, "team": team,
                 "body": "\n".join(body), "options": options, "recommended": recommended, "recommend_text": rec_text,
-                "reply_hint": hint, "answer": answer or None, "ideas": safe(lambda: self.resolve_refs(text, labs), []), "age_s": age}
+                "reply_hint": hint, "answer": answer or None, "ideas": safe(lambda: self.resolve_refs(text, labs), []), "age_s": age,
+                "meanwhile": meanwhile, "nonblocking": bool(meanwhile)}
 
     def inbox(self, now):
         labs = self.labs()
@@ -914,10 +934,14 @@ class HQ:
     # ----- việc chạy nền
     @staticmethod
     def team_of(kind):
+        """loại việc → (team, thư mục STATE con | vai). Vai izi-company không có STATE riêng: thư mục `.izi-company`
+        (không có STATE.md) để không hiện nhầm STATE của team code — khớp job_state_dir của company.sh."""
         if kind in ("scout", "spec", "review"):
             return "izi-scout", "scout"
         if kind in ("mkt", "mkttick"):
             return "izi-marketing", "mkt"
+        if kind in COMPANY_ROLES:
+            return "izi-company", kind
         return "izi-team", "qa"
 
     def job_file(self, name):
@@ -937,6 +961,9 @@ class HQ:
         kind = name.rsplit(".", 1)[-1]
         app = name.rsplit(".", 1)[0]
         team, sub = self.team_of(kind)
+        role = sub if team == "izi-company" else None
+        if role:
+            sub = ".izi-company"
         wdir = d.get("dir") or ""
         exit_code = end = None
         if pid and pid_alive(pid):
@@ -950,7 +977,8 @@ class HQ:
         return {"name": name, "app": app, "kind": kind, "team": team, "status": status, "exit": exit_code,
                 "start": start, "end": end, "elapsed_s": elapsed, "pid": pid, "dir": self.rel(wdir) or None,
                 "log": d.get("log") or None, "prompt": d.get("prompt") or None, "sid": d.get("sid") or None,
-                "resumed": d.get("resumed") == "1", "_absdir": wdir, "_statedir": os.path.join(wdir, sub) if wdir else None,
+                "resumed": d.get("resumed") == "1", "role": role, "role_label": COMPANY_ROLES.get(role) if role else None,
+                "_absdir": wdir, "_statedir": os.path.join(wdir, sub) if wdir else None,
                 "office": bool(app in slugs and wdir and os.path.isdir(os.path.join(wdir, "qa")))}
 
     def tick_info(self):
@@ -1111,7 +1139,11 @@ class HQ:
             if len(c) < 4 or c[0] in ("Ngày", ""):
                 continue
             g = lambda i: c[i] if i < len(c) else None
-            rows.append({"date": g(0), "who": g(1), "app": g(2), "what": g(3), "why": g(4)})
+            # cột 6 `Mã` (D-<n>, chỉ dòng của CEO / điều phối tự chọn); dòng 5 ô cũ hoặc ô trống → None
+            code = g(5) or None
+            if code and not re.match(r"^D-\d+$", code):
+                code = None
+            rows.append({"date": g(0), "who": g(1), "app": g(2), "what": g(3), "why": g(4), "code": code})
         return list(reversed(rows[-20:]))
 
     def latest_report(self, date=None):

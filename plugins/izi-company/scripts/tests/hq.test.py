@@ -311,9 +311,15 @@ class HQTest(unittest.TestCase):
         self.assertEqual(s["log"][1], {"t": "2026-12-02 01:57", "text": "lab-ads.scout xong, mở INBOX G1-003"})
         self.assertEqual(s["log"][2], {"t": "2026-12-02 00:25", "text": "lab-ads.scout RUNNING 45m, để yên"})
         self.assertEqual(s["log"][3], {"t": "12-01", "text": "setup xong (company-setup)"})
-        self.assertEqual(len(s["decisions"]), 2)
-        self.assertEqual(s["decisions"][0]["who"], "anh")
-        self.assertEqual(s["decisions"][0]["why"], "GITHUB_TOKEN=••• dán nhầm")
+        self.assertEqual(len(s["decisions"]), 3)
+        # cột 6 `Mã`: dòng của CEO có D-<n>; ô trống và dòng 5 ô cũ → None
+        self.assertEqual((s["decisions"][0]["who"], s["decisions"][0]["code"]), ("CEO", "D-14"))
+        self.assertEqual(s["decisions"][0]["why"], "không tốn tiền, giữ ngày ra mắt")
+        self.assertEqual(s["decisions"][1]["who"], "anh")
+        self.assertEqual(s["decisions"][1]["why"], "GITHUB_TOKEN=••• dán nhầm")
+        self.assertIsNone(s["decisions"][1]["code"])
+        self.assertEqual((s["decisions"][2]["what"], s["decisions"][2]["why"], s["decisions"][2]["code"]),
+                         ("mở vòng scout đầu tiên", "chưa có ý tưởng", None))
         self.assertEqual(s["report"]["date"], "2026-12-02")
         self.assertEqual(s["report"]["path"], "company/reports/2026-12-02.md")
         self.assertTrue(s["report"]["head"].startswith("# Báo cáo ngày 2026-12-02"))
@@ -556,6 +562,88 @@ class HQTest(unittest.TestCase):
         self.assertEqual((s["inbox"], s["jobs"], s["labs"], s["portfolio"], s["report"]), ([], [], [], [], None))
         self.assertEqual(s["company"]["name"], "Trống")
         self.assertEqual(os.listdir(os.path.join(bare, "company")), ["CONFIG.md"])
+
+    # ----- vai mới của izi-company (SPEC §5, §6.9)
+    def test_company_roles(self):
+        for ok in ("demo.ops", "demo.infra", "demo.brand", "company.brand", "lab-ads.scout"):
+            self.assertTrue(hq.JOB_RE.match(ok), ok)
+        for bad in ("demo.opsx", "demo.ceo", "company", ".brand"):
+            self.assertFalse(hq.JOB_RE.match(bad), bad)
+        self.assertEqual(hq.HQ.team_of("ops"), ("izi-company", "ops"))
+        self.assertEqual(hq.HQ.team_of("brand"), ("izi-company", "brand"))
+        self.assertEqual(hq.HQ.team_of("build"), ("izi-team", "qa"))
+        h = self.srv.hq
+        J = h.jobs_dir
+        demo = os.path.join(self.root, "apps", "demo")
+        try:
+            for name, d in (("demo.ops", demo), ("company.brand", self.root)):
+                with open(os.path.join(J, name + ".job"), "w") as f:
+                    f.write("pid=%d\nstart=%d\ndir=%s\nlog=x\nprompt=/izi-company:%s\n" % (dead_pid(), self.now - 60, d, name.split(".")[1]))
+            i = h.job_info("demo.ops", self.now, 12, {"demo"})
+            self.assertEqual((i["team"], i["role"], i["role_label"], i["app"], i["kind"]), ("izi-company", "ops", "Platform Ops", "demo", "ops"))
+            # không có STATE riêng: không được đọc nhầm qa/STATE.md của team code
+            self.assertEqual(i["_statedir"], os.path.join(demo, ".izi-company"))
+            b = h.job_info("company.brand", self.now, 12, {"demo"})
+            self.assertEqual((b["app"], b["role_label"], b["office"]), ("company", "Thương hiệu", False))
+            self.assertIsNone(h.job_info("demo.build", self.now, 12, {"demo"})["role"])
+            jb = {j["name"]: j for j in h.jobs(self.now)}
+            self.assertIsNone(jb["demo.ops"]["state"])
+            self.assertEqual(jb["company.brand"]["role_label"], "Thương hiệu")
+            self.assertEqual(hq.JobFeed(h, "demo.ops", "izi-company", demo, None, self.now).main_who, "Platform Ops")
+            self.assertEqual(hq.JobFeed(h, "demo.infra", "izi-company", demo, None, self.now).main_who, "Hạ tầng")
+            self.assertEqual(hq.JobFeed(h, "company.brand", "izi-company", self.root, None, self.now).main_who, "Thương hiệu")
+            n = len(self.calls_log())
+            st, d = self.post({"action": "restart", "job": "company.brand"})
+            self.assertEqual((st, d["ok"]), (200, True))
+            self.assertEqual(self.calls_log()[n]["args"], ["restart", "company.brand"])
+            st, _, _ = self.get("/api/feed?job=demo.ops")
+            self.assertEqual(st, 200)
+        finally:
+            for name in ("demo.ops", "company.brand"):
+                try:
+                    os.remove(os.path.join(J, name + ".job"))
+                except FileNotFoundError:
+                    pass
+            h.feeds.pop("demo.ops", None)
+            h.feeds.pop("company.brand", None)
+
+    def test_need_human_block_and_nonblocking(self):
+        st, s, _ = self.get("/api/state")
+        p = {a["slug"]: a for a in s["portfolio"]}["need"]
+        self.assertEqual((p["state"]["status"], p["state"]["ask_kind"], p["state"]["ask_fallback"]), ("NEED_HUMAN", "QUYẾT", "b"))
+        self.assertTrue(p["state"]["ask_options"].startswith("a) chờ anh cấp server"))
+        self.assertEqual(p["state"]["ask_recommend"], "b — miễn phí, giữ được ngày ra mắt")
+        self.assertIsNone(s["portfolio"][0]["state"]["ask_kind"])
+        inbox = {i["id"]: i for i in s["inbox"]}
+        self.assertEqual(inbox["H-004"]["meanwhile"], "release chạy tới bước nộp iOS; Android đứng yên")
+        self.assertTrue(inbox["H-004"]["nonblocking"])
+        self.assertIn("Trong lúc chờ:", inbox["H-004"]["body"])
+        self.assertEqual((inbox["G1-003"]["meanwhile"], inbox["G1-003"]["nonblocking"]), (None, False))
+        st, d, _ = self.get("/api/inbox/H-004")
+        self.assertTrue(d["item"]["nonblocking"])
+
+    def test_page_knows_roles(self):
+        with open(os.path.join(SCRIPTS, "hq.html"), encoding="utf-8") as f:
+            page = f.read()
+        for s in ("Platform Ops", "Hạ tầng", "Thương hiệu", "không chặn", "teamLabel(j)", "it.meanwhile"):
+            self.assertIn(s, page)
+
+    def test_page_shows_decision_code(self):
+        # quyết định của CEO hiện mã D-<n> cạnh dòng, kèm gợi ý đảo lại bằng /company reject D-<n>
+        with open(os.path.join(SCRIPTS, "hq.html"), encoding="utf-8") as f:
+            page = f.read()
+        for s in ("d.code", "r.code ? h('span', { class: 'code', text: r.code", "/company reject ' + r.code", "who === 'CEO'"):
+            self.assertIn(s, page)
+
+    def test_masker_shell_quoted(self):
+        m = self.srv.hq.masker
+        sec = self.srv.hq.secrets_path()
+        with open(sec, "a") as f:
+            f.write("QUOTED='it'\\''s-a-$ecret v'\nDQ=\"dq-secret-123\"\n")
+        st = os.stat(sec)
+        os.utime(sec, (st.st_atime, st.st_mtime + 7))
+        self.assertEqual(m.text("x it's-a-$ecret v y"), "x ••• y")
+        self.assertEqual(m.text("dq-secret-123"), "•••")
 
     def test_token_created(self):
         bare = os.path.join(self.tmp, "bare2")

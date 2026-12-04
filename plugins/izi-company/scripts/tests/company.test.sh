@@ -147,6 +147,20 @@ echo '### H-004 [MỞ] w' >> company/INBOX.md; bash "$SH" status >/dev/null
 sed -i.bak "s/^H-004 .*/H-004 $old/" "company/.jobs/.inbox-seen"; bash "$SH" tick >/dev/null
 out=$(bash "$SH" tick); has "tự chọn: hết lượt trong ngày thì thôi" "$out" "không gọi Claude"
 hasnt "tự chọn: hết lượt thì status không in" "$(bash "$SH" status)" "TỰ CHỌN"
+# mục có `Trong lúc chờ:` (việc tay không chặn) không bao giờ tự chọn — kể cả khi `→ Trả lời` đứng trước nó (SPEC §12.15)
+: > company/.jobs/.autopick-fired
+printf '\n### H-005 [MỞ] Việc tay cho demo — 2026-12-04\nApp: demo · Team: ops\nTrong lúc chờ: Android dừng ở bản build\n\n### H-006 [MỞ] Việc tay cho need — 2026-12-04\n- Trong lúc chờ: iOS nộp bản chưa bật subscription\n' >> company/INBOX.md
+sed -i.bak '/^### H-001 /,/^$/d; /^### H-004 /d' company/INBOX.md
+bash "$SH" status >/dev/null
+sed -i.bak -e "s/^H-005 .*/H-005 $old/" -e "s/^H-006 .*/H-006 $old/" "company/.jobs/.inbox-seen"
+st=$(bash "$SH" status); hasnt "tự chọn: bỏ mục có Trong lúc chờ" "$st" "H-005"; hasnt "tự chọn: bỏ mục có '- Trong lúc chờ'" "$st" "H-006"
+hasnt "tự chọn: chỉ có mục Trong lúc chờ thì không in TỰ CHỌN" "$st" "== TỰ CHỌN"
+printf '\n### H-007 [MỞ] Việc tay cho x — 2026-12-04\n→ Trả lời: chưa\nTrong lúc chờ: x đứng yên\n\n### H-008 [MỞ] chưa có dự phòng\nApp: x\n' >> company/INBOX.md
+bash "$SH" status >/dev/null; sed -i.bak -e "s/^H-008 .*/H-008 $old/" "company/.jobs/.inbox-seen"
+st=$(bash "$SH" status); hasnt "tự chọn: Trong lúc chờ sau → Trả lời vẫn bỏ" "$st" "H-007"
+has "tự chọn: mục không có Trong lúc chờ vẫn tự chọn" "$st" "== TỰ CHỌN: anh chưa trả lời quá 4h → chọn phương án em khuyên (PIPELINE \"Anh để lâu không trả lời\"): H-008"
+out=$(bash "$SH" tick); has "tự chọn: tick chỉ đưa mục không có Trong lúc chờ" "$out" "anh chưa trả lời quá 4h: H-008"
+hasnt "tự chọn: tick không đưa H-005" "$out" "H-005"
 sed -i.bak '/^TỰ_CHỌN_/d' company/CONFIG.md
 
 out=$(bash "$SH" secret-keys); has "secret-keys chỉ in tên" "$out" "POST_FOR_ME_API_KEY"; hasnt "secret-keys không in giá trị" "$out" "abc123456789"
@@ -464,5 +478,167 @@ mkdir -p "$T/plug" "$T/ws2"; cp "$SH" "$T/plug/company.sh"; echo '# hq' > "$T/pl
 [ -f "$T/ws2/company/bin/boss-msg.sh" ] && no "init không chép boss-msg.sh" || ok
 has "init: ORDERS.md" "$(cat "$T/ws2/company/ORDERS.md")" "# Lời dặn của anh cho lượt sau"
 has "usage có lệnh mới" "$(bash "$SH" nope 2>&1)" "company.sh hq start|stop|status|open|url|serve"
+
+# ================= Công ty tự chủ (docs/ceo/SPEC.md §6.8) =================
+# --- init: LEDGER.md, OPS_LOG.md (không đụng file đã có) ---
+has "init: LEDGER.md" "$(cat "$T/ws2/company/LEDGER.md")" "| Ngày | Mã | Khoản | Duyệt (USD) | Đã chi (USD) | Mốc dừng | App |"
+has "init: OPS_LOG.md" "$(cat "$T/ws2/company/OPS_LOG.md")" "| Ngày | Ai | Nền tảng | Việc | Kết quả | Link |"
+has "init: file bí mật có biến hạ tầng" "$(cat "$HOME/.izi-company/ws2/secrets.env")" "SERVER_SSH_HOST="
+has "init: ghi chú khoá RevenueCat từng app" "$(cat "$HOME/.izi-company/ws2/secrets.env")" "REVENUECAT_SECRET_KEY_<SLUG>"
+hasnt "init: không còn REVENUECAT_SECRET_KEY chung" "$(cat "$HOME/.izi-company/ws2/secrets.env")" "REVENUECAT_SECRET_KEY="
+has "init: REVENUECAT_API_KEY vẫn còn" "$(cat "$HOME/.izi-company/ws2/secrets.env")" "REVENUECAT_API_KEY="
+echo '| giữ nguyên |' > "$T/ws2/company/LEDGER.md"; echo 'log cũ' > "$T/ws2/company/OPS_LOG.md"
+( cd "$T/ws2" && bash "$T/plug/company.sh" init >/dev/null )
+[ "$(cat "$T/ws2/company/LEDGER.md")" = '| giữ nguyên |' ] && [ "$(cat "$T/ws2/company/OPS_LOG.md")" = 'log cũ' ] && ok || no "init lần hai không ghi đè LEDGER.md/OPS_LOG.md"
+
+# --- tên việc ops/infra/brand, việc cấp công ty company.<x> ---
+out=$(bash "$SH" run demo.nope apps/demo x 2>&1); has "run: lỗi tên việc liệt kê vai mới" "$out" "mkttick|ops|infra|brand"
+FAKE_SLEEP=3 bash "$SH" run demo.build apps/demo "/izi-team:team" >/dev/null
+out=$(bash "$SH" run demo.ops apps/demo "/izi-company:ops demo"); has "run: ops không tính việc nặng" "$out" "ĐÃ MỞ: demo.ops"
+out=$(bash "$SH" run demo.infra apps/demo "/izi-company:infra demo"); has "run: infra mở được" "$out" "ĐÃ MỞ: demo.infra"
+out=$(bash "$SH" run company.brand . "/izi-company:brand"); has "run: company.brand ở gốc workspace" "$out" "ĐÃ MỞ: company.brand"
+[ "$(jf company.brand dir)" = "$T/ws" ] && ok || no "company.brand chạy ở gốc workspace (dir=$(jf company.brand dir))"
+out=$(bash "$SH" msg company.brand next "soát lại avatar"); has "msg: company.brand hợp lệ" "$out" "ĐÃ GHI LỜI DẶN"
+wait_for 6 not_alive demo.build; wait_for 5 not_alive company.brand
+has "company.brand: claude chạy ở gốc" "$(cat company/runs/*/company.brand-*.log)" "cwd=$T/ws co=1"
+
+# --- state_brief: khối Loại / Phương án / Khuyên / Dự phòng khi NEED_HUMAN ---
+mkdir -p apps/need/qa apps/need/handoff
+FXA="$HERE/tests/fixtures/hq/workspace/apps/need"
+cp "$FXA/qa/STATE.md" apps/need/qa/STATE.md; cp "$FXA/handoff/OPS.md" "$FXA/handoff/INFRA.md" apps/need/handoff/
+echo '| need | IDEA-009 | release | pre | apps/need | - | chờ host | 2026-12-04 |' >> company/PORTFOLIO.md
+out=$(bash "$SH" status)
+has "state_brief: STATUS" "$out" "  team: STATUS NEED_HUMAN · VÒNG 1"
+has "state_brief: Lý do" "$out" "    Lý do: chưa có host production cho backend"
+has "state_brief: Cần làm" "$out" "    Cần làm: chọn nơi chạy backend"
+has "state_brief: Loại" "$out" "    Loại: QUYẾT"
+has "state_brief: Phương án" "$out" "    Phương án: a) chờ anh cấp server · b) Firebase Hosting"
+has "state_brief: Khuyên" "$out" "    Khuyên: b — miễn phí, giữ được ngày ra mắt"
+has "state_brief: Dự phòng" "$out" "    Dự phòng: b"
+st=$(bash "$SH" status --stable); has "stable: vẫn có Loại" "$st" "    Loại: QUYẾT"
+# --- app_brief: OPS.md, INFRA.md ---
+has "app_brief: ops (mẫu FORMATS 5 cột)" "$out" "    ops: 3 xong · 2 vướng TAY (play.sa pfm.key) · 1 chưa xong (play.content)"$'\n'
+has "app_brief: infra (mẫu FORMATS)" "$out" "    infra: trang tĩnh https://need-legal.pages.dev/legal/privacy · API https://api.need.izisoft.app"$'\n'
+has "app_brief: infra QUYẾT" "$out" "    infra QUYẾT: app cần backend lưu ảnh nhưng server chỉ còn 2 GB đĩa"
+hasnt "stable: không in số đếm ops" "$st" "ops:"
+hasnt "stable: không in URL infra" "$st" "    infra: "
+has "stable: vẫn in infra QUYẾT" "$st" "    infra QUYẾT: app cần backend lưu ảnh nhưng server chỉ còn 2 GB đĩa"
+has "digest: ops" "$(bash "$SH" digest need)" "ops: 3 xong"
+has "digest: infra QUYẾT" "$(bash "$SH" digest need)" "infra QUYẾT: app cần backend"
+# trạng thái đúng ở cột 3; Ghi chú `vướng TAY: …` của dòng khác không làm đếm sai
+printf '| Mã | Việc | Trạng thái | Kết quả | Ghi chú |\n|---|---|---|---|---|\n| asc.app | app record | xong | APP_STORE_APP_ID 1 | |\n| asc.apns | APNs key | bỏ | | vướng TAY: không cần, REQUIREMENTS không có push |\n' > apps/need/handoff/OPS.md
+has "ops: không vướng thì không có ngoặc" "$(bash "$SH" status)" "    ops: 1 xong · 0 vướng TAY"$'\n'
+printf '| Mã | Việc | Trạng thái | Kết quả | Ghi chú |\n|---|---|---|---|---|\n| asc.app | app record | xong | | |\n| play.content | App content | chưa xong | | chờ URL chính sách |\n' > apps/need/handoff/OPS.md
+has "ops: đếm chưa xong" "$(bash "$SH" status)" "    ops: 1 xong · 0 vướng TAY · 1 chưa xong (play.content)"
+printf '| Việc | Trạng thái |\n|---|---|\n| asc.app | xong |\n| play.sa | vướng TAY: xác minh |\n' > apps/need/handoff/OPS.md
+has "ops: bảng cũ ít cột vẫn đọc được" "$(bash "$SH" status)" "    ops: 1 xong · 1 vướng TAY (play.sa)"
+printf '| Thứ | URL production |\n|---|---|\n| Backend API | thiếu server |\n\n## Thiếu\n- vướng TAY: cấp server · Trong lúc chờ: backend local\n' > apps/need/handoff/INFRA.md
+out=$(bash "$SH" status); has "infra: API chưa có URL" "$out" "    infra: API thiếu server"
+hasnt "infra: không có mục Cần CEO quyết thì không in QUYẾT" "$out" "infra QUYẾT"
+printf '| Thứ | URL production |\n|---|---|\n| Backend API | thiếu server |\n\n## Cần CEO quyết\nLoại: QUYẾT\nPhương án: a) x · b) y\n\n## Thiếu\n- Lý do: không phải câu hỏi\n' > apps/need/handoff/INFRA.md
+hasnt "infra: Lý do ngoài mục Cần CEO quyết không tính" "$(bash "$SH" status)" "infra QUYẾT"
+printf '# Hạ tầng\nAPI_BASE_URL: https://api.x.example\n' > apps/need/handoff/INFRA.md
+has "infra: đọc API_BASE_URL khi không có bảng" "$(bash "$SH" status)" "    infra: API https://api.x.example"
+printf '# Hạ tầng\n' > apps/need/handoff/INFRA.md
+has "infra: chưa có URL" "$(bash "$SH" status)" "    infra: (chưa có URL production)"
+# việc ops không hiện nhầm STATE của team code trong live
+FAKE_SLEEP=3 bash "$SH" run need.ops apps/need "/izi-company:ops need" >/dev/null
+out=$(bash "$SH" live); has "live: việc ops" "$out" "need.ops · đã chạy"
+hasnt "live: ops không lấy STATE qa/" "$out" "trạng thái: STATUS NEED_HUMAN"
+wait_for 6 not_alive need.ops
+
+# --- secret-set ---
+SEC="$HOME/.izi-company/ws/secrets.env"
+VAL="it's \$HOME \`id\` \"q\" ; | & a b"
+out=$(printf '%s\n' "$VAL" | bash "$SH" secret-set CLOUDFLARE_API_TOKEN); has "secret-set: in ĐÃ LƯU" "$out" "ĐÃ LƯU CLOUDFLARE_API_TOKEN"
+hasnt "secret-set: không in giá trị" "$out" "HOME"
+[ "$(bash "$SH" secret-get CLOUDFLARE_API_TOKEN)" = "$VAL" ] && ok || no "secret-set: ký tự đặc biệt đọc lại đúng nguyên văn"
+( set -a; . "$SEC"; set +a; [ "$CLOUDFLARE_API_TOKEN" = "$VAL" ] ) && ok || no "secret-set: file vẫn source được"
+perm=$(stat -f '%Lp' "$SEC" 2>/dev/null || stat -c '%a' "$SEC"); [ "$perm" = 600 ] && ok || no "secret-set: giữ quyền 600 (đang $perm)"
+printf 'v2\r\n' | bash "$SH" secret-set CLOUDFLARE_API_TOKEN >/dev/null
+[ "$(bash "$SH" secret-get CLOUDFLARE_API_TOKEN)" = v2 ] && ok || no "secret-set: đè giá trị, bỏ \\r\\n cuối"
+[ "$(grep -c '^CLOUDFLARE_API_TOKEN=' "$SEC")" = 1 ] && ok || no "secret-set: chỉ một dòng KEY"
+grep -qx 'CLOUDFLARE_API_TOKEN=v2' "$SEC" && ok || no "secret-set: giá trị thường không bọc nháy"
+printf 'export LARK_WEBHOOK_URL=old\n' >> "$SEC"
+printf 'https://open.larksuite.com/hook/abc' | bash "$SH" secret-set LARK_WEBHOOK_URL >/dev/null
+grep -q '^export LARK_WEBHOOK_URL' "$SEC" && no "secret-set: thay cả dòng export KEY=" || ok
+[ "$(bash "$SH" secret-get LARK_WEBHOOK_URL)" = "https://open.larksuite.com/hook/abc" ] && ok || no "secret-set: stdin không xuống dòng cuối vẫn nhận"
+[ "$(grep -c '^LARK_WEBHOOK_URL=' "$SEC")" = 1 ] && ok || no "secret-set: gộp dòng trùng"
+has "secret-set: giữ dòng khác" "$(cat "$SEC")" "POST_FOR_ME_API_KEY=abc123456789"
+out=$(printf '' | bash "$SH" secret-set EMPTY_ONE 2>&1); rc=$?; [ $rc = 1 ] && ok || no "secret-set rỗng trả 1"; has "secret-set: rỗng" "$out" "rỗng"
+out=$(printf '\n' | bash "$SH" secret-set EMPTY_ONE 2>&1); rc=$?; [ $rc = 1 ] && ok || no "secret-set dòng trống trả 1"
+grep -q '^EMPTY_ONE' "$SEC" && no "secret-set rỗng không được ghi" || ok
+out=$(echo x | bash "$SH" secret-set bad_key 2>&1); rc=$?; [ $rc = 1 ] && ok || no "secret-set tên sai trả 1"; has "secret-set: tên sai" "$out" "tên khoá sai"
+out=$(echo x | bash "$SH" secret-set 'A;rm' 2>&1); rc=$?; [ $rc = 1 ] && ok || no "secret-set tên có ký tự lạ trả 1"
+out=$(printf 'dòng1\ndòng2\n' | bash "$SH" secret-set MULTI 2>&1); rc=$?; [ $rc = 1 ] && ok || no "secret-set nhiều dòng trả 1"; hasnt "secret-set nhiều dòng không in giá trị" "$out" "dòng2"
+out=$(bash "$SH" secret-set HEREDOC_KEY <<'EOF'
+heredoc-value-42
+EOF
+); has "secret-set: heredoc" "$out" "ĐÃ LƯU HEREDOC_KEY"
+[ "$(bash "$SH" secret-get HEREDOC_KEY)" = heredoc-value-42 ] && ok || no "secret-set: heredoc lưu đúng"
+ls "$(dirname "$SEC")"/.secrets.env.tmp.* >/dev/null 2>&1 && no "secret-set không để lại file tạm" || ok
+# file bí mật chưa có → tạo (quyền 600)
+printf 'SECRETS: %s/newsec/s.env\n' "$T" >> company/CONFIG.md
+printf 'abc' | bash "$SH" secret-set NEW_KEY >/dev/null
+perm=$(stat -f '%Lp' "$T/newsec/s.env" 2>/dev/null || stat -c '%a' "$T/newsec/s.env"); [ "$perm" = 600 ] && ok || no "secret-set tạo file mới quyền 600 (đang $perm)"
+[ "$(cat "$T/newsec/s.env")" = "NEW_KEY=abc" ] && ok || no "secret-set: file mới chỉ có dòng KEY"
+sed -i.bak '/^SECRETS:/d' company/CONFIG.md
+has "usage: secret-set" "$(bash "$SH" nope 2>&1)" "secret-set KEY"
+has "usage: ledger" "$(bash "$SH" nope 2>&1)" "company.sh ledger"
+
+# --- ledger ---
+rm -f company/LEDGER.md
+printf 'NGÂN SÁCH UA: 100                  (USD/tháng; mọi khoản chi vẫn qua G5)\nNGÂN SÁCH MARKETING: 50 USD\n' >> company/CONFIG.md
+out=$(bash "$SH" ledger); has "ledger: chưa có file" "$out" "(chưa có khoản chi)"
+has "ledger: ngân sách khi chưa có file" "$out" "ngân sách tháng: 150 USD (UA 100 + marketing 50) · còn lại 150 USD"
+cp "$HERE/tests/fixtures/hq/workspace/company/LEDGER.md" company/LEDGER.md
+out=$(bash "$SH" ledger 2026-12)
+has "ledger: tiêu đề" "$out" "== SỔ CHI 2026-12"
+has "ledger: tổng tháng" "$out" "đã duyệt: 90 USD · đã chi: 12.50 USD · 2 khoản"
+has "ledger: còn lại" "$out" "ngân sách tháng: 150 USD (UA 100 + marketing 50) · còn lại 60 USD"
+hasnt "ledger: không lẫn tháng khác" "$out" "VƯỢT"
+out=$(bash "$SH" ledger 2026-11); has "ledger: tháng trước" "$out" "đã duyệt: 30 USD · đã chi: 30 USD · 1 khoản"
+printf '| Ngày | Mã | Khoản | Duyệt | Đã chi | Mốc dừng | App |\n|---|---|---|---|---|---|---|\n| %s-02 | G5-009 | Ads | 1,200 | 0 | - | demo |\n' "$(date +%Y-%m)" > company/LEDGER.md
+out=$(bash "$SH" ledger); has "ledger: tháng này mặc định, dấu phẩy ngăn nghìn" "$out" "đã duyệt: 1200 USD"
+has "ledger: vượt ngân sách" "$out" "VƯỢT NGÂN SÁCH"
+out=$(bash "$SH" ledger 12-2026 2>&1); rc=$?; [ $rc = 1 ] && ok || no "ledger tháng sai trả 1"
+sed -i.bak '/^NGÂN SÁCH/d' company/CONFIG.md
+
+# --- preflight: biến hạ tầng, wrangler, ssh ---
+out=$(bash "$SH" preflight)
+has "preflight: SERVER_SSH_HOST" "$out" "✗ SERVER_SSH_HOST"
+has "preflight: CLOUDFLARE_API_TOKEN" "$out" "✓ CLOUDFLARE_API_TOKEN"
+has "preflight: CLOUDFLARE_ACCOUNT_ID" "$out" "✗ CLOUDFLARE_ACCOUNT_ID"
+has "preflight: Play SA Ops tự tạo" "$out" "PLAY_SERVICE_ACCOUNT_JSON (nộp Google Play · Ops tự tạo được)"
+has "preflight: Post for Me Ops tự lấy" "$out" "✓ POST_FOR_ME_API_KEY (marketing tự đăng bài · Ops tự lấy được)"
+has "preflight: wrangler" "$out" "wrangler (tuỳ chọn"
+has "preflight: PRIVACY_BASE_URL Infra tự dựng" "$out" "✗ PRIVACY_BASE_URL (nơi đặt trang chính sách quyền riêng tư) — Infra tự dựng trang tĩnh nếu thiếu"
+has "preflight: REVENUECAT_API_KEY cho analyst" "$out" "✗ REVENUECAT_API_KEY (analyst đọc số) — Ops tự lấy được"
+has "preflight: ghi chú khoá RevenueCat từng app" "$out" "REVENUECAT_SECRET_KEY_<SLUG>"
+has "preflight: Play SA thiếu thì Ops tự lấy" "$out" "✗ PLAY_SERVICE_ACCOUNT_JSON (nộp Google Play · Ops tự tạo được) — Ops tự lấy được"
+has "preflight: AdMob Android Ops tự lấy" "$out" "✗ ADMOB_APP_ID_ANDROID (track ads) — Ops tự lấy được"
+has "preflight: AdMob iOS Ops tự lấy" "$out" "✗ ADMOB_APP_ID_IOS (track ads) — Ops tự lấy được"
+hasnt "preflight: không nói bị tắt (chỉ soạn)" "$out" "bài chỉ soạn"
+hasnt "preflight: không nói bị tắt (chỉ build)" "$out" "Android chỉ build"
+hasnt "preflight: không nói không nộp store được" "$out" "không nộp store được"
+hasnt "preflight: không kiểm REVENUECAT_SECRET_KEY chung" "$out" "REVENUECAT_SECRET_KEY "
+hasnt "preflight: chưa có host thì không thử ssh" "$out" "ssh tới server"
+printf '#!/bin/bash\necho "$*" > "%s/ssh.args"\nexit "${FAKE_SSH_EXIT:-0}"\n' "$T" > "$T/bin/ssh"; chmod +x "$T/bin/ssh"
+printf 'host.example.invalid' | bash "$SH" secret-set SERVER_SSH_HOST >/dev/null
+printf 'deploy' | bash "$SH" secret-set SERVER_SSH_USER >/dev/null
+printf '2222' | bash "$SH" secret-set SERVER_SSH_PORT >/dev/null
+printf '~/.ssh/izi key' | bash "$SH" secret-set SERVER_SSH_KEY_PATH >/dev/null
+out=$(IZI_SSH="$T/bin/ssh" bash "$SH" preflight); has "preflight: ssh vào được" "$out" "✓ ssh tới server"
+[ "$(cat "$T/ssh.args")" = "-o BatchMode=yes -o ConnectTimeout=5 -p 2222 -i $HOME/.ssh/izi key deploy@host.example.invalid true" ] && ok || no "preflight: đối số ssh ($(cat "$T/ssh.args"))"
+hasnt "preflight: không in host" "$out" "host.example.invalid"
+out=$(FAKE_SSH_EXIT=255 IZI_SSH="$T/bin/ssh" bash "$SH" preflight); has "preflight: ssh không vào được" "$out" "✗ ssh tới server"
+
+# --- secret-guard: secret-set qua clipboard/heredoc không bị chặn; Write/Edit vẫn chặn giá trị ---
+[ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"pbpaste | bash company/bin/company.sh secret-set POST_FOR_ME_API_KEY; pbcopy </dev/null"}}')" ] && ok || no "guard: cho pbpaste | secret-set"
+[ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"bash company/bin/company.sh secret-set CLOUDFLARE_API_TOKEN <<'"'"'EOF'"'"'\nabcdEFGH12345678\nEOF"}}')" ] && ok || no "guard: cho heredoc vào secret-set"
+[ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"bash /ws/company/bin/company.sh secret-set PLAY_SERVICE_ACCOUNT_JSON <<< \"$HOME/.izi-company/ws/keys/play.json\""}}')" ] && ok || no "guard: cho here-string đường dẫn khoá vào secret-set"
+has "guard: vẫn chặn Write giá trị khoá vào CLAUDE.md" "$(g '{"tool_name":"Write","tool_input":{"file_path":"/w/apps/x/CLAUDE.md","content":"CLOUDFLARE_API_TOKEN=abcd1234efgh5678"}}')" '"deny"'
+has "guard: vẫn chặn Edit giá trị khoá vào company/" "$(g '{"tool_name":"Edit","tool_input":{"file_path":"/w/company/OPS_LOG.md","old_string":"x","new_string":"REVENUECAT_SECRET_KEY: sk_live_abcdefgh"}}')" '"deny"'
+[ -z "$(g '{"tool_name":"Write","tool_input":{"file_path":"/w/company/OPS_LOG.md","content":"| 2026-12-04 | ops | Post for Me | tạo POST_FOR_ME_API_KEY, lưu bằng secret-set | xong | - |"}}')" ] && ok || no "guard: cho ghi OPS_LOG chỉ có tên biến"
 
 printf 'PASS %d/%d\n' "$PASS" "$((PASS+FAIL))"; [ "$FAIL" = 0 ]
