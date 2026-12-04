@@ -77,7 +77,7 @@ Kết luận của VALIDATION sau khi có bộ bàn giao:
 | G1 | Làm ý tưởng nào? | 3 thẻ KEEP điểm cao nhất: tên, một câu, điểm, nỗi đau kèm số trích dẫn, đối thủ và doanh thu, lý do mạnh nhất để KHÔNG làm, kết luận validator | không tắt được ở app đầu tiên; từ app thứ hai: lấy thẻ KEEP ≥ `ĐIỂM TỰ DUYỆT` |
 | G4 (mặc định tắt) | Nộp store? | FINAL_REPORT rút gọn, bug còn mở ngoài mức fix, kết quả store-review, mức phát hành | nộp theo `PHÁT HÀNH` trong CONFIG, ghi DECISIONS và báo trong báo cáo ngày kèm phiên bản và mức phát hành |
 | G5 | Chi tiền? | khoản, số tiền, kỳ vọng, mốc dừng, **còn lại sau khoản này** (`company.sh ledger`) | **không tắt được** |
-| G6 (chỉ nhánh `DỪNG`) | Ngày 30: dừng hẳn app đã có người dùng thật? | bảng dự đoán so với thực tế của `/scout-review`, đề xuất của nó, lượt cài | `SỬA` → `<app>.qa` với yêu cầu thay đổi; `MỞ RỘNG` → `scaled` (khoản chi kèm theo → G5); `DỪNG` app chưa có lượt cài thật → `killed`. Chỉ `DỪNG` app có người dùng mới hỏi anh, dù `CỔNG` có ghi G6 hay không |
+| G6 (chỉ nhánh `DỪNG`) | Ngày 30: dừng hẳn app đã có người dùng thật (đã có bản công khai trên store — `Phát hành:` trong hồ sơ app)? | bảng dự đoán so với thực tế của `/scout-review`, đề xuất của nó, lượt cài | `SỬA` → `<app>.qa` với yêu cầu thay đổi; `MỞ RỘNG` → `scaled` (khoản chi kèm theo → G5); `DỪNG` app chưa có lượt cài thật → `killed`. Chỉ `DỪNG` app có người dùng mới hỏi anh, dù `CỔNG` có ghi G6 hay không |
 
 ## Team con hỏi (`NEED_HUMAN`)
 
@@ -132,7 +132,7 @@ Cho Platform Ops, Infra, Brand và agent `release`/`devops`/`publisher` của te
 - **Post for Me**: tạo API key nếu chưa có; nối kênh (OAuth) bằng tài khoản MXH đã đăng nhập trong profile; nối lại kênh `disconnected`.
 - **AdMob**: app + ad unit theo REQUIREMENTS (`ADMOB_APP_ID_ANDROID/IOS`; ad unit vào `handoff/INFRA.md`). **RevenueCat**: project, app, entitlement, offering, product; khoá public SDK vào `handoff/INFRA.md`, secret key vào file bí mật. **Firebase**: như devops hiện tại.
 - **Cloudflare** (có `CLOUDFLARE_API_TOKEN`): DNS record trong zone của `DEPLOY_DOMAIN`; Pages project + `wrangler pages deploy`; proxy/SSL cho subdomain của app. Không đổi nameserver, không xoá record không do công ty tạo (record của công ty có comment `izi-company:<slug>`).
-- **Server** (có `SERVER_SSH_HOST`): backend của app công ty dưới `/srv/izi/<slug>/` (docker compose hoặc pm2), reverse proxy theo subdomain `<slug>.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác trên máy.
+- **Server** (có `SERVER_SSH_HOST`): backend của app công ty dưới `/srv/izi/<slug>/` (docker compose hoặc pm2), reverse proxy theo subdomain `<slug>-api.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác trên máy.
 - **MXH của công ty**: sửa tên hiển thị, avatar, ảnh bìa, bio, link, category của kênh **đã có** trong `company/BRAND.md`. Đổi handle chỉ khi kênh chưa có bài; có bài rồi → ghi đề xuất vào BRAND.md, báo cáo ngày.
 
 Luật khi làm trên web: tab mới (`tabs_create_mcp`), đọc trang bằng `get_page_text`/`find`; không bấm nút mở hộp thoại JS; mỗi thao tác tạo/sửa ghi một dòng `company/OPS_LOG.md` (ngày, ai, nền tảng, việc, kết quả, link). Trang đòi đăng nhập lại → `company.sh secret-get` cho đúng trang; đòi mã 2 bước → "Luôn cần anh". Khoá lấy từ dashboard: nút Copy → `pbpaste | bash company/bin/company.sh secret-set KEY; pbcopy </dev/null`; giá trị không vào file nào khác, không in lại.
@@ -184,7 +184,7 @@ Với mỗi mục được xét:
 1. Mục đã có dòng `Trong lúc chờ:` → không làm gì (dự phòng đang chạy, chờ anh `done`).
 2. Lấy phương án ở dòng `Em khuyên:`. Phương án đó cần anh làm tay (việc trong "Luôn cần anh") → lấy phương án dự phòng ghi trong cùng dòng (`Không có ngách thì a`). Không có dự phòng tự làm được → không chọn, ghi lý do dưới mục, để `[MỞ]`.
 3. Không bao giờ tự chọn mục loại **G** (cổng), không tự làm thay việc trong "Luôn cần anh" (chỉ chạy dự phòng).
-4. Chọn được → làm đúng như anh trả lời phương án đó (Bước 2 của skill), đổi tiêu đề thành `[XONG <ngày>: em tự chọn <x> sau <N>h anh chưa trả lời]`, ghi DECISIONS với `Ai` = `điều phối (tự chọn)`, và báo trong mục "CEO đã quyết hôm nay" để anh đảo lại được. Phương án dẫn tới cổng đang bật (vd ép thẻ đi spec → G1) thì việc vẫn dừng ở cổng đó.
+4. Chọn được → làm đúng như anh trả lời phương án đó (Bước 2 của skill), đổi tiêu đề thành `[XONG <ngày>: em tự chọn <x> sau <N>h anh chưa trả lời]`, ghi DECISIONS với `Ai` = `điều phối (tự chọn)` và `Mã` = `D-<n>` (như CEO), và báo trong mục "CEO đã quyết hôm nay" để anh đảo lại được. Phương án dẫn tới cổng đang bật (vd ép thẻ đi spec → G1) thì việc vẫn dừng ở cổng đó.
 
 ## Anh can thiệp từ Trụ sở
 

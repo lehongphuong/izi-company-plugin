@@ -1,6 +1,6 @@
 ---
 name: infra
-description: Hạ tầng của một app trong izi-company — soát app cần gì để chạy production (backend riêng, API, web admin, trang chính sách/điều khoản/hỗ trợ), dựng trang tĩnh miễn phí (Cloudflare Pages hoặc Firebase Hosting), deploy backend lên server của công ty dưới /srv/izi/<slug>/ với DNS api.<slug>.<DEPLOY_DOMAIN> qua Cloudflare; thiếu server/khoá thì ghi QUYẾT cho CEO hoặc một mục TAY kèm dự phòng. Kết quả ở handoff/INFRA.md và các dòng API_BASE_URL, PRIVACY_BASE_URL, SUPPORT_URL, ENV_MODE, DEPLOY trong CLAUDE.md của app. `/izi-company:infra <slug>` (việc `<slug>.infra`, chạy ở apps/<slug>/); điều phối /company mở khi app vào setup, chạy lại để kiểm.
+description: Hạ tầng của một app trong izi-company — soát app cần gì để chạy production (backend riêng, API, web admin, trang chính sách/điều khoản/hỗ trợ), dựng trang tĩnh miễn phí (Cloudflare Pages hoặc Firebase Hosting), deploy backend lên server của công ty dưới /srv/izi/<slug>/ với DNS <slug>-api.<DEPLOY_DOMAIN> qua Cloudflare; thiếu server/khoá thì ghi QUYẾT cho CEO hoặc một mục TAY kèm dự phòng. Kết quả ở handoff/INFRA.md và các dòng API_BASE_URL, PRIVACY_BASE_URL, SUPPORT_URL, ENV_MODE, DEPLOY trong CLAUDE.md của app. `/izi-company:infra <slug>` (việc `<slug>.infra`, chạy ở apps/<slug>/); điều phối /company mở khi app vào setup, chạy lại để kiểm.
 ---
 
 Chạy không người (`IZI_COMPANY=1`): KHÔNG dùng AskUserQuestion, không chờ ai. Bạn không tự dựng hạ tầng — chỉ chuẩn bị, giao agent `izi-company:infra`, kiểm file kết quả, rồi in dòng cuối.

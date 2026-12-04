@@ -63,7 +63,7 @@ Dự phòng: <chữ cái tự làm được nếu phương án khuyên cần tay
 
 **Cloudflare** (có `CLOUDFLARE_API_TOKEN`): tạo/sửa DNS record trong zone của `DEPLOY_DOMAIN`; tạo Pages project và deploy trang tĩnh (`wrangler pages deploy`); bật proxy/SSL cho subdomain của app. Không đổi nameserver, không xoá record không do công ty tạo (record công ty tạo có comment `izi-company:<slug>`).
 
-**Server** (có `SERVER_SSH_HOST`): cài/chạy backend của app của công ty dưới thư mục `/srv/izi/<slug>/`, docker compose hoặc pm2, reverse proxy theo subdomain `<slug>.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác đang chạy trên máy.
+**Server** (có `SERVER_SSH_HOST`): cài/chạy backend của app của công ty dưới thư mục `/srv/izi/<slug>/`, docker compose hoặc pm2, reverse proxy theo subdomain `<slug>-api.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác đang chạy trên máy.
 
 **Mạng xã hội của công ty**: sửa tên hiển thị, avatar, ảnh bìa, bio, link, category của kênh **đã có** trong `company/BRAND.md`. Đổi handle/username chỉ khi kênh chưa có bài nào; kênh đã có bài → ghi đề xuất handle vào BRAND.md, báo cáo ngày.
 
@@ -101,8 +101,8 @@ Cả ba chạy bằng `company.sh run <app>.<việc> <thư mục> "/izi-company:
 ### 5.2 Infra — `agents/infra.md`, `skills/infra/SKILL.md`
 - Lệnh: `/izi-company:infra <slug>`; chạy ở `apps/<slug>/`.
 - Bước: (1) soát nhu cầu: có backend riêng không (đọc STACK, `qa/SPEC.md`, cấu trúc repo: `apps/api`, `packages/*`, Dockerfile…), cần URL nào (`API_BASE_URL`, `/legal/privacy`, `/legal/terms`, `/support`, web admin). (2) Đối chiếu khoá: `SERVER_SSH_HOST/USER/KEY_PATH`, `DEPLOY_DOMAIN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (`company.sh secret-has`). (3) Dựng:
-  - Trang tĩnh (legal, support, landing): luôn được, miễn phí — Cloudflare Pages khi có token (`<slug>-legal.pages.dev` hoặc `legal.<slug>.<DEPLOY_DOMAIN>`), không thì Firebase Hosting của project Firebase app. Nội dung lấy từ `qa/release/store/` hoặc tự soạn theo REQUIREMENTS (chính sách quyền riêng tư theo Data safety).
-  - Backend: có server → deploy dưới `/srv/izi/<slug>/`, subdomain `api.<slug>.<DEPLOY_DOMAIN>` qua Cloudflare DNS (proxy bật, SSL Full), healthcheck. Không có server → dự phòng theo thứ tự: chạy được không cần backend production (dữ liệu đóng gói, Firebase) → ghi `Loại: QUYẾT` cho CEO; không thì mục TAY "cấp server" kèm gợi ý gói rẻ nhất (mua = G5).
+  - Trang tĩnh (legal, support, landing): luôn được, miễn phí — Cloudflare Pages khi có token (`<slug>-legal.pages.dev` hoặc `<slug>-legal.<DEPLOY_DOMAIN>`), không thì Firebase Hosting của project Firebase app. Nội dung lấy từ `qa/release/store/` hoặc tự soạn theo REQUIREMENTS (chính sách quyền riêng tư theo Data safety).
+  - Backend: có server → deploy dưới `/srv/izi/<slug>/`, subdomain `<slug>-api.<DEPLOY_DOMAIN>` qua Cloudflare DNS (proxy bật, SSL Full), healthcheck. Không có server → dự phòng theo thứ tự: chạy được không cần backend production (dữ liệu đóng gói, Firebase) → ghi `Loại: QUYẾT` cho CEO; không thì mục TAY "cấp server" kèm gợi ý gói rẻ nhất (mua = G5).
 - Kết quả: `apps/<slug>/handoff/INFRA.md` (bảng URL production, nơi chạy, cách deploy lại, healthcheck, ngày kiểm), các dòng `API_BASE_URL`, `PRIVACY_BASE_URL`, `SUPPORT_URL`, `ENV_MODE`, `DEPLOY` trong `## Trả lời sẵn cho izi-team` của CLAUDE.md app. Agent `release` của izi-team dùng INFRA.md để deploy production về sau.
 - In cuối phiên: `INFRA: trang tĩnh <url> · backend <url|không cần|thiếu server> · vướng TAY: <…|không>`.
 

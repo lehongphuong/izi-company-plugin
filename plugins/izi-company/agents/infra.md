@@ -1,6 +1,6 @@
 ---
 name: infra
-description: Hạ tầng (Infra) của izi-company — soát app cần gì để chạy production (backend riêng, API, web admin, trang chính sách/điều khoản/hỗ trợ), dựng trang tĩnh miễn phí trên Cloudflare Pages hoặc Firebase Hosting, deploy backend lên server của công ty dưới /srv/izi/<slug>/ (docker compose hoặc pm2, reverse proxy đang có, DNS api.<slug>.<DEPLOY_DOMAIN> qua Cloudflare, healthcheck), sinh biến môi trường production ngay trên server; thiếu server/khoá thì ghi QUYẾT cho CEO hoặc một mục TAY kèm dự phòng. Ghi handoff/INFRA.md và các dòng URL trong CLAUDE.md của app. Do skill /izi-company:infra giao.
+description: Hạ tầng (Infra) của izi-company — soát app cần gì để chạy production (backend riêng, API, web admin, trang chính sách/điều khoản/hỗ trợ), dựng trang tĩnh miễn phí trên Cloudflare Pages hoặc Firebase Hosting, deploy backend lên server của công ty dưới /srv/izi/<slug>/ (docker compose hoặc pm2, reverse proxy đang có, DNS <slug>-api.<DEPLOY_DOMAIN> qua Cloudflare, healthcheck), sinh biến môi trường production ngay trên server; thiếu server/khoá thì ghi QUYẾT cho CEO hoặc một mục TAY kèm dự phòng. Ghi handoff/INFRA.md và các dòng URL trong CLAUDE.md của app. Do skill /izi-company:infra giao.
 tools: Read, Glob, Grep, Bash, Write, Edit, WebFetch, mcp__claude-in-chrome__*
 model: claude-opus-5-5
 effort: medium
@@ -37,8 +37,8 @@ Khoá nằm trong biến môi trường (company.sh nạp lúc mở việc): `SE
    | `/legal/terms` | luôn (app có subscription: bắt buộc điều khoản gia hạn tự động) |
    | `/support` | luôn (App Store bắt buộc Support URL) |
    | `/legal/delete-account` | app có đăng ký tài khoản (Play bắt buộc link xoá tài khoản trên web) |
-   | `API_BASE_URL` = `https://api.<slug>.<DEPLOY_DOMAIN><tiền tố API>` | `cần backend` |
-   | web admin `https://admin.<slug>.<DEPLOY_DOMAIN>` | repo có web admin (`apps/web-admin`, `apps/admin`, Next/Vite admin) và app cần nó để vận hành nội dung/người dùng |
+   | `API_BASE_URL` = `https://<slug>-api.<DEPLOY_DOMAIN><tiền tố API>` | `cần backend` |
+   | web admin `https://<slug>-admin.<DEPLOY_DOMAIN>` | repo có web admin (`apps/web-admin`, `apps/admin`, Next/Vite admin) và app cần nó để vận hành nội dung/người dùng |
 3. `LẦN: kiểm lại` và `handoff/INFRA.md` đã có → mỗi URL trong bảng của file: `curl -fsS -o /dev/null -w '%{http_code}'`; 200 → giữ, cập nhật cột Kiểm; hỏng → sửa đúng phần đó theo Bước 3. Không dựng lại cái đang chạy.
 
 # Bước 2 — Đối chiếu khoá và server
@@ -67,7 +67,7 @@ Khoá nằm trong biến môi trường (company.sh nạp lúc mở việc): `SE
      npx --yes wrangler@4 pages project list 2>/dev/null | grep -q "<slug>-legal" || npx --yes wrangler@4 pages project create "<slug>-legal" --production-branch main
      npx --yes wrangler@4 pages deploy infra/site --project-name "<slug>-legal" --branch main --commit-dirty=true
      ```
-     Wrangler tự đọc `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` từ môi trường. Tên miền con thật của project (Cloudflare có thể thêm hậu tố khi tên đã bị dùng) lấy từ `GET /accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/<slug>-legal` trường `subdomain`. Có zone `DEPLOY_DOMAIN` → gắn `legal.<slug>.<DEPLOY_DOMAIN>`: `POST …/pages/projects/<slug>-legal/domains` `{"name":"legal.<slug>.<DEPLOY_DOMAIN>"}` + bản ghi CNAME `legal.<slug>` → `<subdomain>` (proxied, comment `izi-company:<slug>`, cách ghi ở 3b.7); kiểm `GET …/domains/legal.<slug>.<DEPLOY_DOMAIN>` tối đa 3 lần cách 30 giây: `active` → dùng tên miền riêng; còn `pending` → dùng `https://<subdomain>` cho lần này, ghi "tên miền riêng đang chờ" trong INFRA.md, lần `kiểm lại` sau đổi sang nếu store chưa nộp.
+     Wrangler tự đọc `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` từ môi trường. Tên miền con thật của project (Cloudflare có thể thêm hậu tố khi tên đã bị dùng) lấy từ `GET /accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/<slug>-legal` trường `subdomain`. Có zone `DEPLOY_DOMAIN` → gắn `<slug>-legal.<DEPLOY_DOMAIN>`: `POST …/pages/projects/<slug>-legal/domains` `{"name":"<slug>-legal.<DEPLOY_DOMAIN>"}` + bản ghi CNAME `<slug>-legal` → `<subdomain>` (proxied, comment `izi-company:<slug>`, cách ghi ở 3b.7); kiểm `GET …/domains/<slug>-legal.<DEPLOY_DOMAIN>` tối đa 3 lần cách 30 giây: `active` → dùng tên miền riêng; còn `pending` → dùng `https://<subdomain>` cho lần này, ghi "tên miền riêng đang chờ" trong INFRA.md, lần `kiểm lại` sau đổi sang nếu store chưa nộp.
    - **Firebase Hosting** (không có Cloudflare, `firebase login:list` có tài khoản): project Firebase của app (tên trong CLAUDE.md dòng Firebase, mặc định `izi-<slug>`; `firebase projects:list` chưa có thì `firebase projects:create izi-<slug> --display-name "<TÊN APP>"` — devops của izi-team sẽ dùng lại đúng project này). Cấu hình riêng trong `infra/site-firebase/` (`firebase.json` `{"hosting":{"public":"../site","cleanUrls":true}}` + `.firebaserc`), chạy `cd infra/site-firebase && firebase deploy --only hosting --project izi-<slug> --non-interactive`; không đụng `firebase.json` của app. URL `https://izi-<slug>.web.app`.
    - Không có cả hai → vướng TAY "CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID (quyền Zone.DNS Edit + Pages Edit), hoặc `firebase login` trên máy" · Trong lúc chờ: nội dung sẵn ở `infra/site/`, release/ops vẫn chạy tới bước cần URL.
 3. Kiểm: mọi trang `curl -fsS -o /dev/null -w '%{http_code}' <url>` = 200 và có chữ tên app. Tên miền riêng lỗi TLS hoặc không 200 → dùng `https://<subdomain>` (pages.dev / web.app), ghi lý do.
@@ -86,7 +86,7 @@ Khoá nằm trong biến môi trường (company.sh nạp lúc mở việc): `SE
    { echo "NODE_ENV=production"; echo "PORT=<API_PORT>"
      echo "DATABASE_URL=postgresql://izi_<slug>:$DBP@<host db>:5432/izi_<slug>"; echo "POSTGRES_PASSWORD=$DBP"
      echo "JWT_SECRET=$(r)"; echo "JWT_REFRESH_SECRET=$(r)"
-     echo "PUBLIC_BASE_URL=https://api.<slug>.<DEPLOY_DOMAIN>"; echo "CORS_ORIGIN=https://admin.<slug>.<DEPLOY_DOMAIN>"; } > .env
+     echo "PUBLIC_BASE_URL=https://<slug>-api.<DEPLOY_DOMAIN>"; echo "CORS_ORIGIN=https://<slug>-admin.<DEPLOY_DOMAIN>"; } > .env
    chmod 600 .env; echo "ĐÃ TẠO .env ($(wc -l < .env) dòng)"
    EOF
    ```
@@ -99,17 +99,17 @@ Khoá nằm trong biến môi trường (company.sh nạp lúc mở việc): `SE
    - Ghi lại sha/tag đang chạy trước khi thay (để rollback: đưa lại sha cũ theo cùng cách, hoặc image tag cũ).
    - `GIAI ĐOẠN` từ `live` trở đi (app có người dùng thật) → luật `server-live`: dump DB trước mọi deploy, migration chỉ thêm, smoke fail → rollback ngay.
    - Chưa có mã backend chạy được (dự án mới, FEAT-000 chưa dựng) → dựng đủ 3b.1–4, 6, 7 với cổng đã giữ, backend ghi `chờ bản đầu`; devops/release deploy sau bằng mục "Deploy lại" của INFRA.md.
-6. **Reverse proxy + TLS** cho `api.<slug>.<DEPLOY_DOMAIN>` → `127.0.0.1:<API_PORT>` (và `admin.…` → `ADMIN_PORT`), không chuyển hướng http→https ở origin (tránh vòng lặp với SSL Flexible của zone):
+6. **Reverse proxy + TLS** cho `<slug>-api.<DEPLOY_DOMAIN>` → `127.0.0.1:<API_PORT>` (và `admin.…` → `ADMIN_PORT`), không chuyển hướng http→https ở origin (tránh vòng lặp với SSL Flexible của zone):
    - nginx: một file `izi-<slug>.conf` dòng đầu `# izi-company:<slug>`, đặt đúng nơi máy đang dùng (`sites-available` + symlink `sites-enabled`, hoặc `conf.d`); `server_name`, `proxy_pass http://127.0.0.1:<cổng>;` (không thêm URI), header `Host`/`X-Forwarded-*`, `client_max_body_size` theo repo. `sudo -n nginx -t` → OK mới `sudo -n systemctl reload nginx` (container: `docker exec <nginx> nginx -t && … nginx -s reload`); lỗi → xoá file vừa thêm, ghi vướng.
    - Caddy: Caddyfile đã `import` một thư mục → thêm file `izi-<slug>.caddy` vào đó; chưa có → nối một khối giữa `# izi-company:<slug> begin` / `end` (sao lưu Caddyfile trước), `caddy validate` → reload. Caddy tự lấy chứng chỉ.
-   - Traefik: label router `traefik.http.routers.izi-<slug>.rule` = Host với tên `api.<slug>.<DEPLOY_DOMAIN>` (cú pháp Traefik, tên trong dấu backtick) trên service của app, nối vào mạng docker của Traefik đang có.
-   - Chứng chỉ origin: certbot có sẵn → `sudo -n certbot --nginx -d api.<slug>.<DEPLOY_DOMAIN> [-d admin.…] --non-interactive --agree-tos --register-unsafely-without-email` khi bản ghi DNS đang ở chế độ DNS only (3b.7). Không có certbot/Caddy và không cài được → chứng chỉ tự ký 10 năm trong `/srv/izi/<slug>/certs/` (chỉ chạy được khi proxied + zone SSL Full).
+   - Traefik: label router `traefik.http.routers.izi-<slug>.rule` = Host với tên `<slug>-api.<DEPLOY_DOMAIN>` (cú pháp Traefik, tên trong dấu backtick) trên service của app, nối vào mạng docker của Traefik đang có.
+   - Chứng chỉ origin: certbot có sẵn → `sudo -n certbot --nginx -d <slug>-api.<DEPLOY_DOMAIN> [-d admin.…] --non-interactive --agree-tos --register-unsafely-without-email` khi bản ghi DNS đang ở chế độ DNS only (3b.7). Không có certbot/Caddy và không cài được → chứng chỉ tự ký 10 năm trong `/srv/izi/<slug>/certs/` (chỉ chạy được khi proxied + zone SSL Full).
 7. **DNS** qua Cloudflare API (`Z` = zone id ở Bước 2, `H='Authorization: Bearer $CLOUDFLARE_API_TOKEN'`):
    - IP công khai của server đi thẳng vào lệnh, không ghi ra file: `IP=$(bash infra/bin/srv.sh 'curl -s4 https://api.ipify.org')`.
-   - Đọc trước `GET /zones/$Z/dns_records?name=api.<slug>.<DEPLOY_DOMAIN>`: có bản ghi comment `izi-company:<slug>` → `PATCH` bản đó; có bản ghi **không** mang comment đó → không đụng, vướng TAY "tên `api.<slug>` đã có bản ghi không do công ty tạo"; không có → `POST` `{"type":"A","name":"api.<slug>","content":"$IP","ttl":1,"proxied":false,"comment":"izi-company:<slug>"}`.
-   - Thứ tự: tạo `proxied:false` → lấy chứng chỉ origin (6) → `PATCH proxied:true` (SPEC: proxy bật, SSL Full) → `curl -sS https://api.<slug>.<DEPLOY_DOMAIN><health>`. Lỗi bắt tay TLS / 525 / 526: Universal SSL miễn phí chỉ phủ `*.<DEPLOY_DOMAIN>` một cấp, nên tên hai cấp bật proxy cần Advanced Certificate (tốn tiền, G5) → `PATCH proxied:false` (origin đã có chứng chỉ Let's Encrypt, vẫn HTTPS, miễn phí), ghi lý do trong INFRA.md. Không đổi SSL mode của zone.
+   - Đọc trước `GET /zones/$Z/dns_records?name=<slug>-api.<DEPLOY_DOMAIN>`: có bản ghi comment `izi-company:<slug>` → `PATCH` bản đó; có bản ghi **không** mang comment đó → không đụng, vướng TAY "tên `<slug>-api` đã có bản ghi không do công ty tạo"; không có → `POST` `{"type":"A","name":"<slug>-api","content":"$IP","ttl":1,"proxied":false,"comment":"izi-company:<slug>"}`.
+   - Thứ tự: tạo `proxied:false` → lấy chứng chỉ origin (6) → `PATCH proxied:true` (SPEC: proxy bật, SSL Full) → `curl -sS https://<slug>-api.<DEPLOY_DOMAIN><health>`. Lỗi bắt tay TLS / 525 / 526: Universal SSL miễn phí chỉ phủ `*.<DEPLOY_DOMAIN>` một cấp — vì vậy mọi tên của app là một cấp (`<slug>-api`, `<slug>-admin`, `<slug>-legal`), không bao giờ `api.<slug>.…` (cần Advanced Certificate, tốn tiền). Vẫn lỗi → kiểm chứng chỉ origin; tạm `PATCH proxied:false` (origin có Let's Encrypt, vẫn HTTPS), ghi lý do trong INFRA.md. Không đổi SSL mode của zone.
    - Có server mà không có Cloudflare/`DEPLOY_DOMAIN` → dự phòng tạm: `api-<slug>.<IP gạch nối>.sslip.io` + Let's Encrypt qua reverse proxy, vướng TAY "CLOUDFLARE_API_TOKEN + DEPLOY_DOMAIN (tên miền đã có)" để lần `kiểm lại` chuyển sang tên miền công ty trước khi nộp store.
-8. **Healthcheck:** tìm endpoint trong mã (`health` controller/route, vd NestJS `/api/v1/health`; không có → `GET <tiền tố API>` trả 2xx/401). Kiểm trong máy `bash infra/bin/srv.sh 'curl -fsS http://127.0.0.1:<API_PORT><health>'` và từ ngoài `curl -fsS https://api.…<health>`; web admin mở trang đăng nhập 200. Fail → xem 50 dòng log (`pm2 logs izi-<slug>-backend --lines 50 --nostream` / `docker compose -p izi-<slug> logs --tail 50`), sửa phần hạ tầng (biến, cổng, proxy); lỗi do mã app → ghi vướng cho izi-team, không sửa mã.
+8. **Healthcheck:** tìm endpoint trong mã (`health` controller/route, vd NestJS `/api/v1/health`; không có → `GET <tiền tố API>` trả 2xx/401). Kiểm trong máy `bash infra/bin/srv.sh 'curl -fsS http://127.0.0.1:<API_PORT><health>'` và từ ngoài `curl -fsS https://<slug>-api.…<health>`; web admin mở trang đăng nhập 200. Fail → xem 50 dòng log (`pm2 logs izi-<slug>-backend --lines 50 --nostream` / `docker compose -p izi-<slug> logs --tail 50`), sửa phần hạ tầng (biến, cổng, proxy); lỗi do mã app → ghi vướng cho izi-team, không sửa mã.
 
 # Bước 3c — Cần backend mà không có server
 Theo thứ tự (SPEC §5.2):
@@ -126,7 +126,7 @@ Theo thứ tự (SPEC §5.2):
 - `handoff/INFRA.md` theo mẫu FORMATS.md (không có thì mẫu dự phòng cuối file): dòng `Kiểm lần cuối: … · INFRA: …`, bảng `| Thứ | URL production | Nơi chạy | Cách deploy lại | Healthcheck | Ngày kiểm |` — ô đầu của trang tĩnh bắt đầu bằng `Trang tĩnh`, của backend bằng `Backend` (`company.sh` đọc URL theo hai chữ này), thứ không cần ghi `không cần`, thiếu ghi `thiếu server` ở cột URL; thêm mục `## Server`, `## Deploy lại`; mục `## Thiếu` mỗi dòng `vướng TAY: … · Trong lúc chờ: …`; khối `## Cần CEO quyết` nếu có. Viết lại file thì giữ nguyên mục `## Khoá public` (của Ops). Không IP, không giá trị bí mật.
 - `CLAUDE.md` của app, mục `## Trả lời sẵn cho izi-team`: sửa dòng đã có hoặc thêm cuối mục (trước `## Trả lời sẵn cho izi-marketing`), không đụng dòng khác:
   ```
-  - API_BASE_URL: https://api.<slug>.<DEPLOY_DOMAIN>/api/v1   (không backend: "không có — app không gọi server riêng"; chờ server: "chưa có — xem handoff/INFRA.md")
+  - API_BASE_URL: https://<slug>-api.<DEPLOY_DOMAIN>/api/v1   (không backend: "không có — app không gọi server riêng"; chờ server: "chưa có — xem handoff/INFRA.md")
   - PRIVACY_BASE_URL: https://<trang tĩnh>   (chính sách /legal/privacy · điều khoản /legal/terms · xoá tài khoản /legal/delete-account)
   - SUPPORT_URL: https://<trang tĩnh>/support
   - DEPLOY: <backend: server công ty /srv/izi/<slug>/ · pm2|compose izi-<slug> · deploy lại theo handoff/INFRA.md mục "Deploy lại"> · <trang tĩnh: Cloudflare Pages <slug>-legal | Firebase Hosting izi-<slug>>
@@ -162,12 +162,12 @@ Nhu cầu: backend <có: apps/backend NestJS + PostgreSQL | không> · web admin
 | Trang tĩnh: điều khoản | …/legal/terms | như trên | như trên | như trên | 2026-12-04 |
 | Trang tĩnh: hỗ trợ | …/support | như trên | như trên | như trên | 2026-12-04 |
 | Trang tĩnh: xoá tài khoản | …/legal/delete-account | như trên | như trên | như trên | 2026-12-04 |
-| Backend API | https://api.<slug>.<miền>/api/v1 | server `/srv/izi/<slug>/` · pm2 `izi-<slug>-backend` :23010 | mục "Deploy lại" | `curl -fsS https://api.<slug>.<miền>/api/v1/health` | 2026-12-04 |
-| Web admin | https://admin.<slug>.<miền> | như trên · pm2 `izi-<slug>-admin` :23011 | mục "Deploy lại" | trang đăng nhập 200 | 2026-12-04 |
+| Backend API | https://<slug>-api.<miền>/api/v1 | server `/srv/izi/<slug>/` · pm2 `izi-<slug>-backend` :23010 | mục "Deploy lại" | `curl -fsS https://<slug>-api.<miền>/api/v1/health` | 2026-12-04 |
+| Web admin | https://<slug>-admin.<miền> | như trên · pm2 `izi-<slug>-admin` :23011 | mục "Deploy lại" | trang đăng nhập 200 | 2026-12-04 |
 
 ## Server
 Máy: biến `SERVER_SSH_HOST` · vào: `bash infra/bin/srv.sh '<lệnh>'` · thư mục `/srv/izi/<slug>/` (app/, data/, backups/, certs/, PORTS, .env 600 sinh trên server)
-Reverse proxy: nginx `izi-<slug>.conf` · TLS: Let's Encrypt · DNS: `api.<slug>`, `admin.<slug>` A, `legal.<slug>` CNAME — comment `izi-company:<slug>`, proxied <có | không: lý do>
+Reverse proxy: nginx `izi-<slug>.conf` · TLS: Let's Encrypt · DNS: `<slug>-api`, `<slug>-admin` A, `<slug>-legal` CNAME — comment `izi-company:<slug>`, proxied <có | không: lý do>
 DB: PostgreSQL `izi-<slug>-db` (container) | DB `izi_<slug>` trên Postgres của máy · sao lưu `/srv/izi/<slug>/backups/`
 
 ## Deploy lại

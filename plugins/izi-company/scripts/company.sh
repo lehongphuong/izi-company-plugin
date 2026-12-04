@@ -116,10 +116,10 @@ append_line() {
 # decide AI APP QUYẾT_ĐỊNH LÝ_DO — thêm một dòng bảng vào DECISIONS.md (bỏ `|` và xuống dòng trong ô)
 decide() {
   local f="$C/DECISIONS.md" a b c d
-  [ -f "$f" ] || printf '# Nhật ký quyết định\n\n| Ngày | Ai | App | Quyết định | Lý do |\n|---|---|---|---|---|\n' > "$f"
+  [ -f "$f" ] || printf '# Nhật ký quyết định\n\n| Ngày | Ai | App | Quyết định | Lý do | Mã |\n|---|---|---|---|---|---|\n' > "$f"
   a=$(printf '%s' "$1" | tr '|\n\r' '/  '); b=$(printf '%s' "$2" | tr '|\n\r' '/  ')
   c=$(printf '%s' "$3" | tr '|\n\r' '/  '); d=$(printf '%s' "$4" | tr '|\n\r' '/  ')
-  append_line "$f" "| $TODAY | $a | $b | $c | $d |"
+  append_line "$f" "| $TODAY | $a | $b | $c | $d | |"
 }
 # nchars CHUỖI — số ký tự (không phải byte) để giới hạn độ dài lời nhắn tiếng Việt
 nchars() { python3 -c 'import sys;print(len(sys.argv[1]))' "$1" 2>/dev/null || printf '%s' "$1" | wc -m | tr -d ' '; }
@@ -499,15 +499,16 @@ ops_brief() {
         if (v ~ /^(xong|đã có)/) { d++; break }
         if (v ~ /^vướng TAY/) { b++; bl = bl (bl == "" ? "" : " ") code; break }
         if (v ~ /^bỏ/) break
+        if (v ~ /^chưa xong/) { w++; wl = wl (wl == "" ? "" : " ") code; break }
       }
     }
-    END { printf "    ops: %d xong · %d vướng TAY", d, b; if (b) printf " (%s)", bl; printf "\n" }' "$1"
+    END { printf "    ops: %d xong · %d vướng TAY", d, b; if (b) printf " (%s)", bl; if (w) printf " · %d chưa xong (%s)", w, wl; printf "\n" }' "$1"
 }
 
 # infra_brief FILE — handoff/INFRA.md của Infra: `infra: API <url> · trang tĩnh <url>`.
 # Định dạng kỳ vọng: bảng URL production, ô đầu là tên thứ chạy, URL https đầu tiên trong dòng là URL production:
 #   | Thứ | URL production | Nơi chạy | Deploy lại | Healthcheck | Ngày kiểm |
-#   | API | https://api.<slug>.<miền> | server /srv/izi/<slug> | … | /health 200 | 2026-12-04 |
+#   | API | https://<slug>-api.<miền> | server /srv/izi/<slug> | … | /health 200 | 2026-12-04 |
 #   | Trang tĩnh | https://<slug>-legal.pages.dev | Cloudflare Pages | … | 200 | 2026-12-04 |
 # Dòng API/Backend chưa có URL thì in ô thứ hai (vd `thiếu server`, `không cần`). Không có bảng thì đọc dòng `API_BASE_URL:`.
 infra_brief() {
@@ -1128,7 +1129,7 @@ cmd_init() {
   [ -f "$C/STATE.md" ] || printf 'STATUS: PAUSED\nBẮT ĐẦU: %s\nLượt gần nhất: (chưa chạy)\n\n## Việc kế tiếp\n- chạy /company-setup cho xong rồi gõ /company\n\n## Nhật ký\n' "$TODAY" > "$C/STATE.md"
   [ -f "$C/PORTFOLIO.md" ] || printf '# Danh mục app\n\n| App | IDEA | Giai đoạn | Marketing | Thư mục | Phát hành | Việc kế tiếp | Cập nhật |\n|---|---|---|---|---|---|---|---|\n' > "$C/PORTFOLIO.md"
   [ -f "$C/INBOX.md" ] || printf '# Việc chờ anh quyết\n\nTrả lời bằng `/company approve <mã> …`, `/company reject <mã> "lý do"`, `/company done <mã>`, hoặc ghi thẳng dòng `→ Trả lời: …` dưới mục đó.\n\n' > "$C/INBOX.md"
-  [ -f "$C/DECISIONS.md" ] || printf '# Nhật ký quyết định\n\n| Ngày | Ai | App | Quyết định | Lý do |\n|---|---|---|---|---|\n' > "$C/DECISIONS.md"
+  [ -f "$C/DECISIONS.md" ] || printf '# Nhật ký quyết định\n\n| Ngày | Ai | App | Quyết định | Lý do | Mã |\n|---|---|---|---|---|---|\n' > "$C/DECISIONS.md"
   # sổ chi G5 (company.sh ledger đọc) và nhật ký thao tác trên nền tảng của Ops/Infra/Brand
   [ -f "$C/LEDGER.md" ] || printf '# Sổ chi\n\nMỗi khoản G5 anh đã duyệt một dòng. `company.sh ledger` cộng theo tháng so với NGÂN SÁCH UA + NGÂN SÁCH MARKETING.\n\n| Ngày | Mã | Khoản | Duyệt (USD) | Đã chi (USD) | Mốc dừng | App |\n|---|---|---|---|---|---|---|\n' > "$C/LEDGER.md"
   [ -f "$C/OPS_LOG.md" ] || printf '# Nhật ký thao tác trên nền tảng\n\nMỗi thao tác tạo/sửa trên console/dashboard một dòng (Ops, Infra, Brand, release, publisher).\n\n| Ngày | Ai | Nền tảng | Việc | Kết quả | Link |\n|---|---|---|---|---|---|\n' > "$C/OPS_LOG.md"

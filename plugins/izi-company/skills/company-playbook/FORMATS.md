@@ -147,7 +147,7 @@ Chỉ `company.sh msg … next` thêm mục; chỉ điều phối đổi `[MỞ]
 | 2026-12-02 | anh | lab | G1-003 chọn IDEA-007 | | |
 | 2026-12-03 | CEO | sitestamp | team hỏi giữ lời hứa "biên tập viên người thật" → c) bỏ lời hứa, copy "nội dung được soát kỹ" | không tốn tiền, giữ ngày ra mắt | D-14 |
 ```
-`Ai`: `anh` · `anh (Trụ sở)` · `CEO` · `điều phối (tự chọn)` · `setup`. `Mã` chỉ ghi cho dòng `Ai` = `CEO`: `D-<n>`, n = mã D lớn nhất trong file + 1, không dùng lại; dòng khác để trống ô cuối (dòng 5 ô do `company.sh` tự ghi vẫn hợp lệ). Dòng của CEO ghi thẳng vào cuối bảng, đủ 6 ô. Anh đảo một quyết định bằng `/company reject D-<n> "…"`: CEO ghi một dòng mới (mã D mới) nêu `đảo D-<n>`. Workspace cũ có bảng 5 cột → `/company-setup check` thêm cột `Mã` vào cuối dòng tiêu đề và dòng kẻ, dòng cũ để nguyên.
+`Ai`: `anh` · `anh (Trụ sở)` · `CEO` · `điều phối (tự chọn)` · `setup`. `Mã` ghi cho mọi dòng `Ai` = `CEO` hoặc `điều phối (tự chọn)`: `D-<n>`, n = mã D lớn nhất trong file + 1, không dùng lại; dòng khác để trống ô cuối (dòng 5 ô do `company.sh` tự ghi vẫn hợp lệ). Dòng của CEO ghi thẳng vào cuối bảng, đủ 6 ô. Anh đảo một quyết định bằng `/company reject D-<n> "…"`: CEO ghi một dòng mới (mã D mới) nêu `đảo D-<n>`. Workspace cũ có bảng 5 cột → `/company-setup check` thêm cột `Mã` vào cuối dòng tiêu đề và dòng kẻ, dòng cũ để nguyên.
 
 ## company/LEDGER.md — sổ chi (CEO ghi khi một mục G5 được duyệt và khi biết số đã chi)
 ```
@@ -217,7 +217,7 @@ Cập nhật: 2026-12-03 09:40 · OPS: 7 xong · 1 vướng TAY (asc.subs)
 | admob.app | app + ad unit AdMob | bỏ | | track sub |
 | rc.project | RevenueCat project, entitlement, offering, product | xong | khoá public SDK ở INFRA.md | |
 ```
-Đủ 11 mã việc trên, đúng thứ tự, mỗi mã một dòng. Cột 1 là mã việc, cột 3 đúng một trong `xong | đã có | vướng TAY | bỏ` (`bỏ` = không áp dụng, lý do ở Ghi chú) — `company.sh digest` đếm theo hai cột này. Dòng `vướng TAY` có Ghi chú bắt đầu bằng `vướng TAY: <việc anh làm, đúng trang + nút>`. Không ghi giá trị bí mật; khoá chỉ ghi tên biến.
+Đủ 11 mã việc trên, đúng thứ tự, mỗi mã một dòng. Cột 1 là mã việc, cột 3 đúng một trong `xong | đã có | vướng TAY | bỏ | chưa xong` (`bỏ` = không áp dụng, lý do ở Ghi chú; `chưa xong` = đang chờ việc khác hoặc lỗi tạm, Ghi chú `chờ <…>` / `lỗi: <…>`, CEO mở lại `<app>.ops` lượt sau, tối đa một lần mỗi ngày) — `company.sh digest` đếm theo hai cột này. Dòng `vướng TAY` có Ghi chú bắt đầu bằng `vướng TAY: <việc anh làm, đúng trang + nút>`. Không ghi giá trị bí mật; khoá chỉ ghi tên biến.
 
 ## apps/<slug>/handoff/INFRA.md — hạ tầng production (Infra ghi, agent release đọc)
 ```
@@ -387,7 +387,7 @@ nào khác, không in lại.
   project + `wrangler pages deploy`, proxy/SSL cho subdomain của app. Không đổi nameserver, không xoá record không có comment
   `izi-company:`.
 - Server (khi có `SERVER_SSH_HOST`): backend của app dưới `/srv/izi/<slug>/` (docker compose hoặc pm2), reverse proxy theo
-  `<slug>.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác trên máy.
+  `<slug>-api.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác trên máy.
 - Mạng xã hội của công ty: sửa tên hiển thị, avatar, ảnh bìa, bio, link, category của kênh có trong `<WS>/company/BRAND.md`;
   đổi handle chỉ khi kênh chưa có bài nào.
 - Không bao giờ xoá hoặc thu hồi chứng chỉ, khoá đang dùng.

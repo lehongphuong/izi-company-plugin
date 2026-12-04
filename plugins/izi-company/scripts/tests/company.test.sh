@@ -506,6 +506,8 @@ hasnt "stable: không in số đếm ops" "$st" "ops:"
 has "digest: ops" "$(bash "$SH" digest need)" "ops: 3 xong"
 printf '| Việc | Trạng thái |\n|---|---|\n| asc.app | xong |\n' > apps/need/handoff/OPS.md
 has "ops: không vướng thì không có ngoặc" "$(bash "$SH" status)" "    ops: 1 xong · 0 vướng TAY"$'\n'
+printf '| Việc | Trạng thái |\n|---|---|\n| asc.app | xong |\n| play.content | chưa xong | chờ URL chính sách |\n' > apps/need/handoff/OPS.md
+has "ops: đếm chưa xong" "$(bash "$SH" status)" "    ops: 1 xong · 0 vướng TAY · 1 chưa xong (play.content)"
 printf '| Thứ | URL |\n|---|---|\n| API | thiếu server |\n' > apps/need/handoff/INFRA.md
 has "infra: API chưa có URL" "$(bash "$SH" status)" "    infra: API thiếu server"
 printf '# Hạ tầng\nAPI_BASE_URL: https://api.x.example\n' > apps/need/handoff/INFRA.md
