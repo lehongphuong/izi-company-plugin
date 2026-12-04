@@ -1,0 +1,15 @@
+{
+ "enabled": true,
+ "repo": "izisoft/izi-company1-data",
+ "url": "https://github.com/izisoft/izi-company1-data",
+ "last": {
+  "ts": 1796253300,
+  "rc": 0,
+  "files": 37,
+  "commit": "4f9c2ab",
+  "pushed": true
+ },
+ "busy": false,
+ "initialized": true,
+ "default_repo": "izisoft/izi-company1-data"
+}
