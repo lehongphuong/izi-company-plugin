@@ -132,6 +132,9 @@ class MktTest(unittest.TestCase):
         self.assertEqual(hq_mkt.parse_needs("**yes**"), (True, None))
         self.assertEqual(hq_mkt.parse_needs("no (đã kiểm)"), (False, None))
         self.assertEqual(hq_mkt.parse_needs(""), (False, None))
+        self.assertEqual(hq_mkt.parse_needs("yes (người thật đăng; như P-007) · v3 đã sửa"), (True, "người thật đăng; như P-007 · v3 đã sửa"))
+        self.assertEqual(hq_mkt.parse_needs("yes (thiếu ngoặc đóng"), (True, "thiếu ngoặc đóng"))
+        self.assertEqual(hq_mkt.parse_needs("yes: chạm giá"), (True, "chạm giá"))
 
     def test_queue_ids_and_pending(self):
         a = self.app()

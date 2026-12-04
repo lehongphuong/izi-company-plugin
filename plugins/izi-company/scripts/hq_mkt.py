@@ -140,11 +140,19 @@ def parse_needs(cell):
     if w not in ("yes", "có", "true", "y"):
         return False, None
     rest = s[s.lower().find(w) + len(w):].strip()
-    m = re.match(r"^\((.*)\)\s*$", rest, re.S)
-    if m:
-        rest = m.group(1)
+    if rest.startswith("("):
+        # phần trong ngoặc (cân ngoặc); chữ sau ngoặc đóng nối thêm sau " · "
+        depth = 0
+        for i, ch in enumerate(rest):
+            depth += 1 if ch == "(" else -1 if ch == ")" else 0
+            if depth == 0:
+                inner, tail = rest[1:i].strip(), re.sub(r"^[\s·—:;,-]+", "", rest[i + 1:]).strip()
+                rest = inner + (" · " + tail if tail else "")
+                break
+        else:
+            rest = rest[1:].strip()
     else:
-        rest = re.sub(r"^[\s—:(-]+", "", rest).rstrip(")").strip()
+        rest = re.sub(r"^[\s—:-]+", "", rest).strip()
     return True, (rest or None)
 
 
