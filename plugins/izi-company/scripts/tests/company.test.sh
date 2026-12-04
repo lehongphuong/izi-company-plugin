@@ -20,6 +20,8 @@ printf '#!/bin/bash\necho "Permission allow rule (x): y"\necho "fake: $* cwd=$PW
 export CLAUDE_BIN="$T/bin/claude"
 # việc xong không tự gọi lượt trong các test khác (test riêng ở mục "lượt do việc xong")
 export IZI_JOB_TICK=0
+# không bao giờ đóng tab Chrome thật của máy chạy test
+export IZI_TABSWEEP_DRY=1
 cd "$T/ws" || exit 1
 
 out=$(bash "$SH" status 2>&1); has "chưa setup thì báo lỗi" "$out" "company-setup"
@@ -661,6 +663,25 @@ out=$(bash "$SH" tick --pending); has "pending: gọi lượt" "$out" "gọi /co
 [ ! -f company/.jobs/.tick-pending ] && ok || no "pending: xoá .tick-pending"
 IZI_JOB_TICK=tắt bash "$SH" run evt3.ops apps/need "/izi-company:ops need" >/dev/null; sleep 2
 hasnt "TICK_KHI_VIỆC_XONG tắt: không gọi" "$(cat company/runs/cron.log)" "việc evt3.ops xong"
+
+# --- tabsweep: tab Chrome phiên con dùng mà chưa đóng ---
+bash "$SH" run tab.ops apps/need "/izi-company:ops need" >/dev/null; sleep 1
+TSID=$(grep '^sid=' company/.jobs/tab.ops.job | cut -d= -f2)
+mkdir -p "$HOME/.claude/projects/p/$TSID/subagents"
+{
+  echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"u1","name":"mcp__claude-in-chrome__tabs_context_mcp","input":{"createIfEmpty":true}}]}}'
+  echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"u1","content":[{"type":"text","text":"Available tabs:\n  • tabId 1000001: \"New Tab\""}]}]}}'
+  echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"u2","name":"mcp__claude-in-chrome__tabs_create_mcp","input":{}}]}}'
+  echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"u2","content":[{"type":"text","text":"Created new tab. Tab ID: 1000002"}]}]}}'
+  echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"u3","name":"mcp__claude-in-chrome__browser_batch","input":{"actions":[{"name":"navigate","input":{"url":"https://x","tabId":1000002}},{"name":"tabs_close_mcp","input":{"tabId":1000002}}]}}]}}'
+} > "$HOME/.claude/projects/p/$TSID.jsonl"
+echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"s1","name":"mcp__claude-in-chrome__navigate","input":{"url":"https://y","tabId":1000003}}]}}' > "$HOME/.claude/projects/p/$TSID/subagents/agent-a.jsonl"
+out=$(bash "$SH" tabsweep tab.ops)
+has "tabsweep: tab nhóm + tab agent con chưa đóng" "$out" "tab.ops: tab còn sót 1000001 1000003"
+hasnt "tabsweep: tab đã đóng trong browser_batch không tính" "$out" "1000002"
+hasnt "tabsweep: việc không dùng Chrome thì im" "$(bash "$SH" tabsweep evt.ops)" "tab"
+[ "$(IZI_TABSWEEP=0 bash "$SH" tabsweep tab.ops)" = "" ] && ok || no "tabsweep: IZI_TABSWEEP=0 tắt"
+has "help có tabsweep" "$(sed -n 1,40p "$SH")" "company.sh tabsweep"
 
 # --- secret-guard: secret-set qua clipboard/heredoc không bị chặn; Write/Edit vẫn chặn giá trị ---
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"pbpaste | bash company/bin/company.sh secret-set POST_FOR_ME_API_KEY; pbcopy </dev/null"}}')" ] && ok || no "guard: cho pbpaste | secret-set"

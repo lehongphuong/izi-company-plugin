@@ -12,6 +12,7 @@
 #   company.sh digest <app>             số liệu chi tiết một app cho báo cáo ngày
 #   company.sh run [--resume <sid>] <app>.<việc> <thư mục> <prompt>   mở một team con chạy nền (claude -p, có mã phiên)
 #   company.sh ps | stop <job|all> | reap
+#   company.sh tabsweep <việc|all>      đóng tab Chrome mà phiên của việc đã dùng nhưng chưa đóng (tự chạy khi việc thoát/dừng)
 #   company.sh restart <việc> [--note "<lời nhắn>"]   mở lại việc (có lời nhắn: chạy tiếp đúng phiên cũ kèm lời nhắn)
 #   company.sh msg <việc> <inject|resume|next> <lời nhắn…>   nhắn team: chèn vào phiên đang chạy / dừng rồi chạy tiếp / để cho lượt sau
 #   company.sh tick [--force]           một lượt theo lịch: có gì đổi mới gọi `/company tick` (--force: gọi luôn)
@@ -242,6 +243,8 @@ cmd_run() {
     # shellcheck disable=SC2086
     "$IZI_BIN" "$@" --append-system-prompt "$IZI_NOTE" -p "$IZI_PROMPT" $IZI_FLAGS 2>&1 | grep --line-buffered -v "^Permission allow rule "
     echo "${PIPESTATUS[0]}" > "$IZI_J/$IZI_NAME.exit"
+    # dọn tab Chrome phiên này bỏ lại (chỉ đúng id có trong transcript của phiên)
+    IZI_COMPANY_ROOT="$IZI_ROOT" bash "$IZI_SELF" tabsweep "$IZI_NAME" >> "$IZI_ROOT/company/runs/cron.log" 2>&1
     # việc xong → gọi lượt điều phối ngay (không đợi launchd 30 phút); tách hẳn để việc này không còn "đang chạy"
     case "$IZI_JOBTICK" in tắt|off|0) ;; *)
       ( cd "$IZI_ROOT" && IZI_COMPANY_ROOT="$IZI_ROOT" exec nohup bash "$IZI_SELF" tick --job "$IZI_NAME" ) >> "$IZI_ROOT/company/runs/cron.log" 2>&1 </dev/null &
@@ -263,6 +266,78 @@ kill_tree() { # giết tiến trình và mọi con cháu (claude, agent, MCP, m�
   kill -TERM "$1" 2>/dev/null
 }
 
+# ---------- dọn tab Chrome phiên con bỏ lại ----------
+# Tab mà phiên con đã dùng (tabId trong input công cụ claude-in-chrome, kể cả trong browser_batch; tab do tabs_create_mcp /
+# tabs_context_mcp trả về) trừ tab nó đã tabs_close_mcp → đóng bằng AppleScript theo đúng id (id tab của AppleScript Chrome
+# trùng id tab của extension). Chỉ đóng id có trong transcript của chính phiên đó: không đụng tab của anh.
+# IZI_TABSWEEP=0 tắt (test); IZI_TABSWEEP_DRY=1 chỉ in id.
+tab_leftover() { # $1 = sid → in id tab còn sót, mỗi dòng một id
+  local sid="$1" f
+  [ -n "$sid" ] || return 0
+  f=$(ls "$HOME"/.claude/projects/*/"$sid".jsonl 2>/dev/null | head -1)
+  [ -n "$f" ] && [ -f "$f" ] || return 0
+  grep -q 'claude-in-chrome__' "$f" "${f%.jsonl}"/subagents/*.jsonl 2>/dev/null || return 0
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 - "$f" "${f%.jsonl}"/subagents/*.jsonl <<'PY' 2>/dev/null
+import sys, json, re
+used, closed = set(), set()
+for path in sys.argv[1:]:
+    names = {}
+    try:
+        fh = open(path, encoding="utf-8", errors="replace")
+    except OSError:
+        continue
+    for raw in fh:
+        try: x = json.loads(raw)
+        except Exception: continue
+        content = (x.get("message") or {}).get("content")
+        if not isinstance(content, list): continue
+        for c in content:
+            if not isinstance(c, dict): continue
+            if c.get("type") == "tool_use" and "claude-in-chrome__" in str(c.get("name", "")):
+                n = c["name"].split("__")[-1]; names[c.get("id")] = n
+                inp = c.get("input") if isinstance(c.get("input"), dict) else {}
+                acts = inp.get("actions") if n == "browser_batch" else [{"name": n, "input": inp}]
+                for a in acts if isinstance(acts, list) else []:
+                    if not isinstance(a, dict): continue
+                    ai = a.get("input") if isinstance(a.get("input"), dict) else {}
+                    t = ai.get("tabId")
+                    if isinstance(t, (int, str)) and str(t).isdigit():
+                        (closed if a.get("name") == "tabs_close_mcp" else used).add(str(t))
+            elif c.get("type") == "tool_result" and names.get(c.get("tool_use_id")) in ("tabs_create_mcp", "tabs_context_mcp"):
+                txt = json.dumps(c.get("content"), ensure_ascii=False)
+                for m in re.findall(r'(?:[Tt]ab ?[Ii][Dd]|"tabId")\D{0,4}(\d{6,})', txt):
+                    used.add(m)
+for t in sorted(used - closed): print(t)
+PY
+}
+
+cmd_tabsweep() { # $1 = việc | all (việc không còn chạy)
+  local t="${1:-}" f name ids id n=0
+  [ -n "$t" ] || die "dùng: tabsweep <việc|all>"
+  [ "${IZI_TABSWEEP:-1}" = 0 ] && return 0
+  for f in "$J"/*.job; do
+    [ -f "$f" ] || continue
+    name=$(basename "$f" .job)
+    [ "$t" = all ] || [ "$t" = "$name" ] || continue
+    [ "$t" = all ] && job_alive "$name" && continue
+    ids=$(tab_leftover "$(job_field "$name" sid)")
+    [ -n "$ids" ] || continue
+    if [ "${IZI_TABSWEEP_DRY:-0}" = 1 ] || [ "$(uname)" != Darwin ] || ! pgrep -x "Google Chrome" >/dev/null 2>&1; then
+      printf '%s: tab còn sót %s\n' "$name" "$(echo $ids)"; continue
+    fi
+    for id in $ids; do
+      osascript -e "tell application \"Google Chrome\" to repeat with w in windows
+        repeat with x in (tabs of w whose id is $id)
+          close x
+        end repeat
+      end repeat" >/dev/null 2>&1 && n=$((n+1))
+    done
+    printf '%s: đã dọn tab %s\n' "$name" "$(echo $ids)"
+  done
+  return 0
+}
+
 cmd_stop() {
   local t="${1:-}" f name pid
   [ -n "$t" ] || die "dùng: stop <job|all>"
@@ -274,6 +349,7 @@ cmd_stop() {
       pid=$(job_field "$name" pid)
       kill_tree "$pid"
       echo 143 > "$J/$name.exit"; echo "đã dừng $name"
+      cmd_tabsweep "$name"
     fi
   done
 }
@@ -1251,6 +1327,7 @@ case "$CMD" in
   ps) cmd_ps "${1:-}" ;;
   stop) cmd_stop "${1:-}" ;;
   reap) cmd_reap ;;
+  tabsweep) cmd_tabsweep "${1:-}" ;;
   restart) cmd_restart "$@" ;;
   msg) cmd_msg "$@" ;;
   tick) cmd_tick "$@" ;;

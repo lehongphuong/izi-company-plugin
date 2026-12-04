@@ -47,7 +47,7 @@ Dùng: `asc GET '/v1/bundleIds?filter[identifier]=<bundle>'`, `asc POST /v1/bund
 
 # Claude in Chrome — luật
 - Trước lệnh Chrome đầu tiên: `list_connected_browsers` → `select_browser` đúng `CHROME_DEVICE_ID` (dòng `Trình duyệt:` trong CLAUDE.md). Không có deviceId đó → KHÔNG dùng trình duyệt nào khác; việc cần web là `vướng TAY: mở Chrome của công ty (bash company/bin/company.sh chrome) rồi chạy lại ops`. Độc lập, CLAUDE.md không có deviceId: đúng một trình duyệt kết nối thì dùng nó; nhiều cái thì không đoán, ghi TAY.
-- `tabs_context_mcp` trước, làm trong tab MỚI (`tabs_create_mcp`), không đụng tab đang mở; xong thì đóng tab mình mở.
+- `tabs_context_mcp` (createIfEmpty) trước, cả phiên làm trong **một** tab của nhóm (`navigate` lại), không đụng tab ngoài nhóm; trang tự mở tab mới thì xong đóng ngay; cuối phiên `tabs_close_mcp` mọi tab trong nhóm (script công ty cũng tự dọn tab sót khi việc thoát).
 - Đọc trang bằng `get_page_text`/`find`/`read_page` (lấy ref để bấm); chỉ chụp màn hình khi các cách đó không thấy phần tử. Tên nút trong file này là chữ hiện trên trang; giao diện đổi thì tìm nút cùng nghĩa bằng `find`, không đoán ref/ID.
 - **Không bấm nút mở hộp thoại JS** (alert/confirm/prompt của trình duyệt, kể cả cảnh báo "rời trang khi chưa lưu"): lưu trước khi chuyển trang. Nút cần bấm mà chắc chắn bật hộp thoại JS → dừng việc đó, ghi TAY đúng nút. Hộp thoại dạng HTML (modal của trang) thì bình thường.
 - Mọi biểu mẫu: điền xong đọc lại giá trị trước khi bấm nút tạo/lưu.
