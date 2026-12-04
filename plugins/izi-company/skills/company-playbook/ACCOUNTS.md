@@ -38,11 +38,11 @@ Hỏi lúc setup lần đầu; về sau chọn lại bằng `/company-setup reco
 |---|---|---|---|
 | `COMPANY_GMAIL`, `COMPANY_GMAIL_PASSWORD` | hộp thư công ty: đăng ký dịch vụ, nhận mã xác minh | không tự đăng ký được gì mới; việc đăng ký thành việc `H` | không |
 | `LARK_WEBHOOK_URL` | báo cáo ngày, việc chờ duyệt (bot webhook của một nhóm Lark) | báo cáo chỉ nằm trong `company/reports/` | không |
-| `POST_FOR_ME_API_KEY` | marketing lên lịch và đăng bài | bài dừng ở `approved`, không tự đăng | **có** (`pfm.key`, dashboard Post for Me đã đăng nhập) |
+| `POST_FOR_ME_API_KEY` | marketing lên lịch và đăng bài; **một key cấp công ty** (`izi-<tên workspace>`) dùng chung mọi app, mkt-setup kiểm `secret-has` trước và chỉ tạo khi công ty chưa có | bài dừng ở `approved`, không tự đăng | **có** (`pfm.key`, dashboard Post for Me đã đăng nhập) |
 | App Store Connect API key | nộp iOS. Team IZI SOFTWARE đã có sẵn ở `~/.appstoreconnect/izi-software.env`, không hỏi lại | iOS chỉ build | — (đã có) |
 | `PLAY_SERVICE_ACCOUNT_JSON` (đường dẫn file) | nộp Google Play | Android chỉ build | **có** (`play.sa`, Google Cloud + Play Console đã đăng nhập) |
-| `SUPPORT_EMAIL`, `PRIVACY_BASE_URL` | listing store bắt buộc có | store-review báo chặn, không nộp được | `SUPPORT_EMAIL` không (dùng hộp thư công ty); `PRIVACY_BASE_URL` **có** (Infra dựng trang tĩnh miễn phí) |
-| `REVENUECAT_API_KEY`, `REVENUECAT_SECRET_KEY` | track `sub`: trial, trả tiền, doanh thu; Ops dựng project/offering | phễu doanh thu `n/a`, `/scout-review` phải hỏi số | **có** (`rc.project`) |
+| `SUPPORT_EMAIL`, `PRIVACY_BASE_URL` | listing store bắt buộc có | store-review báo chặn, không nộp được | `SUPPORT_EMAIL` không (thiếu thì dùng `COMPANY_GMAIL`, không thành vướng TAY); `PRIVACY_BASE_URL` **có** (Infra dựng trang tĩnh miễn phí) |
+| `REVENUECAT_API_KEY` (đọc số cho analyst/scout-review), `REVENUECAT_SECRET_KEY_<SLUG_HOA>` (mỗi app/project một key; slug viết hoa, `-` → `_`) | track `sub`: trial, trả tiền, doanh thu; Ops dựng project/offering; khoá public SDK nằm trong `handoff/INFRA.md` | phễu doanh thu `n/a`, `/scout-review` phải hỏi số | **có** (`rc.project`) |
 | `ADMOB_APP_ID_ANDROID`, `ADMOB_APP_ID_IOS` (hoặc tài khoản AdMob đã đăng nhập) | track `ads` | app dùng id quảng cáo thử, không có doanh thu | **có** (`admob.app`) |
 | `SENSORTOWER_EMAIL`, `SENSORTOWER_PASSWORD`; `APPMAGIC_EMAIL`, `APPMAGIC_PASSWORD` (AppMagic: bảng xếp hạng có sẵn lượt tải và doanh thu) | scout: doanh thu và lượt tải đối thủ | scout dùng nguồn miễn phí, điểm "có tiền trong ngách" kém tin cậy hơn | không |
 | `ZALO_OA_ID` | marketing VN | bỏ kênh Zalo OA | không |

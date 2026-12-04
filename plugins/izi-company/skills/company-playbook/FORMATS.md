@@ -120,7 +120,7 @@ Cần anh làm (không chặn):
 Trong lúc chờ: iOS nộp bản chưa bật subscription (paywall ẩn), Android dừng ở bản build; mọi việc khác vẫn chạy (D-14)
 Trả lời: /company done H-012      (làm xong phần nào thì ghi rõ: /company done H-012 "xong asc.subs")
 ```
-Mục loại H chỉ dành cho việc tay (danh sách "Luôn cần chủ công ty" trong mẫu `## Quyền tự làm (izi-company)` cuối file này; PIPELINE.md mục "Luôn cần anh" có cùng danh sách) và luôn có dòng `Trong lúc chờ: <phương án dự phòng CEO đã cho chạy>`; không có dự phòng thì ghi `Trong lúc chờ: <việc X> đứng yên, việc khác vẫn chạy`. Mỗi app chỉ một mục "Việc tay cho <app>" đang `[MỞ]`; việc tay mới của app đó thêm dòng vào mục đang mở. Câu hỏi chọn cách làm (`Loại: QUYẾT`) không vào INBOX khi `CEO: tự quyết`, trừ phương án cần tiền (G5) hoặc dừng app có người dùng (G6).
+Mục loại H chỉ dành cho việc tay, không bao giờ cho tiền (chi tiền luôn là mục G5) (danh sách "Luôn cần chủ công ty" trong mẫu `## Quyền tự làm (izi-company)` cuối file này; PIPELINE.md mục "Luôn cần anh" có cùng danh sách) và luôn có dòng `Trong lúc chờ: <phương án dự phòng CEO đã cho chạy>`; không có dự phòng thì ghi `Trong lúc chờ: <việc X> đứng yên, việc khác vẫn chạy`. Mỗi app chỉ một mục "Việc tay cho <app>" đang `[MỞ]`; việc tay mới của app đó thêm dòng vào mục đang mở. Câu hỏi chọn cách làm (`Loại: QUYẾT`) không vào INBOX khi `CEO: tự quyết`, trừ phương án cần tiền (G5) hoặc dừng app có người dùng (G6).
 
 Mã: `G1|G4|G5|G6|H` + số tăng dần, không dùng lại. Trạng thái trong ngoặc vuông: `[MỞ]` → `[XONG <ngày>: <trả lời>]`. Anh có thể trả lời bằng lệnh hoặc ghi dòng `→ Trả lời: …` ngay dưới khối; lượt sau điều phối đọc, làm theo, đổi trạng thái. Khối `[XONG]` quá 14 ngày chuyển sang `company/runs/INBOX_ARCHIVE.md`.
 
@@ -173,7 +173,7 @@ Mỗi thao tác tạo/sửa trên console/dashboard một dòng (Ops, Infra, Bra
 | 2026-12-03 09:12 | sitestamp.ops | App Store Connect | asc.app: tạo app record SiteStamp, SKU sitestamp | xong | https://appstoreconnect.apple.com/apps/67… |
 | 2026-12-03 10:40 | company.brand | TikTok | sửa tên hiển thị → IZI Software, avatar, bio VN | xong | https://www.tiktok.com/@izisoftware |
 ```
-`Ai` là tên việc (`<app>.ops`, `<app>.infra`, `company.brand`…) hoặc agent team con (`sitestamp.release`). Không ghi khoá, mật khẩu, mã 2 bước vào file này; khoá mới chỉ ghi "đã lưu `<TÊN_BIẾN>`".
+`Ai` luôn là tên việc `<slug>.<vai>` (`sitestamp.ops`, `sitestamp.infra`, `company.brand`, `sitestamp.release`, `sitestamp.mkt`); agent team con dùng tên việc đang chạy nó. Không ghi khoá, mật khẩu, mã 2 bước vào file này; khoá mới chỉ ghi "đã lưu `<TÊN_BIẾN>`".
 
 ## company/BRAND.md — nhận diện và kênh (Brand ghi)
 ```
@@ -190,13 +190,10 @@ Bộ nhận diện: company/brand/ (logo.svg, logo-512.png, avatar-<nền tảng
 | Nền tảng | Phạm vi | Handle | Tên hiển thị | Avatar | Bio | Link | Số bài | Trạng thái | Kiểm lần cuối |
 |---|---|---|---|---|---|---|---|---|---|
 | TikTok | chung | @izisoftware | IZI Software | brand/avatar-tiktok.png | VN | https://izisoft.app | 0 | khớp | 2026-12-03 |
-| TikTok | sitestamp | @chuyenluongthang | SiteStamp by IZI Software | brand/sitestamp/avatar-tiktok.png | EN | https://sitestamp.izisoft.app | 12 | đề xuất handle @sitestamp.app | 2026-12-03 |
+| TikTok | sitestamp | @chuyenluongthang | SiteStamp by IZI Software | brand/sitestamp/avatar-tiktok.png | EN | https://sitestamp.izisoft.app | 12 | đề xuất handle @sitestamp.app (kênh đã có bài nên không tự đổi) | 2026-12-03 |
 | YouTube | chung | — | IZI Software | — | — | — | — | thiếu (TAY) | 2026-12-03 |
-
-## Đề xuất handle
-- TikTok sitestamp: @chuyenluongthang → @sitestamp.app (kênh đã có bài nên không tự đổi)
 ```
-`Phạm vi`: `chung` hoặc slug app. `Trạng thái`: `khớp` · `đã sửa` · `đề xuất handle` · `thiếu (TAY)` · `bỏ`. Kênh `thiếu (TAY)` gom vào một mục H "tạo kênh"; trong lúc chờ marketing bỏ kênh đó.
+`Phạm vi`: `chung` hoặc slug app. `Trạng thái`: `khớp` · `đã sửa` · `lệch (<ô>)` · `đề xuất handle <@mới>` · `chưa kiểm` · `chưa rõ` · `thiếu (TAY)` · `bỏ` (không áp dụng). Handle đề xuất nằm ngay trong ô Trạng thái, không có mục riêng; báo cáo ngày nhắc các dòng này. Kênh `thiếu (TAY)` gom vào một mục H "tạo kênh"; trong lúc chờ marketing bỏ kênh đó.
 
 ## apps/<slug>/handoff/OPS.md — chuẩn bị store (Platform Ops ghi)
 ```
@@ -222,14 +219,14 @@ Cập nhật: 2026-12-03 09:40 · OPS: 7 xong · 1 vướng TAY (asc.subs)
 ## apps/<slug>/handoff/INFRA.md — hạ tầng production (Infra ghi, agent release đọc)
 ```
 # Hạ tầng production — SiteStamp
-Kiểm lần cuối: 2026-12-03 10:05 · INFRA: trang tĩnh https://sitestamp-legal.pages.dev · backend https://api.sitestamp.izisoft.app · vướng TAY: không
+Kiểm lần cuối: 2026-12-03 10:05 · INFRA: trang tĩnh https://sitestamp-legal.pages.dev · backend https://sitestamp-api.izisoft.app · vướng TAY: không
 
 | Thứ | URL production | Nơi chạy | Cách deploy lại | Healthcheck | Ngày kiểm |
 |---|---|---|---|---|---|
 | Trang tĩnh: chính sách quyền riêng tư | https://sitestamp-legal.pages.dev/legal/privacy | Cloudflare Pages `sitestamp-legal` | `wrangler pages deploy site --project-name sitestamp-legal` | `curl -fsS -o /dev/null -w '%{http_code}' <url>` = 200 | 2026-12-03 |
 | Trang tĩnh: điều khoản | https://sitestamp-legal.pages.dev/legal/terms | như trên | như trên | như trên | 2026-12-03 |
 | Trang tĩnh: hỗ trợ | https://sitestamp-legal.pages.dev/support | như trên | như trên | như trên | 2026-12-03 |
-| Backend API | https://api.sitestamp.izisoft.app | server `/srv/izi/sitestamp/`, docker compose | `ssh -i "$SERVER_SSH_KEY_PATH" -p "${SERVER_SSH_PORT:-22}" "$SERVER_SSH_USER@$SERVER_SSH_HOST" 'cd /srv/izi/sitestamp && git pull && docker compose up -d --build'` | `curl -fsS https://api.sitestamp.izisoft.app/health` | 2026-12-03 |
+| Backend API | https://sitestamp-api.izisoft.app | server `/srv/izi/sitestamp/`, docker compose | `ssh -i "$SERVER_SSH_KEY_PATH" -p "${SERVER_SSH_PORT:-22}" "$SERVER_SSH_USER@$SERVER_SSH_HOST" 'cd /srv/izi/sitestamp && git pull && docker compose up -d --build'` | `curl -fsS https://sitestamp-api.izisoft.app/health` | 2026-12-03 |
 | Web admin | không cần | — | — | — | 2026-12-03 |
 
 ## Khoá public (không bí mật)
@@ -238,7 +235,15 @@ Kiểm lần cuối: 2026-12-03 10:05 · INFRA: trang tĩnh https://sitestamp-le
 
 ## Thiếu
 - (không)
+
+## Cần CEO quyết          (chỉ khi có; khối như §2 "Team con hỏi")
+Loại: QUYẾT
+Lý do: …
+Phương án: a) … · b) … · c) …
+Khuyên: <chữ> — <vì sao>
+Lúc: <YYYY-MM-DD HH:MM>
 ```
+Dòng `Kiểm lần cuối: <ngày giờ> · INFRA: …` chỉ Infra ghi, và có dòng này mới coi việc `infra` là xong. Ops chỉ được tạo/sửa mục `## Khoá public (không bí mật)`, không đụng phần khác. Mục `## Cần CEO quyết` có khối → `company.sh status` in `infra QUYẾT: <Lý do>`; CEO trả lời vào `CLAUDE.md` app rồi mở lại `<app>.infra`. Mọi tên của app là subdomain một cấp (`<slug>-api`, `<slug>-admin`, `<slug>-legal`), không bao giờ `api.<slug>.…`.
 Ô đầu của trang tĩnh bắt đầu bằng `Trang tĩnh`, của backend bằng `Backend` — `company.sh status` lấy URL https đầu tiên của hai loại dòng này. Thứ không cần ghi `không cần` ở cột URL; thiếu thì ghi `thiếu server` ở cột URL và dòng ở mục Thiếu nêu dự phòng đang chạy. Lệnh deploy lại dùng tên biến của file bí mật (`$SERVER_SSH_HOST`…), không ghi giá trị.
 
 ## company/apps/<slug>.md — hồ sơ app
@@ -264,6 +269,7 @@ Mỗi ngày đúng một khối, khối mới ở cuối. Số lấy từ `compa
 
 **Cần anh quyết (2):** G1-003 chọn ý tưởng · G5-004 Spark Ads 50 USD cho SiteStamp (còn lại sau khoản này: 44 USD)
 **Việc tay của anh (không chặn):** H-012 ký Paid Apps Agreement cho SiteStamp — trong lúc chờ: iOS nộp bản chưa bật subscription
+**Kẹt:** (không)
 **Ngân sách tháng 12:** duyệt 56 · đã chi 12 · còn lại 94 / 150 USD (UA + marketing)
 **Tóm tắt:** một đến ba câu: hôm qua tới hôm nay cái gì đã xong, cái gì đang chạy, cái gì kẹt.
 
@@ -286,7 +292,7 @@ Anh đảo lại: /company reject D-<n> "lý do"
 ## Số liệu sau phát hành        (chỉ khi có app live)
 | App | Ngày thứ | Lượt cài | Trial | Trả tiền | D1 | D7 | Doanh thu | So với dự đoán |
 ```
-Quy tắc viết: ≤60 dòng; dòng "Cần anh quyết" luôn đứng đầu và chỉ gồm cổng G, không có thì ghi `(không)`; dòng "Việc tay của anh (không chặn)" liệt kê mục H đang mở kèm phần `Trong lúc chờ`, không có thì `(không)`; dòng ngân sách lấy từ `company.sh ledger`; mục "CEO đã quyết hôm nay" liệt kê mọi dòng DECISIONS hôm nay có `Ai` = `CEO` (kèm mã D) hoặc `điều phối (tự chọn)`, không có thì `(không)`; con số phải là số script in ra, số chưa có ghi `n/a`; so với hôm qua thì ghi phần chênh trong ngoặc; không chép log. Bản gửi Lark là phần từ đầu tới hết bảng app (≤25 dòng) kèm đường dẫn file.
+Quy tắc viết: ≤60 dòng; dòng "Cần anh quyết" luôn đứng đầu và chỉ gồm cổng G, không có thì ghi `(không)`; dòng "Việc tay của anh (không chặn)" liệt kê mục H đang mở kèm phần `Trong lúc chờ`, không có thì `(không)`; dòng "Kẹt" liệt kê việc mà team con hỏi cùng một lý do lần thứ 3 (CEO không mở lại, việc đó đứng yên): `<việc>: <lý do> (D-<n>, D-<m>)`, không có thì `(không)`; dòng ngân sách lấy từ `company.sh ledger`; mục "CEO đã quyết hôm nay" liệt kê mọi dòng DECISIONS hôm nay có `Ai` = `CEO` (kèm mã D) hoặc `điều phối (tự chọn)`, không có thì `(không)`; con số phải là số script in ra, số chưa có ghi `n/a`; so với hôm qua thì ghi phần chênh trong ngoặc; không chép log. Bản gửi Lark là phần từ đầu tới hết bảng app (≤25 dòng) kèm đường dẫn file.
 
 ## CLAUDE.md của lab/
 ```
@@ -341,7 +347,7 @@ Không ghi giá trị vào bất kỳ file nào trong repo.
 ## Quyết định của CEO (izi-company)
 (trống)
 ```
-Mục `## Quyết định của CEO (izi-company)` luôn là mục cuối file. CEO thêm mỗi quyết định một dòng `- <YYYY-MM-DD HH:MM> <nguồn: team|mkt|scout> <tóm tắt câu hỏi> → <phương án>: <việc team phải làm>` (dòng đầu tiên thay cho `(trống)`). Team con thấy dòng mới hơn lúc mình ghi NEED_HUMAN → đó là trả lời: đổi STATE về `RUNNING`, ghi Nhật ký, làm theo.
+Mục `## Quyết định của CEO (izi-company)` luôn là mục cuối file. CEO thêm mỗi quyết định một dòng `- <YYYY-MM-DD HH:MM> <nguồn: team|mkt|scout> <tóm tắt câu hỏi> → <phương án>: <việc team phải làm>` (dòng đầu tiên thay cho `(trống)`). Team con thấy dòng có giờ ≥ `Lúc:` của khối NEED_HUMAN của mình → đó là trả lời: đổi STATE về `RUNNING`, ghi Nhật ký, làm theo. CEO mở lại team bằng `company.sh restart` hoặc `run` với đúng lệnh gốc; quyết định không bao giờ nằm trong prompt.
 
 ## Mục `## Quyền tự làm (izi-company)` — dùng chung cho CLAUDE.md của lab và app
 Bản gọn của luật công ty cho agent team con; agent đọc mục này, không cần đọc tài liệu nào khác. `/company-setup` điền `<WS>` (đường dẫn tuyệt đối của workspace), `<CHROME_DEVICE_ID>`, `<TEAM_ID_APPLE>`, `<PLAY_DEVELOPER_ACCOUNT>`, `<DEPLOY_DOMAIN>` từ CONFIG; giá trị trống thì ghi `(chưa có)` và việc cần nó coi như vướng mục "Luôn cần chủ công ty".
@@ -357,10 +363,13 @@ Loại: QUYẾT | TAY
 Phương án: a) <…> · b) <…> · c) <…>        (bắt buộc khi QUYẾT; khuyến khích khi TAY)
 Khuyên: <chữ cái> — <một câu vì sao>
 Dự phòng: <chữ cái tự làm được nếu phương án khuyên cần tay người>   (bắt buộc khi TAY)
+Lúc: <YYYY-MM-DD HH:MM>                      (giờ ghi NEED_HUMAN)
 
 QUYẾT = chọn giữa các cách làm (bỏ tính năng, đổi copy, chọn hosting miễn phí, bỏ một kênh, nới phạm vi, chấp nhận
 bug low…): CEO trả lời ngay trong lượt, ghi vào `## Quyết định của CEO (izi-company)` cuối file này. TAY = chỉ người làm
-được, thuộc danh sách "Luôn cần chủ công ty".
+được, thuộc danh sách "Luôn cần chủ công ty". Cần chi tiền → `QUYẾT`, phương án tốn tiền đánh dấu `(G5)`, kèm `Dự phòng`
+không tốn tiền. Câu hỏi coi là đã được trả lời khi mục Quyết định có dòng `- <YYYY-MM-DD HH:MM> …` mới hơn hoặc bằng
+`Lúc`: khi đó đổi STATE về `RUNNING`, ghi Nhật ký, làm theo.
 
 Làm ở đâu: profile Chrome của công ty (`select_browser` deviceId `<CHROME_DEVICE_ID>`) hoặc API/CLI với khoá trong biến
 môi trường. Mở tab mới (`tabs_create_mcp`), đọc trang bằng `get_page_text`/`find`, không bấm nút mở hộp thoại JS. Mỗi thao
@@ -379,21 +388,27 @@ nào khác, không in lại.
   Program Policies, US export laws); App content (Privacy policy, App access + tài khoản demo, Ads, Content rating, Target
   audience, Data safety, News, Government apps); store listing; internal testing + tester; service account trên Google
   Cloud (project `izi-<tên workspace>-play`) mời vào Users and permissions với quyền Release cho app của công ty.
-- Post for Me: tạo API key nếu chưa có; nối kênh (OAuth) bằng tài khoản mạng xã hội đã đăng nhập; nối lại kênh `disconnected`.
+- Post for Me: một key cấp công ty (`izi-<tên workspace>`): `secret-has POST_FOR_ME_API_KEY` trước, có thì dùng, chỉ tạo
+  khi công ty chưa có; nối kênh (OAuth) bằng tài khoản mạng xã hội đã đăng nhập; nối lại kênh `disconnected`.
 - AdMob: app + ad unit theo REQUIREMENTS (`ADMOB_APP_ID_ANDROID/IOS`; ad unit vào `handoff/INFRA.md`). RevenueCat: project,
-  app, entitlement, offering, product; khoá public SDK vào `handoff/INFRA.md`, `REVENUECAT_SECRET_KEY` vào file bí mật.
+  app, entitlement, offering, product; khoá public SDK vào `handoff/INFRA.md`, secret key của project vào file bí mật tên
+  `REVENUECAT_SECRET_KEY_<SLUG_HOA>` (slug viết hoa, `-` → `_`); `REVENUECAT_API_KEY` để analyst/scout-review đọc số.
   Firebase: như devops vẫn làm.
 - Cloudflare (khi có `CLOUDFLARE_API_TOKEN`): DNS record trong zone `<DEPLOY_DOMAIN>` (comment `izi-company:<slug>`), Pages
   project + `wrangler pages deploy`, proxy/SSL cho subdomain của app. Không đổi nameserver, không xoá record không có comment
   `izi-company:`.
 - Server (khi có `SERVER_SSH_HOST`): backend của app dưới `/srv/izi/<slug>/` (docker compose hoặc pm2), reverse proxy theo
-  `<slug>-api.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác trên máy.
+  `<slug>-api.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác trên máy. Chỉ khi server chưa có: được dựng một reverse proxy
+  chung dưới `/srv/izi/_proxy/` và cài PostgreSQL (đã có thì dùng cái đang có, chỉ tạo DB + user mới cho app). Chấp nhận
+  điều khoản ACME của Let's Encrypt (`certbot --agree-tos`) được phép, không phải hợp đồng cấp tài khoản.
+- Thiếu `SUPPORT_EMAIL` → dùng `COMPANY_GMAIL`, không ghi vướng TAY.
 - Mạng xã hội của công ty: sửa tên hiển thị, avatar, ảnh bìa, bio, link, category của kênh có trong `<WS>/company/BRAND.md`;
   đổi handle chỉ khi kênh chưa có bài nào.
 - Không bao giờ xoá hoặc thu hồi chứng chỉ, khoá đang dùng.
 
-Luôn cần chủ công ty (không tự làm, không lách; ghi NEED_HUMAN `Loại: TAY` kèm `Dự phòng`):
-- Chi tiền dưới mọi hình thức: quảng cáo, KOC, gói dịch vụ, thuê server, mua tên miền, nâng gói (cổng G5).
+Luôn cần chủ công ty (không tự làm, không lách; ghi NEED_HUMAN `Loại: TAY` kèm `Dự phòng`, riêng chi tiền ghi `QUYẾT`):
+- Chi tiền dưới mọi hình thức: quảng cáo, KOC, gói dịch vụ, thuê server, mua tên miền, nâng gói → `Loại: QUYẾT`, phương
+  án tốn tiền đánh dấu `(G5)`, `Dự phòng` không tốn tiền (CEO mở cổng G5 và cho chạy dự phòng).
 - Duyệt ý tưởng (G1); dừng hẳn hoặc gỡ khỏi store một app đã có người dùng thật (G6).
 - Ký/chấp nhận hợp đồng: Apple Paid Apps Agreement, thuế, ngân hàng; Program License Agreement mới; Play payments profile.
 - Mã 2 bước, xác minh số điện thoại, xác minh danh tính, captcha không qua được.

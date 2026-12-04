@@ -24,7 +24,7 @@ Luôn qua `bash company/bin/company.sh run <app>.<việc> <thư mục> "<lệnh>
 | `setup` | (CEO tự làm, không mở Claude) | — | xem "Dựng thư mục app" | thư mục app có `handoff/`, `CLAUDE.md`, `.git` | `build` + marketing `pre`; cùng lượt mở `setup`, `ops`, `infra` (+ `brand`) |
 | `setup` | `<app>.setup` | app | `/izi-team:team-setup` | job thoát 0 | (cùng lượt với trên) |
 | `setup` | `<app>.ops` | app | `/izi-company:ops <slug>` (thêm mã việc, vd `asc.app play.sa`, để làm lại riêng việc đó) | có `handoff/OPS.md`, mọi dòng `xong`/`đã có`/`bỏ`/`vướng TAY` | (cùng lượt; không chặn `build`) |
-| `setup` | `<app>.infra` | app | `/izi-company:infra <slug>` | có `handoff/INFRA.md` | (cùng lượt; không chặn `build`) |
+| `setup` | `<app>.infra` | app | `/izi-company:infra <slug>` | `handoff/INFRA.md` có dòng `Kiểm lần cuối: <ngày>` (chỉ Infra ghi) | (cùng lượt; không chặn `build`) |
 | `setup`, cần kênh riêng | `<app>.brand` | app | `/izi-company:brand <slug>` | job thoát 0 | khi `BRAND_MODE` = `riêng`, hoặc `chung+riêng` mà thị trường/ngôn ngữ của app khác kênh chung |
 | (công ty) | `company.brand` | `.` (gốc workspace) | `/izi-company:brand` | có `company/BRAND.md` | lượt đầu sau setup khi chưa có `company/BRAND.md`; rồi mỗi 30 ngày (`git log -1 --format=%cs company/BRAND.md`) |
 | `build` | `<app>.build` | app | `/izi-team:team-build auto no-release handoff/REQUIREMENTS.md` | `qa/STATE.md` `DONE` và `FEATURES.md` không còn `todo`/`in_progress`/`in_review`/`approved` | `qa` |
@@ -56,7 +56,7 @@ Kết luận của VALIDATION sau khi có bộ bàn giao:
 | `Kết luận:` | Làm gì |
 |---|---|
 | `ĐỦ ĐỂ BUILD` | sang `setup` |
-| `CẦN TEST NỘI DUNG` | `T0: bỏ qua` (mặc định) → sang `setup`, nội dung giai đoạn `pre` đóng vai trò phép thử; `T0: chạy trước` → ở `lab/`: `/izi-marketing:mkt-setup` giai đoạn `t0` rồi `/izi-marketing:mkt t0`; có `lab/mkt/T0_RESULT.md` → `/izi-scout:scout-spec IDEA-xxx` để validator kết luận lại; `Đạt = có` → `setup`, `không` → thẻ `parked`, lấy ý tưởng đã duyệt kế tiếp, báo trong báo cáo ngày |
+| `CẦN TEST NỘI DUNG` | `T0: bỏ qua` (mặc định) → sang `setup`, nội dung giai đoạn `pre` đóng vai trò phép thử; `T0: chạy trước` → ở `lab/`: `/izi-marketing:mkt-setup` giai đoạn `t0` rồi `/izi-marketing:mkt t0`; có `lab/mkt/T0_RESULT.md` → `/izi-scout:scout-spec IDEA-xxx` để validator kết luận lại; CEO quyết theo kết quả (ý tưởng đã qua G1, không G1 lần hai): `Đạt = có` → `setup`, `không` → thẻ `parked`, ghi DECISIONS, lấy ý tưởng đã duyệt kế tiếp, báo trong báo cáo ngày |
 | `CẦN TEST TRẢ PHÍ` | INBOX loại **G5** (chi tiền): kèm kế hoạch test và số tiền trong VALIDATION, và lựa chọn "bỏ qua test, build luôn" khi `NGÂN SÁCH UA` là 0. Trong lúc chờ lấy ý tưởng đã duyệt kế tiếp |
 | `KHÔNG ĐỦ` | thẻ `parked`, ghi DECISIONS, lấy ý tưởng kế tiếp |
 
@@ -90,11 +90,13 @@ Loại: QUYẾT | TAY
 Phương án: a) <…> · b) <…> · c) <…>        (bắt buộc khi QUYẾT)
 Khuyên: <chữ cái> — <vì sao>
 Dự phòng: <chữ cái tự làm được>             (bắt buộc khi TAY)
+Lúc: <YYYY-MM-DD HH:MM>                      (giờ ghi NEED_HUMAN)
 ```
 - `QUYẾT` = chọn giữa các cách làm (bỏ tính năng, đổi copy, chọn hosting miễn phí, bỏ một kênh, nới phạm vi, chấp nhận bug low…) → "CEO trả lời một QUYẾT", không bao giờ tới anh, trừ phương án cần tiền (→ G5) hoặc dừng app có người dùng (→ G6).
-- `TAY` = việc trong "Luôn cần anh" → thêm một dòng (việc anh làm, đúng trang + nút) vào mục H "Việc tay cho <app>" đang mở của app/lab đó (chưa có thì mở mới, có `Trong lúc chờ:`) và **chạy `Dự phòng` ngay**, làm như một QUYẾT đã chọn phương án đó.
+- **Tiền luôn qua G5.** Team con ghi chi tiền là `QUYẾT`, phương án cần tiền đánh dấu `(G5)`, kèm `Dự phòng` không tốn tiền. Ở phía CEO, mọi `TAY`, `vướng TAY` hay phương án có lý do là tiền → mục **G5** (ghi LEDGER khi duyệt), đồng thời chạy dự phòng; không bao giờ thành mục H.
+- `TAY` = việc trong "Luôn cần anh" (trừ tiền) → thêm một dòng (việc anh làm, đúng trang + nút) vào mục H "Việc tay cho <app>" đang mở của app/lab đó (chưa có thì mở mới, có `Trong lúc chờ:`) và **chạy `Dự phòng` ngay**, làm như một QUYẾT đã chọn phương án đó.
 - Thiếu dòng `Loại` (scout, team bản cũ) → CEO tự phân loại: lý do không nằm trong "Luôn cần anh" thì là `QUYẾT`.
-- Ghi `TAY` mà việc nằm trong "Quyền tự làm" → không phải TAY: giao ops/infra/brand (bảng dưới).
+- Ghi `TAY` mà việc nằm trong "Quyền tự làm" → không phải TAY: giao ops/infra/brand (bảng dưới). Việc đó thoát → `company.sh restart` team đang chờ. Cùng lý do đã giao ops/infra một lần mà team vẫn `NEED_HUMAN` → coi là TAY (mục H), không giao lần nữa.
 - Mỗi app chỉ một mục "Việc tay cho <app>" `[MỞ]`; một lý do chỉ một dòng: `grep` INBOX trước khi thêm.
 
 | Team con hỏi | CEO làm |
@@ -105,9 +107,10 @@ Dự phòng: <chữ cái tự làm được>             (bắt buộc khi TAY)
 | team: còn bug ngoài mức fix | theo `MỨC FIX` trong CONFIG, không hỏi |
 | team: bug retest fail 3 lần, quá 8 vòng | QUYẾT: thêm một chuyến fix ghi rõ nguyên nhân · ẩn/bỏ tính năng · chấp nhận bug Low/Medium ghi known issue |
 | team: Firebase `CẦN HỎI`, chọn nơi host | QUYẾT: dùng tiếp cấu hình đang có / nơi miễn phí |
-| team/mkt: thiếu app record, service account, APNs key, khoá Post for Me, kênh chưa nối hoặc `disconnected` | mở `<app>.ops <mã việc>` (`asc.app`, `play.app`, `play.sa`, `asc.apns`, `pfm.key`, `pfm.channels`…); chỉ thành TAY khi ops báo `vướng TAY` |
-| team: thiếu server, URL production, trang chính sách | mở `<app>.infra` |
-| ops/infra/brand: `vướng TAY` (digest in `ops: … vướng TAY (…)`) | gom vào **một** mục H mỗi app "Việc tay cho <app>" (đúng trang + nút cho từng việc), kèm `Trong lúc chờ:` |
+| team/mkt: thiếu app record, service account, APNs key, khoá Post for Me, kênh chưa nối hoặc `disconnected` | mở `<app>.ops <mã việc>` (`asc.app`, `play.app`, `play.sa`, `asc.apns`, `pfm.key`, `pfm.channels`…); ops thoát → `restart` team đang chờ; thành TAY khi ops báo `vướng TAY`, hoặc đã giao một lần mà team vẫn hỏi cùng lý do |
+| team: thiếu server, URL production, trang chính sách | mở `<app>.infra`; infra thoát → `restart` team đang chờ; đã giao một lần mà vẫn hỏi cùng lý do → TAY |
+| infra: `QUYẾT` (`status` in `infra QUYẾT: <Lý do>`, khối ở mục `## Cần CEO quyết` của `handoff/INFRA.md`) | CEO trả lời như một QUYẾT, ghi vào `CLAUDE.md` app, rồi mở lại `<app>.infra` |
+| ops/infra/brand: `vướng TAY` (digest in `ops: … vướng TAY (…)`; brand: kênh `thiếu (TAY)` trong `company/BRAND.md`) | gom vào **một** mục H mỗi app "Việc tay cho <app>" (đúng trang + nút cho từng việc), kèm `Trong lúc chờ:`; vướng vì tiền (thuê server, mua tên miền) → mục G5 |
 | scout: 0 thẻ KEEP (`DONE` hoặc `NEED_HUMAN` mà 0 thẻ `validated`) | "Scout không ra ý tưởng" bên dưới |
 | bất kỳ: phiên/token hết hạn | việc tương ứng đăng nhập lại (`secret-get` cho đúng trang) hoặc ops tạo khoá mới; vướng mã 2 bước/xác minh → TAY, `notify` ngay |
 | bất kỳ: tài khoản bị hạn chế | TAY (xác minh/khiếu nại): mục "Việc tay cho <app>" + `notify` ngay; việc khác vẫn chạy |
@@ -115,13 +118,14 @@ Dự phòng: <chữ cái tự làm được>             (bắt buộc khi TAY)
 ## CEO trả lời một QUYẾT
 
 Ngay trong lượt — không đợi lượt sau, không đợi giờ:
+0. Tìm cùng lý do trong `## Quyết định của CEO (izi-company)` của app/lab. Lần thứ 2 → chọn phương án khác lần trước hoặc `Dự phòng`. Lần thứ 3 → không mở lại; ghi vào mục "Kẹt" của báo cáo ngày, việc đó đứng yên.
 1. Chọn theo thứ tự: không tốn tiền > giữ được ngày ra mắt > ít rủi ro store > giữ phạm vi REQUIREMENTS. `Khuyên` của team là gợi ý; chọn khác được nếu lý do rõ.
 2. Thêm một dòng cuối mục `## Quyết định của CEO (izi-company)` trong `CLAUDE.md` của app/lab (dòng đầu thay cho `(trống)`): `- <YYYY-MM-DD HH:MM> <nguồn: team|mkt|scout> <tóm tắt câu hỏi> → <phương án>: <việc team phải làm>`. CLAUDE.md nạp vào mọi phiên và sub agent nên quyết định sống qua các lượt.
 3. Một dòng `company/DECISIONS.md`: `Mã` = `D-<n>` (số lớn nhất đang có + 1: `grep -oE 'D-[0-9]+' company/DECISIONS.md | sort -t- -k2 -n | tail -1`), `Ai` = `CEO`.
-4. Mở lại team ngay: `company.sh run <việc> <thư mục> "<lệnh cũ> — CEO đã quyết: <một câu>. Xem mục Quyết định của CEO trong CLAUDE.md."` (lệnh cũ = dòng `base_prompt`, không có thì `prompt`, trong `company/.jobs/<việc>.job`), hoặc `company.sh restart <việc>` (chạy lại đúng lệnh cũ; team thấy dòng mới trong CLAUDE.md). Team đọc STATE `NEED_HUMAN` + câu này → về `RUNNING`, làm tiếp.
+4. Mở lại team ngay: `company.sh restart <việc>`, hoặc `company.sh run <việc> <thư mục> "<lệnh gốc>"` với **đúng lệnh gốc** (dòng `base_prompt`, không có thì `prompt`, trong `company/.jobs/<việc>.job`). Không thêm gì vào prompt: quyết định chỉ nằm trong CLAUDE.md. Team thấy dòng quyết định có giờ ≥ `Lúc:` của khối NEED_HUMAN → coi là đã trả lời, về `RUNNING`, làm theo.
 5. Báo cáo ngày, mục "CEO đã quyết hôm nay": `D-<n> <app>: <câu hỏi> → <phương án>`. Anh đảo lại bằng `/company reject D-<n> "lý do"`.
 
-Phương án tốt nhất cần tiền → mục G5, đồng thời làm bước 2–4 với phương án không tốn tiền tốt nhất. Phương án là dừng app có người dùng → G6. Anh `reject D-<n>` → làm lại bước 2–4 với phương án anh muốn: dòng CLAUDE.md có tóm tắt `anh đảo D-<n> (<lý do>)`, dòng DECISIONS mới `Ai` = `CEO`, mã D mới, nêu `đảo D-<n>`. CONFIG `CEO: hỏi anh` → hành vi cũ: mọi QUYẾT thành mục H (có `Em khuyên:` và dự phòng).
+Phương án tốt nhất cần tiền (đánh dấu `(G5)`) → mục G5, đồng thời làm bước 2–4 với `Dự phòng` / phương án không tốn tiền tốt nhất. Phương án là dừng app có người dùng → G6. Anh `reject D-<n>` → làm lại bước 2–4 với phương án anh muốn: dòng CLAUDE.md có tóm tắt `anh đảo D-<n> (<lý do>)`, dòng DECISIONS mới `Ai` = `CEO`, mã D mới, nêu `đảo D-<n>`. CONFIG `CEO: hỏi anh` → hành vi cũ: mọi QUYẾT thành mục H (có `Em khuyên:` và dự phòng).
 
 ## Quyền tự làm (làm không hỏi)
 
@@ -129,10 +133,11 @@ Cho Platform Ops, Infra, Brand và agent `release`/`devops`/`publisher` của te
 
 - **App Store Connect** (team `TEAM_ID_APPLE`): đăng ký Bundle ID (API); tạo app record (My Apps → + → New App: tên, ngôn ngữ chính, bundle, SKU = slug); App Information, Pricing theo REQUIREMENTS; subscription group + sản phẩm; App Privacy; Age Rating; ảnh chụp; nhóm TestFlight nội bộ; APNs key **mới** khi cần push (Certificates, IDs & Profiles → Keys), `.p8` vào `~/.appstoreconnect/private_keys/`.
 - **Google Play Console** (tài khoản `PLAY_DEVELOPER_ACCOUNT`; trống thì tài khoản đầu danh sách có tên công ty): tạo app, **được tick hai ô cam kết chuẩn** (Developer Program Policies, US export laws); App content (Privacy policy, App access + tài khoản demo, Ads, Content rating, Target audience, Data safety, News, Government apps); store listing; internal testing + tester; service account trên Google Cloud (project `izi-<workspace>-play` nếu chưa có), tải JSON, mời vào Users and permissions với quyền Release cho app của công ty.
-- **Post for Me**: tạo API key nếu chưa có; nối kênh (OAuth) bằng tài khoản MXH đã đăng nhập trong profile; nối lại kênh `disconnected`.
-- **AdMob**: app + ad unit theo REQUIREMENTS (`ADMOB_APP_ID_ANDROID/IOS`; ad unit vào `handoff/INFRA.md`). **RevenueCat**: project, app, entitlement, offering, product; khoá public SDK vào `handoff/INFRA.md`, secret key vào file bí mật. **Firebase**: như devops hiện tại.
+- **Post for Me**: một key cấp công ty (`izi-<workspace>`, `POST_FOR_ME_API_KEY`): `secret-has` trước, chỉ tạo khi công ty chưa có; nối kênh (OAuth) bằng tài khoản MXH đã đăng nhập trong profile; nối lại kênh `disconnected`.
+- **AdMob**: app + ad unit theo REQUIREMENTS (`ADMOB_APP_ID_ANDROID/IOS`; ad unit vào `handoff/INFRA.md`). **RevenueCat**: project, app, entitlement, offering, product; khoá public SDK vào `handoff/INFRA.md`, secret key của project vào file bí mật tên `REVENUECAT_SECRET_KEY_<SLUG_HOA>` (slug viết hoa, `-` → `_`); `REVENUECAT_API_KEY` giữ cho analyst/scout-review đọc số. **Firebase**: như devops hiện tại.
 - **Cloudflare** (có `CLOUDFLARE_API_TOKEN`): DNS record trong zone của `DEPLOY_DOMAIN`; Pages project + `wrangler pages deploy`; proxy/SSL cho subdomain của app. Không đổi nameserver, không xoá record không do công ty tạo (record của công ty có comment `izi-company:<slug>`).
-- **Server** (có `SERVER_SSH_HOST`): backend của app công ty dưới `/srv/izi/<slug>/` (docker compose hoặc pm2), reverse proxy theo subdomain `<slug>-api.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác trên máy.
+- **Server** (có `SERVER_SSH_HOST`): backend của app công ty dưới `/srv/izi/<slug>/` (docker compose hoặc pm2), reverse proxy theo subdomain `<slug>-api.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác trên máy. Chỉ khi server chưa có: được dựng một reverse proxy chung dưới `/srv/izi/_proxy/` và cài PostgreSQL (đã có thì dùng cái đang có, chỉ tạo DB + user mới cho app); chấp nhận điều khoản ACME của Let's Encrypt (`certbot --agree-tos`) là được phép.
+- **Thiếu `SUPPORT_EMAIL`** → dùng `COMPANY_GMAIL`, không ghi vướng TAY.
 - **MXH của công ty**: sửa tên hiển thị, avatar, ảnh bìa, bio, link, category của kênh **đã có** trong `company/BRAND.md`. Đổi handle chỉ khi kênh chưa có bài; có bài rồi → ghi đề xuất vào BRAND.md, báo cáo ngày.
 
 Luật khi làm trên web: tab mới (`tabs_create_mcp`), đọc trang bằng `get_page_text`/`find`; không bấm nút mở hộp thoại JS; mỗi thao tác tạo/sửa ghi một dòng `company/OPS_LOG.md` (ngày, ai, nền tảng, việc, kết quả, link). Trang đòi đăng nhập lại → `company.sh secret-get` cho đúng trang; đòi mã 2 bước → "Luôn cần anh". Khoá lấy từ dashboard: nút Copy → `pbpaste | bash company/bin/company.sh secret-set KEY; pbcopy </dev/null`; giá trị không vào file nào khác, không in lại.
