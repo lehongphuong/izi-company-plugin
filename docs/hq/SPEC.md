@@ -1,4 +1,4 @@
-# Trụ sở (Company HQ) — đặc tả v0.1.5
+# Trụ sở (Company HQ) — đặc tả v0.1.6
 
 Trang web chạy trên máy cho chủ công ty **nhìn thấy** mọi team con đang làm gì, **điều khiển** công ty và **nhắn** cho team đang chạy, không phải mở file hay gõ lệnh. Bản thiết kế giao diện: canvas "Trụ sở izi-company" (3 màn: Trụ sở, Chi tiết việc, Cổng G1).
 
@@ -20,7 +20,8 @@ Tài liệu này là hợp đồng chung của mọi phần: CLI (`company.sh`),
 | Dặn cho lượt sau | File mới `company/ORDERS.md`, điều phối đọc mỗi lượt | Chung cho lab và app |
 | Đếm token mỗi việc | **Có**, từ `usage` trong transcript | Rẻ, giúp anh thấy việc nào tốn |
 | Thông báo | Tiêu đề tab có số việc chờ + Notification API của trình duyệt | Lark/macOS đã có sẵn, giữ nguyên |
-| Xem từ điện thoại (Tailscale), hỏi điều phối bằng chat, trả lời trên Lark, tua lại lịch sử | **Để sau** | Ngoài phạm vi 0.1.5 |
+| Xem từ điện thoại | **Cloudflare Tunnel + Access** (0.1.6, mục 8) | Không cần mở cổng, có HTTPS, đăng nhập bằng mã email; Tailscale buộc mọi máy xem phải cài app; đồng bộ lên Firebase thì lộ transcript lên mây mà Mac tắt vẫn không bấm được gì |
+| Hỏi điều phối bằng chat, trả lời trên Lark, tua lại lịch sử | **Để sau** | Ngoài phạm vi 0.1.5 |
 
 ---
 
@@ -427,3 +428,22 @@ PostToolUse, matcher `*`, không bao giờ chặn: luôn `exit 0`, không in gì
 2. Workspace giả đầy đủ + `claude` giả: `company.sh hq start` → trang mở, mọi màn hiện dữ liệu; mọi nút gọi đúng lệnh và trang đổi theo (kiểm bằng trình duyệt headless, chụp màn ở 1440px và 390px).
 3. Workspace thật `company1`, **chỉ đọc** (server chạy từ repo với `--root`, không POST): trang hiện đúng `lab-vn.scout` đang chạy với agent con và sự kiện mới nhất trễ ≤5 giây, INBOX G1-003 với 3 lựa chọn a/b/c và khuyên `c`, hai thẻ ý tưởng của lab-ads.
 4. Không có giá trị bí mật trong bất kỳ phản hồi nào (test tự động + grep thủ công trên workspace thật).
+
+---
+
+## 8. Truy cập từ xa (0.1.6)
+
+```
+điện thoại ─https─▶ Cloudflare (Access: mã email, chỉ HQ_ALLOW_EMAIL) ─▶ Tunnel ─▶ cloudflared (launchd) ─▶ hq.py 127.0.0.1:HQ_PORT
+```
+
+- **CONFIG**: `HQ_PUBLIC_HOST`, `HQ_ALLOW_EMAIL` (phẩy), `HQ_ACCESS_AUD`, `HQ_ACCESS_TEAM` (`<team>.cloudflareaccess.com`). Bí mật: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `HQ_TUNNEL_TOKEN` (setup tự lưu).
+- **hq.py**: Host `127.0.0.1|localhost:<cổng>` như cũ. Host = `HQ_PUBLIC_HOST` (hoặc `:443`) → bắt buộc JWT ở header `Cf-Access-Jwt-Assertion` (hoặc cookie `CF_Authorization`): RS256, khoá lấy từ `https://<team>/cdn-cgi/access/certs` (cache 1 giờ, kid lạ thì lấy lại tối đa mỗi phút), `exp`/`nbf` lệch ≤30 giây, `iss = https://<team>`, `aud` chứa `HQ_ACCESS_AUD`, `email` (chữ thường) trong `HQ_ALLOW_EMAIL`. Thiếu một trong bốn khoá CONFIG → 403 `chưa cấu hình truy cập từ xa`. Sai → 403 `từ xa: <lý do>`. Host khác → 403 như cũ.
+- POST từ xa: bắt buộc `Origin: https://<HQ_PUBLIC_HOST>` + token như cũ. `pause`/`resume` từ xa gọi `company.sh pause|resume "anh (từ xa)"`; `hq-actions.log` thêm ` từ xa: <email>`.
+- Trang: `<meta name="hq-remote" content="<email>">`; có email → dải "Từ xa · <email>", nút Văn phòng pixel báo chỉ mở trên máy. `/api/ping` thêm `remote` chỉ khi từ xa.
+- **CLI** `company.sh hq tunnel`:
+  - `setup [host] [email,…]` (mặc định lấy từ CONFIG): kiểm khoá → cài `cloudflared` bằng brew nếu thiếu → `hq_tunnel.py setup` (thứ tự: zone → Zero Trust org (thiếu → mã 3, TAY) → IdP One-time PIN → ứng dụng Access + policy `Chủ công ty` → ghi CONFIG → tunnel `izi-hq-<thư mục>` (config_src cloudflare, ingress host → `http://127.0.0.1:<HQ_PORT>`, còn lại 404) → CNAME proxied; DNS đang trỏ chỗ khác thì không ghi đè, mã 3) → `hq_tunnel.py token | secret-set HQ_TUNNEL_TOKEN` → dòng DECISIONS → bảo đảm Trụ sở nghe đúng cổng → cài launchd `<label>.tunnel` (`hq tunnel run`) → `hq_tunnel.py check` (không đăng nhập phải bị chuyển sang `*.cloudflareaccess.com` hoặc 401/403; trả 200 là NGUY HIỂM, mã 2). In `TRỤ SỞ TỪ XA: https://<host>/`.
+  - `run`: `TUNNEL_TOKEN=<bí mật> exec cloudflared tunnel --no-autoupdate run`. `status`: đường hầm chạy/tắt + `check`. `stop`: gỡ agent, tắt cloudflared (tài nguyên Cloudflare giữ nguyên).
+  - Có `HQ_PUBLIC_HOST` → `hq serve/start` chỉ dùng đúng `HQ_PORT` (không nhảy +20). `install-cron` cài lại agent đường hầm khi đã có `HQ_TUNNEL_TOKEN`; `uninstall-cron` gỡ cả nó. `hq status` thêm dòng `từ xa: …`.
+- **Test**: `tests/hq_remote.test.py` (JWT thật ký bằng openssl: đúng, khoá lạ, kid lạ, alg, hết hạn, aud, iss, email, thiếu cấu hình, Origin), `tests/hq_tunnel.test.py` (API Cloudflare giả: dựng đủ, chạy lại không trùng, Access trước DNS, Zero Trust chưa bật, DNS xung đột), `company.test.sh` (cổng cố định, tham số, gỡ agent).
+

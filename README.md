@@ -123,6 +123,18 @@ Không mở Claude cũng xem được: trang Trụ sở, `bash company/bin/compa
 - **Thông báo**: tiêu đề tab hiện số việc chờ; bật thông báo trình duyệt để biết khi có mục INBOX mới hoặc một việc chết.
 - **An toàn**: chỉ nghe `127.0.0.1`; nút bấm cần token trong trang và từ chối Host/Origin lạ; giá trị trong file bí mật bị che `•••` ở mọi chỗ trang hiện; nút chỉ gọi các lệnh `company.sh` cố định.
 
+#### Xem và điều khiển từ xa (Cloudflare Tunnel + Access)
+
+```bash
+bash company/bin/company.sh hq tunnel setup hq.izisoft.io anh@example.com   # một lần; thêm email: cách nhau dấu phẩy
+bash company/bin/company.sh hq tunnel status | stop
+```
+
+- Cần `CLOUDFLARE_API_TOKEN` (quyền: Account › Cloudflare Tunnel Edit, Access: Apps and Policies Edit, Access: Organizations, Identity Providers, and Groups Edit; Zone › DNS Edit) và `CLOUDFLARE_ACCOUNT_ID` trong file bí mật, tên miền đã nằm trên Cloudflare, và Zero Trust đã bật (gói Free, đặt team name một lần ở one.dash.cloudflare.com).
+- `setup` dựng bằng API theo thứ tự **đóng trước, mở sau**: đăng nhập bằng mã email (One-time PIN) → ứng dụng Access chỉ cho các email đã ghi → ghi `HQ_PUBLIC_HOST`, `HQ_ALLOW_EMAIL`, `HQ_ACCESS_AUD`, `HQ_ACCESS_TEAM` vào CONFIG → đường hầm trỏ `127.0.0.1:<HQ_PORT>` → DNS. Token đường hầm lưu `HQ_TUNNEL_TOKEN` trong file bí mật; launchd giữ `cloudflared` luôn chạy (`<label>.tunnel`, log `company/runs/tunnel.log`). Cuối lệnh tự kiểm người lạ vào bị chặn.
+- Hai lớp: Cloudflare chặn ở biên; `hq.py` tự xác minh JWT Access (RS256, đúng `aud`/`iss`, email trong danh sách) cho mọi yêu cầu mang tên miền công khai, thiếu cấu hình thì chặn hết. Nút bấm từ xa ghi `anh (từ xa)` và email vào `company/runs/hq-actions.log`.
+- Đã mở ra mạng thì Trụ sở luôn nghe đúng `HQ_PORT` (không nhảy cổng). Văn phòng pixel chỉ mở được trên máy. Máy Mac ngủ thì cả công ty lẫn đường hầm cùng dừng.
+
 Đặc tả: [`docs/hq/SPEC.md`](docs/hq/SPEC.md).
 
 ### Báo cáo và trạng thái theo ngày
@@ -180,7 +192,8 @@ python3 plugins/izi-company/scripts/tests/hq_mock.py --port 7799   # trang Trụ
 - [x] 0.1.4 — `/company-setup reconfig` hỏi lại định hướng kèm nước của từng track; `accounts`/`check` in định hướng đang dùng; AppMagic là nguồn số liệu của scout (`APPMAGIC: web`)
 - [x] 0.1.5 — trang **Trụ sở** (`company.sh hq`): xem team con và agent con theo thời gian thực từ transcript, trả lời INBOX bằng nút, tạm dừng/chạy lượt ngay, dừng/mở lại việc, nhắn team đang chạy (chèn vào phiên, `--resume`, dặn cho lượt sau), thông báo trình duyệt; `company.sh` thêm `pause resume kick answer restart msg hq office`
 - [x] 0.2.0 — công ty tự chủ: điều phối thành CEO tự quyết (`Loại: QUYẾT | TAY`), cổng mặc định chỉ G1 + G5; vai mới Platform Ops, Hạ tầng, Thương hiệu, sổ chi; setup hỏi server / tên miền / Cloudflare từ đầu; `company.sh secret-set`, `ledger`; cần izi-team ≥ 0.7.0, izi-marketing ≥ 0.2.0. Nâng cấp workspace cũ: `/company-setup check`
-- [ ] 0.3 — trả lời cổng duyệt ngay trên Lark; xem Trụ sở từ điện thoại
+- [x] 0.2.3 — Trụ sở từ xa: `company.sh hq tunnel` dựng Cloudflare Tunnel + Access bằng API, `hq.py` xác minh JWT Access
+- [ ] 0.3 — trả lời cổng duyệt ngay trên Lark
 - [ ] 0.4 — nhiều app song song, tự nâng mức tự chủ theo kết quả các app trước
 
 ## Giấy phép

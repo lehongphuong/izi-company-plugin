@@ -61,6 +61,10 @@ TỰ_CHỌN_MỖI_NGÀY: 3                (số mục tối đa được tự ch
 GIỜ_BÁO_CÁO: 08
 HQ: bật                            (bật | tắt — trang Trụ sở luôn chạy qua launchd)
 HQ_PORT: 7710
+HQ_PUBLIC_HOST: (trống)            (vd hq.izisoft.io — `company.sh hq tunnel setup` ghi; có giá trị thì Trụ sở mở được từ xa sau Cloudflare Access)
+HQ_ALLOW_EMAIL: (trống)            (email được vào Trụ sở từ xa, cách nhau dấu phẩy — setup ghi)
+HQ_ACCESS_AUD: (trống)             (aud của ứng dụng Access — setup ghi; thiếu thì hq.py chặn mọi truy cập từ xa)
+HQ_ACCESS_TEAM: (trống)            (vd <team>.cloudflareaccess.com — setup ghi)
 TICK_MAX_GAP_HOURS: 6
 TICK_KHI_VIỆC_XONG: bật            (bật | tắt — việc nền thoát là gọi lượt điều phối ngay, không đợi lịch 30 phút)
 KHI_RẢNH: bật                      (bật | tắt — máy rảnh thì CEO tự lấp: sửa bug còn lại của app đang chờ anh, scout sớm tối đa một vòng/ngày)
