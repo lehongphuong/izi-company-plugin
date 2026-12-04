@@ -409,7 +409,16 @@ PART_RE = re.compile(r"^[-*]?\s*(.+?)\s*[:·]\s*(\d+)\s*/\s*(\d+)")
 
 def score_parts(body):
     """Mục Chấm điểm → [{"name","score","max","why"}]: dòng `- Nhu cầu: 14/20` hoặc hàng bảng `| 1 Nỗi đau | 25/25 | lý do |`.
-    Thẻ chấm lại nhiều lần (### Chấm lại …) → lấy khối cuối."""
+    Thẻ chấm lại nhiều lần (### Chấm lại …) → lấy khối cuối. Có bảng thì chỉ lấy bảng (dòng văn xuôi kiểu `…: 3/5 app` không tính);
+    dòng gạch đầu chỉ tính khi tên ngắn (≤60 ký tự)."""
+    tbl = _score_blocks(body, True)
+    if tbl:
+        return tbl[-1]
+    lst = _score_blocks(body, False)
+    return lst[-1] if lst else []
+
+
+def _score_blocks(body, tables):
     blocks, cur = [], []
     for ln in (body or "").splitlines():
         s = ln.strip()
@@ -417,15 +426,22 @@ def score_parts(body):
         if s.startswith("|"):
             cells = [c.strip() for c in s.strip("|").split("|")]
             if len(cells) >= 2:
-                m = re.match(r"^\**(\d+)\s*/\s*(\d+)", cells[1])
+                # `25/25`, `8/20 (cũ 10)`, bảng chấm lại `3 → 5/20` (lấy điểm mới)
+                cell = re.split(r"→|->", cells[1])[-1].strip()
+                m = re.match(r"^\**(\d+)\s*/\s*(\d+)", cell)
+                mx = re.search(r"\((\d+)\)\s*$", cells[0])   # `| 1 Nỗi đau (25) | 15 | … |`
+                if not m and mx and re.match(r"^\**\d+\**$", cell):
+                    m = re.match(r"^\**(\d+)()", cell)
+                    cells[0] = cells[0][:mx.start()].strip()
                 if m:
                     part = {"name": re.sub(r"^\d+[.)]?\s+", "", cells[0]).replace("**", "").strip(), "score": int(m.group(1)),
-                            "max": int(m.group(2)), "why": (cells[2][:400] if len(cells) > 2 and cells[2] else None)}
-            if part is None:
+                            "max": int(m.group(2) or mx.group(1)), "why": (cells[2][:400] if len(cells) > 2 and cells[2] else None)}
+            if part is None or not tables:
+                part = None
                 continue
-        elif s:
-            m = PART_RE.match(s.replace("**", ""))
-            if m and not re.match(r"^(tổng|total)\b", m.group(1).strip().lower()):
+        elif s:   # dòng văn xuôi: kết thúc khối (chế độ bảng) hoặc thử dạng `- Tên: a/b`
+            m = None if tables else PART_RE.match(s.replace("**", ""))
+            if m and len(m.group(1)) <= 60 and not re.match(r"^(tổng|total)\b", m.group(1).strip().lower()):
                 part = {"name": re.sub(r"^\d+[.)]?\s+", "", m.group(1)).strip(), "score": int(m.group(2)), "max": int(m.group(3)), "why": None}
         else:
             continue
@@ -436,7 +452,7 @@ def score_parts(body):
             cur = []
     if cur:
         blocks.append(cur)
-    return blocks[-1] if blocks else []
+    return blocks
 
 
 def card_summary(text, sections):

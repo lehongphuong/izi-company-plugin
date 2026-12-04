@@ -197,6 +197,19 @@ class IdeasTest(unittest.TestCase):
         self.assertEqual(hist, [("2026-12-02", "idea-maker", "thẻ"), ("2026-12-03", "critic", "thẻ"), ("2026-12-04", "anh", "DECISIONS")])
         self.assertEqual(d["actions"], {"approve": True, "park": True, "kill": True, "revive": False, "busy": None})
 
+    def test_score_parts_variants(self):
+        sp = self.srv.hq.ext("ideas").score_parts
+        self.assertEqual(sp("- Nhu cầu: 14/20\n- **Kênh** · 6/15\nTổng: 20/35"), [
+            {"name": "Nhu cầu", "score": 14, "max": 20, "why": None}, {"name": "Kênh", "score": 6, "max": 15, "why": None}])
+        # bảng chấm lại `cũ → mới`, và bảng ghi tối đa trong tên `(25)`
+        self.assertEqual([(p["name"], p["score"], p["max"]) for p in sp("| Tiêu chí | Điểm cũ → mới | Lý do |\n|---|---|---|\n| 1 Nỗi đau | 25 → 25/25 | a |\n| 2 Tiền | 3 → 5/20 | b |")],
+                         [("Nỗi đau", 25, 25), ("Tiền", 5, 20)])
+        self.assertEqual([(p["name"], p["score"], p["max"]) for p in sp("| Tiêu chí | Điểm | Lý do |\n|---|---|---|\n| 1 Nỗi đau (25) | 15 | a |\n| 2 Tiền (20) | 9 | b |")],
+                         [("Nỗi đau", 15, 25), ("Tiền", 9, 20)])
+        # có bảng thì dòng văn xuôi `…: 3/5 app` không tính
+        self.assertEqual(len(sp("| T | Điểm | L |\n|---|---|---|\n| 1 A | 3/25 | x |\nPhủ quyết: có · 0/3 app đạt\n")), 1)
+        self.assertEqual(sp("Không có điểm."), [])
+
     def test_detail_short_card_and_actions(self):
         st, d = self.get("/api/idea/lab-ads/IDEA-007")
         self.assertEqual(st, 200)
