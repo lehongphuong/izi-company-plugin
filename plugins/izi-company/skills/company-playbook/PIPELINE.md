@@ -9,11 +9,11 @@ scout ──G1──► spec ──► setup ──► build ──► qa ──
 
 `Giai đoạn` và `Marketing` là hai cột của `company/PORTFOLIO.md`. Chỉ CEO (điều phối công ty) đổi hai cột này, và chỉ đổi khi điều kiện "Xong khi" bên dưới đã đúng theo số `company.sh status` in ra.
 
-**Vai của công ty.** CEO = skill `/company`: quyết và điều phối, không làm việc của team. Platform Ops (`/izi-company:ops`), Infra (`/izi-company:infra`), Brand/Social (`/izi-company:brand`) = việc nền của izi-company, làm trên tài khoản đã đăng nhập theo "Quyền tự làm". Finance = `company/LEDGER.md`, CEO ghi (mục "Sổ chi"). Anh chỉ duyệt ý tưởng (G1), chi tiền (G5) và dừng hẳn app đã có người dùng (G6 nhánh `DỪNG`); mọi thứ khác CEO quyết ngay trong lượt.
+**Vai của công ty.** CEO = skill `/company`: quyết và điều phối, không làm việc của team, không tự viết agent, không sửa plugin. Platform Ops (`/izi-company:ops`), Infra (`/izi-company:infra`), Brand/Social (`/izi-company:brand`) = việc nền của izi-company, làm trên tài khoản đã đăng nhập theo "Quyền tự làm". HR (`/izi-company:hr`, việc `company.hr`) = tuyển agent mới khi thiếu người làm (mục "Thiếu người làm (HR)"); nhân viên tuyển xong là agent `izi-staff:<vai>`, giao bằng việc `<app>.<vai>`, danh sách ở `company/STAFF.md`. Finance = `company/LEDGER.md`, CEO ghi (mục "Sổ chi"). Anh chỉ duyệt ý tưởng (G1), chi tiền (G5), tuyển agent mới (G7) và dừng hẳn app đã có người dùng (G6 nhánh `DỪNG`); mọi thứ khác CEO quyết ngay trong lượt.
 
 ## Lệnh mở team con
 
-Luôn qua `bash company/bin/company.sh run <app>.<việc> <thư mục> "<lệnh>"`. Tên app của việc ở một lab là tên thư mục lab (`lab`, `lab-ads`…); việc cấp công ty dùng app `company`, chạy ở gốc workspace (`company.brand`). `ops`, `infra`, `brand` không phải việc nặng (không tính `MAX_BUILDS`).
+Luôn qua `bash company/bin/company.sh run <app>.<việc> <thư mục> "<lệnh>"`. Tên app của việc ở một lab là tên thư mục lab (`lab`, `lab-ads`…); việc cấp công ty dùng app `company`, chạy ở gốc workspace (`company.brand`, `company.hr`). `ops`, `infra`, `brand`, `hr` và việc nhân viên `<app>.<vai>` không phải việc nặng (không tính `MAX_BUILDS`).
 
 **Mỗi track một lab.** izi-scout giữ một STATE cho mỗi thư mục, nên hai track chạy song song phải ở hai thư mục: track đầu trong `TRACK` của CONFIG dùng `lab/`, mỗi track sau dùng `lab-<track>/` (chép `lab/CLAUDE.md`, `lab/.claude/`, ghi `scout/CONFIG.md` riêng với `TRACK` và `THỊ TRƯỜNG` của track đó). `company.sh status` in mọi lab. Trong `company/` gọi thẻ kèm lab khi có hơn một lab: `ads:IDEA-007`. Các dòng `lab` trong bảng dưới áp dụng cho từng lab. Việc nặng (`build`, `qa`, `release`, `feedback`) bị script giới hạn theo `MAX_BUILDS`; script trả `HẾT CHỖ` thì để lượt sau, không lách.
 
@@ -27,6 +27,8 @@ Luôn qua `bash company/bin/company.sh run <app>.<việc> <thư mục> "<lệnh>
 | `setup` | `<app>.infra` | app | `/izi-company:infra <slug>` | `handoff/INFRA.md` có dòng `Kiểm lần cuối: <ngày>` (chỉ Infra ghi) | (cùng lượt; không chặn `build`) |
 | `setup`, cần kênh riêng | `<app>.brand` | app | `/izi-company:brand <slug>` | job thoát 0 | khi `BRAND_MODE` = `riêng`, hoặc `chung+riêng` mà thị trường/ngôn ngữ của app khác kênh chung |
 | (công ty) | `company.brand` | `.` (gốc workspace) | `/izi-company:brand` | có `company/BRAND.md` | lượt đầu sau setup khi chưa có `company/BRAND.md`; rồi mỗi 30 ngày (`git log -1 --format=%cs company/BRAND.md`) |
+| (công ty), thiếu người làm | `company.hr` | `.` (gốc workspace) | `/izi-company:hr need "<nhu cầu>" --app <slug> --from <nguồn>` · `onboard REQ-<nnn> ["<ghi chú>"]` · `review NV-<nnn> <việc>` · `revise NV-<nnn> "<lý do>"` | job thoát 0, dòng `HR:`/`ĐÃ TUYỂN`/`CHÍNH THỨC`/`ĐỀ XUẤT` cuối log | mục "Thiếu người làm (HR)" |
+| bất kỳ, có nhân viên làm được | `<app>.<vai>` | app (việc cấp công ty: app `company`, thư mục `.`) | `/izi-staff:<vai> <tham số>` (thử việc: đúng lệnh ở mục "Việc thử việc" của REQ) | `handoff/STAFF-<vai>.md` `Trạng thái: xong` | `company.hr review` (mục "Thiếu người làm (HR)") |
 | `build` | `<app>.build` | app | `/izi-team:team-build auto no-release handoff/REQUIREMENTS.md` | `qa/STATE.md` `DONE` và `FEATURES.md` không còn `todo`/`in_progress`/`in_review`/`approved` | `qa` |
 | `qa` | `<app>.qa` | app | `/izi-team:team no-release` | `qa/STATE.md` `DONE`, có `FINAL_REPORT.md`, bug còn mở trong mức fix = 0 | `release` (mặc định, không hỏi); mở cổng **G4** chỉ khi `CỔNG` có G4 |
 | `release` | `<app>.release` | app | `/izi-team:team quick` (không `no-release`; mức phát hành nằm trong `CLAUDE.md` của app) | có `qa/release/RELEASE_NOTES.md`, STATE `DONE`, và `handoff/OPS.md` không còn `asc.app`/`play.app` chưa xong (vướng TAY thì release vẫn chạy tới bước làm được) | `store-wait`; marketing `launch` |
@@ -70,7 +72,7 @@ Kết luận của VALIDATION sau khi có bộ bàn giao:
 
 ## Cổng duyệt
 
-`CỔNG` trong CONFIG liệt kê cổng đang bật, mặc định `G1, G5`. Cổng tắt = CEO tự quyết theo cột "Tự quyết" và ghi DECISIONS.
+`CỔNG` trong CONFIG liệt kê cổng đang bật, mặc định `G1, G5`; G5 và G7 luôn bật. Cổng tắt = CEO tự quyết theo cột "Tự quyết" và ghi DECISIONS.
 
 | Cổng | Câu hỏi | CEO đưa anh xem | Tự quyết khi tắt |
 |---|---|---|---|
@@ -78,6 +80,7 @@ Kết luận của VALIDATION sau khi có bộ bàn giao:
 | G4 (mặc định tắt) | Nộp store? | FINAL_REPORT rút gọn, bug còn mở ngoài mức fix, kết quả store-review, mức phát hành | nộp theo `PHÁT HÀNH` trong CONFIG, ghi DECISIONS và báo trong báo cáo ngày kèm phiên bản và mức phát hành |
 | G5 | Chi tiền? | khoản, số tiền, kỳ vọng, mốc dừng, **còn lại sau khoản này** (`company.sh ledger`) | **không tắt được** |
 | G6 (chỉ nhánh `DỪNG`) | Ngày 30: dừng hẳn app đã có người dùng thật (đã có bản công khai trên store — `Phát hành:` trong hồ sơ app)? | bảng dự đoán so với thực tế của `/scout-review`, đề xuất của nó, lượt cài | `SỬA` → `<app>.qa` với yêu cầu thay đổi; `MỞ RỘNG` → `scaled` (khoản chi kèm theo → G5); `DỪNG` app chưa có lượt cài thật → `killed`. Chỉ `DỪNG` app có người dùng mới hỏi anh, dù `CỔNG` có ghi G6 hay không |
+| G7 | Tuyển agent mới? | nhu cầu, agent đã soát, JD 2 dòng (làm / không làm), kết quả phỏng vấn, chi phí, rủi ro (mẫu G7 trong FORMATS.md, chi tiết ở `company/hr/REQ-<nnn>.md`) | **không tắt được**, dù `CỔNG` có ghi G7 hay không |
 
 ## Team con hỏi (`NEED_HUMAN`)
 
@@ -97,6 +100,7 @@ Lúc: <YYYY-MM-DD HH:MM>                      (giờ ghi NEED_HUMAN)
 - `TAY` = việc trong "Luôn cần anh" (trừ tiền) → thêm một dòng (việc anh làm, đúng trang + nút) vào mục H "Việc tay cho <app>" đang mở của app/lab đó (chưa có thì mở mới, có `Trong lúc chờ:`) và **chạy `Dự phòng` ngay**, làm như một QUYẾT đã chọn phương án đó.
 - Thiếu dòng `Loại` (scout, team bản cũ) → CEO tự phân loại: lý do không nằm trong "Luôn cần anh" thì là `QUYẾT`.
 - Ghi `TAY` mà việc nằm trong "Quyền tự làm" → không phải TAY: giao ops/infra/brand (bảng dưới). Việc đó thoát → `company.sh restart` team đang chờ. Cùng lý do đã giao ops/infra một lần mà team vẫn `NEED_HUMAN` → coi là TAY (mục H), không giao lần nữa.
+- Ghi `TAY` mà lý do là thiếu người làm (việc agent làm được, không thuộc "Luôn cần anh") → không phải TAY: mục "Thiếu người làm (HR)". Mục H chỉ nhận phần người thật phải làm.
 - Mỗi app chỉ một mục "Việc tay cho <app>" `[MỞ]`; một lý do chỉ một dòng: `grep` INBOX trước khi thêm.
 
 | Team con hỏi | CEO làm |
@@ -112,6 +116,9 @@ Lúc: <YYYY-MM-DD HH:MM>                      (giờ ghi NEED_HUMAN)
 | infra: `QUYẾT` (`status` in `infra QUYẾT: <Lý do>`, khối ở mục `## Cần CEO quyết` của `handoff/INFRA.md`) | CEO trả lời như một QUYẾT, ghi vào `CLAUDE.md` app, rồi mở lại `<app>.infra` |
 | brand: kênh `chưa xong` hoặc `brand TAY:` có câu hỏi (status mục `== THƯƠNG HIỆU`) | CEO quyết thay: tài khoản trong profile công ty = của công ty, đổi hết; ghi DECISIONS rồi `restart company.brand` (một lần mỗi ngày). Không INBOX |
 | ops/infra/brand: `vướng TAY` (digest in `ops: … vướng TAY (…)`; status in `brand TAY:` — chỉ QR / mã 2 bước / captcha) | gom vào **một** mục H mỗi app "Việc tay cho <app>" (đúng trang + nút cho từng việc), kèm `Trong lúc chờ:`; vướng vì tiền (thuê server, mua tên miền) → mục G5 |
+| nhân viên `<app>.<vai>`: `vướng QUYẾT` (`status` in `<vai> QUYẾT: <Lý do>`, khối `## Cần CEO quyết` của `handoff/STAFF-<vai>.md`) | CEO trả lời như một QUYẾT, ghi vào `CLAUDE.md` app, rồi `restart <app>.<vai>` |
+| nhân viên `<app>.<vai>`: `vướng TAY` (`status` in `<vai>: vướng TAY · …`) | như ops: một dòng trong mục H "Việc tay cho <app>"; tiền → G5 |
+| bất kỳ: thiếu người làm (cần người viết, dịch, biên tập, soát, nhập liệu, nghiên cứu… — không thuộc "Luôn cần anh") | mục "Thiếu người làm (HR)": nhân viên có sẵn → giao; không thì `company.hr need`; không thành mục H |
 | scout: 0 thẻ KEEP (`DONE` hoặc `NEED_HUMAN` mà 0 thẻ `validated`) | "Scout không ra ý tưởng" bên dưới |
 | bất kỳ: phiên/token hết hạn | việc tương ứng đăng nhập lại (`secret-get` cho đúng trang) hoặc ops tạo khoá mới; vướng mã 2 bước/xác minh → TAY, `notify` ngay |
 | bất kỳ: tài khoản bị hạn chế | TAY (xác minh/khiếu nại): mục "Việc tay cho <app>" + `notify` ngay; việc khác vẫn chạy |
@@ -128,9 +135,28 @@ Ngay trong lượt — không đợi lượt sau, không đợi giờ:
 
 Phương án tốt nhất cần tiền (đánh dấu `(G5)`) → mục G5, đồng thời làm bước 2–4 với `Dự phòng` / phương án không tốn tiền tốt nhất. Phương án là dừng app có người dùng → G6. Anh `reject D-<n>` → làm lại bước 2–4 với phương án anh muốn: dòng CLAUDE.md có tóm tắt `anh đảo D-<n> (<lý do>)`, dòng DECISIONS mới `Ai` = `CEO`, mã D mới, nêu `đảo D-<n>`. CONFIG `CEO: hỏi anh` → hành vi cũ: mọi QUYẾT thành mục H (có `Em khuyên:` và dự phòng).
 
+## Thiếu người làm (HR)
+
+Việc agent làm được (viết, dịch, biên tập, soát, nhập liệu, nghiên cứu, thao tác console đã đăng nhập…) mà chưa agent nào được giao thì tuyển, không đẩy cho anh. CEO không tự viết agent, không sửa plugin: HR soát agent có sẵn, viết JD, phỏng vấn bản nháp, đề xuất; anh duyệt G7; HR đưa agent vào plugin `izi-staff` (`company.sh hire`).
+
+- **Dấu hiệu.** `TAY`, `vướng TAY` hay câu hỏi trong log mà lý do là thiếu năng lực/công sức chứ không thuộc "Luôn cần anh"; lý do dạng "cần người viết/dịch/biên tập/soát/nhập liệu/nghiên cứu…"; hoặc việc người thật phải đứng tên mà có phần agent làm trước được (dòng "Người thật phải đứng tên…" của "Luôn cần anh").
+- **Thứ tự.** (1) `company/STAFF.md` có vai làm được (Trạng thái `thử việc`/`chính thức`, `company.sh staff list`) → `company.sh run <app>.<vai> apps/<slug> "/izi-staff:<vai> …"`; (2) đã có REQ chưa kết thúc cho cùng nhu cầu (`status` khối `== NHÂN SỰ`, dòng `REQ mở:`) → chờ, không mở thêm; (3) `company.sh run company.hr . "/izi-company:hr need \"<nhu cầu một câu>\" --app <slug> --from <mã INBOX/việc>"`. HR tự giữ hạn mức `HR_TỐI_ĐA_TUẦN`. Trong lúc chờ: dự phòng như cũ (mục H đã mở vẫn có `Trong lúc chờ:`).
+- **Kết quả `need`** (dòng `HR:` cuối log `company.hr`, hoặc `Kết luận:` của `company/hr/REQ-<nnn>.md`):
+  - `ĐỀ XUẤT TUYỂN` (REQ `chờ G7`) → mục **G7** trong INBOX theo mẫu FORMATS.md, điền từ REQ; thêm `· G7: G7-<nnn>` vào dòng `Nguồn:` của REQ; `notify`. Một REQ một mục G7 (`grep REQ-<nnn> company/INBOX.md` trước).
+  - `DÙNG <plugin:agent>` → giao agent đó qua lệnh team tương ứng, hoặc ghi `handoff/CHANGE-<ngày>.md` cho team của app và nhắc file đó trong lệnh `run` kế tiếp.
+  - `KHÔNG TUYỂN ĐƯỢC — <lý do>` → TAY như cũ: một dòng trong mục H "Việc tay cho <app>".
+- **Anh trả lời G7** (Bước 2 của skill): `a` → REQ `Trạng thái: duyệt` + dòng Lịch sử, `company.sh run company.hr . "/izi-company:hr onboard REQ-<nnn>"`; `b "<ghi chú>"` → như a, lệnh `onboard REQ-<nnn> "<ghi chú>"`; `c` → REQ `Trạng thái: không tuyển` + dòng Lịch sử, mục TAY gốc giữ nguyên. Một dòng DECISIONS (`Ai` = anh, `Mã` = `G7-<nnn>`). Ngoài hai đổi này CEO không sửa dòng `Trạng thái:` của REQ.
+- **Onboard.** Log có `ĐÃ TUYỂN: NV-<nnn> <vai> …` (hoặc `ĐÃ SỬA: …`) là xong. `HR: hire lỗi …` hoặc thoát khác 0 → như "Việc chết" (REQ giữ `duyệt`, chạy lại `onboard` được).
+- **Thử việc.** Lượt sau `ĐÃ TUYỂN`: NV `thử việc` mà `<app>.<vai>` chưa từng chạy → `company.sh run <app>.<vai> apps/<slug> "<lệnh ở mục Việc thử việc của REQ>"`.
+- **Chấm.** Việc `<app>.<vai>` thoát → `company.sh run company.hr . "/izi-company:hr review NV-<nnn> <app>.<vai>"`: NV thử việc luôn chấm; NV chính thức chỉ khi handoff `vướng …` hoặc CEO nghi chất lượng. `CHÍNH THỨC: NV-<nnn>` → ghi vào báo cáo ngày. `ĐỀ XUẤT: sửa JD hoặc cho nghỉ NV-<nnn>`: HR tự `revise` một lần mỗi tuần; đã `revise` rồi → CEO quyết (D-<n>): `company.sh staff set NV-<nnn> nghỉ` hoặc mở lại `company.hr revise`. Bản sửa cũng qua G7.
+- **Nhân viên vướng** (`handoff/STAFF-<vai>.md`): `vướng QUYẾT` → như một QUYẾT, rồi `restart <app>.<vai>`; `vướng TAY` → mục H của app; tiền → G5 (bảng "Team con hỏi").
+- **Báo cáo ngày** có dòng `Nhân sự:` (mẫu FORMATS.md) lấy từ khối `== NHÂN SỰ` của `status`.
+
+Hàng rào: G7 không tắt, không tự chọn. HR không tuyển cho việc trong "Luôn cần anh" (trừ phần agent làm trước được). Nhân viên chỉ nằm trong `plugins/izi-staff/`; HR không bao giờ sửa CEO, PIPELINE, script, ba plugin team. Sản phẩm agent làm không bao giờ ghi là người viết hay người kiểm.
+
 ## Quyền tự làm (làm không hỏi)
 
-Cho Platform Ops, Infra, Brand và agent `release`/`devops`/`publisher` của team con khi `CLAUDE.md` dự án có mục `## Quyền tự làm (izi-company)`. Luôn trong profile Chrome của công ty (`select_browser` deviceId trong CLAUDE.md) hoặc API/CLI có khoá trong file bí mật.
+Cho Platform Ops, Infra, Brand, nhân viên `izi-staff` (trong phạm vi mục "Quyền" của JD) và agent `release`/`devops`/`publisher` của team con khi `CLAUDE.md` dự án có mục `## Quyền tự làm (izi-company)`. Luôn trong profile Chrome của công ty (`select_browser` deviceId trong CLAUDE.md) hoặc API/CLI có khoá trong file bí mật.
 
 - **App Store Connect** (team `TEAM_ID_APPLE`): đăng ký Bundle ID (API); tạo app record (My Apps → + → New App: tên, ngôn ngữ chính, bundle, SKU = slug); App Information, Pricing theo REQUIREMENTS; subscription group + sản phẩm; App Privacy; Age Rating; ảnh chụp; nhóm TestFlight nội bộ; APNs key **mới** khi cần push (Certificates, IDs & Profiles → Keys), `.p8` vào `~/.appstoreconnect/private_keys/`.
 - **Google Play Console** (tài khoản `PLAY_DEVELOPER_ACCOUNT`; trống thì tài khoản đầu danh sách có tên công ty): tạo app, **được tick hai ô cam kết chuẩn** (Developer Program Policies, US export laws); App content (Privacy policy, App access + tài khoản demo, Ads, Content rating, Target audience, Data safety, News, Government apps); store listing; internal testing + tester; service account trên Google Cloud (project `izi-<workspace>-play` nếu chưa có), tải JSON, mời vào Users and permissions với quyền Release cho app của công ty.
@@ -152,11 +178,12 @@ Chỉ những việc dưới đây tới anh; mọi thứ khác CEO quyết.
 | Chi tiền dưới mọi hình thức: quảng cáo, KOC, gói dịch vụ, thuê server, **mua tên miền**, nâng gói | **G5** |
 | Duyệt ý tưởng | **G1** |
 | Dừng hẳn / gỡ khỏi store một app đã có người dùng thật | **G6** |
+| Tuyển agent mới (nhân viên izi-staff) | **G7** |
 | Ký hoặc chấp nhận hợp đồng cấp tài khoản: Apple Paid Apps Agreement, thuế, ngân hàng; Program License Agreement mới; Play payments profile | TAY |
 | Mã 2 bước, xác minh số điện thoại, xác minh danh tính, captcha không qua được | TAY |
 | Đăng ký **danh tính đăng nhập mới** trên nền tảng chưa có tài khoản nào trong profile (tài khoản developer, Cloudflare/server; MXH thì brand bỏ kênh đó thay vì hỏi). Kênh con dưới tài khoản đã đăng nhập (Page, kênh YouTube, hồ sơ Threads) không phải TAY — brand tự tạo | TAY |
 | Cấp thông tin hạ tầng chưa có: server SSH, tên miền đã có, Cloudflare token | TAY |
-| Chuyên gia người thật (biên tập viên ngôn ngữ, luật sư) — chỉ khi CEO đã quyết giữ lời hứa cần người đó; mặc định chọn phương án không cần | TAY |
+| Người thật phải đứng tên hoặc chịu trách nhiệm pháp lý (người kiểm khi app hứa 'có người kiểm', luật sư ký, kế toán ký) — phần việc agent làm được thì HR tuyển agent làm trước, mục TAY chỉ còn phần người phải làm, ghi ước lượng giờ | TAY |
 | Đăng vào nhóm/diễn đàn của người khác | TAY (community chỉ soạn vào `mkt/community/QUEUE.md`) |
 | Thao tác trên tài khoản/app không thuộc công ty (team Apple khác, app ngoài PORTFOLIO, `server-live` của khách) | TAY |
 
@@ -189,7 +216,7 @@ Mục H mới đều là TAY có `Trong lúc chờ` đang chạy, nên không c�
 Với mỗi mục được xét:
 1. Mục đã có dòng `Trong lúc chờ:` → không làm gì (dự phòng đang chạy, chờ anh `done`).
 2. Lấy phương án ở dòng `Em khuyên:`. Phương án đó cần anh làm tay (việc trong "Luôn cần anh") → lấy phương án dự phòng ghi trong cùng dòng (`Không có ngách thì a`). Không có dự phòng tự làm được → không chọn, ghi lý do dưới mục, để `[MỞ]`.
-3. Không bao giờ tự chọn mục loại **G** (cổng), không tự làm thay việc trong "Luôn cần anh" (chỉ chạy dự phòng).
+3. Không bao giờ tự chọn mục loại **G** (cổng), không tự làm thay việc trong "Luôn cần anh" (chỉ chạy dự phòng). **G7 không bao giờ tự chọn**, chờ bao lâu cũng vậy: REQ giữ `chờ G7`, việc tay gốc giữ dự phòng đang chạy.
 4. Chọn được → làm đúng như anh trả lời phương án đó (Bước 2 của skill), đổi tiêu đề thành `[XONG <ngày>: em tự chọn <x> sau <N>h anh chưa trả lời]`, ghi DECISIONS với `Ai` = `điều phối (tự chọn)` và `Mã` = `D-<n>` (như CEO), và báo trong mục "CEO đã quyết hôm nay" để anh đảo lại được. Phương án dẫn tới cổng đang bật (vd ép thẻ đi spec → G1) thì việc vẫn dừng ở cổng đó.
 
 ## Anh can thiệp từ Trụ sở
@@ -213,7 +240,7 @@ Mọi lời nhắn đều có một dòng DECISIONS (`Ai` = `anh`). Lời nhắn
 - **Nạp ý tưởng**: số app đang ở `setup`…`store-wait` < `MAX_APPS` và không còn thẻ `approved` chờ → mở `<lab>.scout` cho từng lab (không quá một vòng mỗi `SCOUT_MỖI` ngày mỗi lab, trừ ngoại lệ ở "Scout không ra ý tưởng" và khi anh bảo). App đầu tiên chưa `live` thì không mở vòng scout mới, trừ khi anh bảo.
 - **Việc chết**: job `EXITED` khác 0 → trước khi mở lại, đọc 5 dòng cuối log (`tail -5 <log>`): lỗi cấu hình (sai model, sai cờ, thiếu plugin) thì sửa nguyên nhân rồi mới mở lại, và báo theo luật "Sửa lỗi của chính hệ thống". Job `STALE` → `company.sh restart <job>` (dừng rồi mở lại đúng lệnh cũ; ba team đều đọc STATE chạy tiếp). Job `EXITED` khác 0 mà STATE con vẫn `RUNNING` → `company.sh restart <job>`; cùng một việc chết 3 lần trong một ngày → thôi mở lại tới hôm sau, `notify` kèm 10 dòng cuối log và ghi vào báo cáo ngày (báo, không phải mục INBOX chờ anh trả lời).
 - **Không chờ trong phiên**: mở việc xong là xong lượt. Lượt sau (launchd) đọc kết quả. Cấm `sleep`, cấm vòng lặp đợi file.
-- **Một lượt không quá 6 việc mới**, ưu tiên: gỡ việc chết → mở lại team vừa được CEO quyết → việc đang chặn app gần phát hành nhất → ops/infra/brand → marketing tick → scout.
+- **Một lượt không quá 6 việc mới**, ưu tiên: gỡ việc chết → mở lại team vừa được CEO quyết → việc đang chặn app gần phát hành nhất → ops/infra/brand/hr/nhân viên → marketing tick → scout.
 - **Lượt do việc xong**: việc nền thoát là script gọi lượt ngay (`tick --job <việc>`, lý do `việc <việc> xong` trong `company/runs/cron.log`); việc thoát trong lúc đang có lượt thì lượt đó xong sẽ gọi thêm một lượt. CEO không đợi lịch 30 phút để mở việc kế.
 - **Máy rảnh thì tự lấp** (`KHI_RẢNH: bật`, mặc định). Sau khi xét mọi luật khác của lượt, nếu không còn việc nặng (`build`/`qa`/`release`/`feedback`) nào đang chạy hoặc vừa mở, làm theo thứ tự, mỗi mục một dòng DECISIONS `Ai` = `điều phối`, lý do `máy rảnh`:
   1. App có team đứng chờ anh (STATE `NEED_HUMAN`/`BLOCKED` vì việc TAY hoặc cổng) mà `status` còn bug mở bất kỳ mức (`bug còn mở:` khác 0, kể cả medium/low ngoài `MỨC FIX`) → viết `handoff/CHANGE-<YYYY-MM-DD>.md` liệt kê mã bug, mở `<app>.qa` bằng `/izi-team:team all no-release`. Một lần mỗi ngày mỗi app. Việc đó thoát mà TAY đã gỡ → `restart <app>.release`; chưa gỡ → release vẫn chờ, không hỏi lại anh.
