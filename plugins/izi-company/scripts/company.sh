@@ -851,7 +851,9 @@ hq_kill() { # tắt Trụ sở đang chạy (nếu có); trả 0 khi đã tắt 
   kill -TERM "$pid" 2>/dev/null
   while kill -0 "$pid" 2>/dev/null && [ $i -lt 25 ]; do sleep 0.2; i=$((i+1)); done
   kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null
-  rm -f "$J/hq.pid"; return 0
+  # launchd (KeepAlive) có thể đã bật lại và ghi hq.pid mới: chỉ xoá khi file vẫn là pid vừa tắt
+  [ "$(cat "$J/hq.pid" 2>/dev/null)" = "$pid" ] && rm -f "$J/hq.pid"
+  return 0
 }
 hq_start() { # in dòng `TRỤ SỞ: …` (hợp đồng với skill) hoặc báo không lên
   local p pid i=0
