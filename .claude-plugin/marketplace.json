@@ -1,13 +1,25 @@
 {
   "name": "izi-company",
-  "owner": { "name": "IZI Software", "url": "https://github.com/lehongphuong" },
-  "metadata": { "description": "Plugin điều phối công ty của IZI Software cho Claude Code" },
+  "owner": {
+    "name": "IZI Software",
+    "url": "https://github.com/lehongphuong"
+  },
+  "metadata": {
+    "description": "Plugin điều phối công ty của IZI Software cho Claude Code"
+  },
   "plugins": [
     {
       "name": "izi-company",
       "source": "./plugins/izi-company",
-      "description": "Điều phối nối izi-scout, izi-team và izi-marketing thành một vòng khép kín: tìm ý tưởng → build → test–fix → nộp store → marketing → đo → học, chạy theo lịch, báo cáo mỗi ngày theo từng app",
-      "version": "0.2.4",
+      "description": "Điều phối nối izi-scout, izi-team và izi-marketing thành một vòng khép kín: tìm ý tưởng → build → test–fix → nộp store → marketing → đo → học, chạy theo lịch, báo cáo mỗi ngày theo từng app; bộ phận Nhân sự tự tuyển agent mới khi thiếu người làm (cổng G7)",
+      "version": "0.3.0",
+      "category": "productivity"
+    },
+    {
+      "name": "izi-staff",
+      "source": "./plugins/izi-staff",
+      "description": "Nhân viên agent do bộ phận Nhân sự (HR) của izi-company tuyển khi công ty thiếu người làm — mỗi vai một agent + một skill, CEO giao việc như các team khác. Nhân viên đầu tiên: content-editor (Biên tập nội dung).",
+      "version": "0.1.0",
       "category": "productivity"
     }
   ]

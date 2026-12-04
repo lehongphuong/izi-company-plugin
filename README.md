@@ -55,18 +55,21 @@ Ba plugin đã trao đổi với nhau bằng file (`handoff/`, `qa/`, `mkt/`). P
 | Hạ tầng | `/izi-company:infra <app>` | soát app cần gì (backend, trang chính sách, support), dựng trang tĩnh miễn phí (Cloudflare Pages / Firebase Hosting), deploy backend lên server của bạn qua SSH + DNS Cloudflare |
 | Thương hiệu | `/izi-company:brand [app]` | dựng logo/avatar/ảnh bìa, đồng bộ tên, avatar, bio, link của mọi kênh mạng xã hội theo `company/BRAND.md` (kênh chung của công ty + kênh riêng của app khi cần) |
 | Tài chính | `company.sh ledger` | sổ chi `company/LEDGER.md` so với ngân sách tháng |
+| Nhân sự (HR) | `/izi-company:hr` (CEO mở) | thiếu người làm thì soát agent có sẵn, viết JD, phỏng vấn bản nháp trên mẫu nhỏ, đề xuất tuyển (G7); bạn duyệt → đưa agent mới vào plugin `izi-staff`, push, cài lên máy, ghi `company/STAFF.md`; chấm thử việc |
+| Nhân viên | `/izi-staff:<vai>` (CEO giao) | agent do HR tuyển, vd `content-editor` (Biên tập nội dung): soạn lô nội dung theo schema app, đối chiếu từ điển bằng script, tự soát hai lượt, nhập ở trạng thái chưa kiểm cho người kiểm thật |
 
 Khoá lấy từ dashboard được lưu bằng `pbpaste | company.sh secret-set KEY` (giá trị không đi qua file nào khác).
 
 ## Cài đặt
 
-Cần đủ bốn plugin:
+Cần đủ bốn plugin (và `izi-staff` — nhân viên do HR tuyển — cài cùng marketplace izi-company):
 
 ```
 /plugin marketplace add lehongphuong/izi-scout-plugin      → /plugin install izi-scout@izisoft-scout
 /plugin marketplace add lehongphuong/izi-team-plugin       → /plugin install izi-team@izisoft
 /plugin marketplace add lehongphuong/izi-marketing-plugin  → /plugin install izi-marketing@izi-marketing
 /plugin marketplace add lehongphuong/izi-company-plugin    → /plugin install izi-company@izi-company
+                                                            → /plugin install izi-staff@izi-company
 ```
 
 Rồi:
@@ -149,7 +152,7 @@ Mọi con số trong báo cáo lấy từ script đếm trên file của ba team
 
 ## Nó luôn dừng chờ bạn ở đâu
 
-Duyệt ý tưởng (G1) · chi tiền dưới mọi hình thức, kể cả thuê server, mua tên miền (G5) · dừng hẳn một app đã có người dùng (G6). Ngoài ra chỉ những việc nền tảng bắt người thật: ký hợp đồng cấp tài khoản (Paid Apps Agreement, thuế, ngân hàng), mã 2 bước / số điện thoại / xác minh danh tính, tạo tài khoản mới, cấp thông tin server/tên miền/Cloudflare chưa có, đăng vào nhóm của người khác. Những mục này không chặn: CEO cho chạy phương án dự phòng trong lúc chờ. Cổng G thì bạn im lặng không được tính là đồng ý.
+Duyệt ý tưởng (G1) · chi tiền dưới mọi hình thức, kể cả thuê server, mua tên miền (G5) · dừng hẳn một app đã có người dùng (G6) · tuyển agent mới (G7). Ngoài ra chỉ những việc nền tảng bắt người thật: ký hợp đồng cấp tài khoản (Paid Apps Agreement, thuế, ngân hàng), mã 2 bước / số điện thoại / xác minh danh tính, tạo tài khoản mới, cấp thông tin server/tên miền/Cloudflare chưa có, đăng vào nhóm của người khác, người thật phải đứng tên (người kiểm khi app hứa "có người kiểm", luật sư ký) — phần agent làm trước được thì HR tuyển agent làm, bạn chỉ còn phần phải là người. Những mục này không chặn: CEO cho chạy phương án dự phòng trong lúc chờ. Cổng G thì bạn im lặng không được tính là đồng ý.
 
 ## ⚠️ Nên biết trước khi bật
 
@@ -158,6 +161,7 @@ Duyệt ý tưởng (G1) · chi tiền dưới mọi hình thức, kể cả thu
 - **Mật khẩu** nằm trong `~/.izi-company/<workspace>/secrets.env` và được nạp vào môi trường của team con. Hook `secret-guard` chặn đọc thẳng file đó và chặn ghi giá trị vào `company/`, `lab/`, `CLAUDE.md`.
 - **Chi phí token**: một app đi từ ý tưởng tới store là ba team chạy nhiều giờ. `MAX_APPS` và `MAX_BUILDS` mặc định là 1; nâng lên khi đã chạy trọn một app.
 - **Máy phải thức**: launchd không chạy khi máy ngủ.
+- **HR push vào repo plugin**: khi bạn duyệt G7, `company.sh hire` dùng bản clone riêng `~/.izi-company/<workspace>/staff-repo`, đẩy nhánh `hr/REQ-xxx`, mở PR và tự merge vào `main` của `STAFF_REPO_URL`, rồi `claude plugin update`. Máy cần `gh` đã đăng nhập với quyền push repo đó.
 
 ## Kiểm thử
 
@@ -172,9 +176,9 @@ python3 plugins/izi-company/scripts/tests/hq_mock.py --port 7799   # trang Trụ
 - `hq.test.py`: server Trụ sở trên workspace và transcript giả: hình JSON của API, đọc transcript tăng dần, che bí mật, chặn token/Host/Origin sai, nút gọi đúng lệnh.
 - `boss-msg.test.sh`: hook nhắn tin giao đúng một lần, gộp lời nhắn, không chạy ngoài phiên do công ty mở.
 
-## Giới hạn hiện tại (0.2.0)
+## Giới hạn hiện tại (0.3.0)
 
-- Trụ sở chỉ xem được trên chính máy chạy công ty (chưa mở ra mạng, chưa xem từ điện thoại).
+- Nhân viên `izi-staff` chưa chạy trọn trên dữ liệu thật; chất lượng thật được chấm ở việc thử việc đầu tiên.
 - Việc mở bằng bản cũ hơn 0.1.5 không có mã phiên: Trụ sở đoán transcript theo thời gian mở việc, và "dừng rồi chạy tiếp" mở lại từ đầu kèm lời nhắn thay vì `--resume`.
 - Hook nhắn tin chỉ có trong phiên con khi plugin izi-company đã cập nhật lên 0.1.5 (hook đọc từ bản plugin đã cài).
 - Chưa chạy trọn một app thật qua cả bốn plugin. Script có kiểm thử tự động; hai skill điều phối thì chưa được thử trên dữ liệu thật, và lần chạy đầu gần như chắc chắn lộ chỗ lệch ở các điểm nối file.
@@ -193,8 +197,9 @@ python3 plugins/izi-company/scripts/tests/hq_mock.py --port 7799   # trang Trụ
 - [x] 0.1.5 — trang **Trụ sở** (`company.sh hq`): xem team con và agent con theo thời gian thực từ transcript, trả lời INBOX bằng nút, tạm dừng/chạy lượt ngay, dừng/mở lại việc, nhắn team đang chạy (chèn vào phiên, `--resume`, dặn cho lượt sau), thông báo trình duyệt; `company.sh` thêm `pause resume kick answer restart msg hq office`
 - [x] 0.2.0 — công ty tự chủ: điều phối thành CEO tự quyết (`Loại: QUYẾT | TAY`), cổng mặc định chỉ G1 + G5; vai mới Platform Ops, Hạ tầng, Thương hiệu, sổ chi; setup hỏi server / tên miền / Cloudflare từ đầu; `company.sh secret-set`, `ledger`; cần izi-team ≥ 0.7.0, izi-marketing ≥ 0.2.0. Nâng cấp workspace cũ: `/company-setup check`
 - [x] 0.2.3 — Trụ sở từ xa: `company.sh hq tunnel` dựng Cloudflare Tunnel + Access bằng API, `hq.py` xác minh JWT Access
-- [ ] 0.3 — trả lời cổng duyệt ngay trên Lark
-- [ ] 0.4 — nhiều app song song, tự nâng mức tự chủ theo kết quả các app trước
+- [x] 0.3.0 — bộ phận **Nhân sự (HR)**: thiếu người làm thì HR soát agent có sẵn, viết JD, phỏng vấn bản nháp, đề xuất cổng **G7**; duyệt → agent vào plugin mới `izi-staff`, push + PR + merge, cập nhật máy, `company/STAFF.md` (thử việc → chính thức); `company.sh hire`, `company.sh staff`; Trụ sở có khối Nhân sự; nhân viên đầu tiên `content-editor`. Thiết kế: `docs/hr/SPEC.md`
+- [ ] 0.4 — trả lời cổng duyệt ngay trên Lark
+- [ ] 0.5 — nhiều app song song, tự nâng mức tự chủ theo kết quả các app trước
 
 ## Giấy phép
 
