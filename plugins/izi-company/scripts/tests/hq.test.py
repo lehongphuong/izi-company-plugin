@@ -311,9 +311,15 @@ class HQTest(unittest.TestCase):
         self.assertEqual(s["log"][1], {"t": "2026-12-02 01:57", "text": "lab-ads.scout xong, mở INBOX G1-003"})
         self.assertEqual(s["log"][2], {"t": "2026-12-02 00:25", "text": "lab-ads.scout RUNNING 45m, để yên"})
         self.assertEqual(s["log"][3], {"t": "12-01", "text": "setup xong (company-setup)"})
-        self.assertEqual(len(s["decisions"]), 2)
-        self.assertEqual(s["decisions"][0]["who"], "anh")
-        self.assertEqual(s["decisions"][0]["why"], "GITHUB_TOKEN=••• dán nhầm")
+        self.assertEqual(len(s["decisions"]), 3)
+        # cột 6 `Mã`: dòng của CEO có D-<n>; ô trống và dòng 5 ô cũ → None
+        self.assertEqual((s["decisions"][0]["who"], s["decisions"][0]["code"]), ("CEO", "D-14"))
+        self.assertEqual(s["decisions"][0]["why"], "không tốn tiền, giữ ngày ra mắt")
+        self.assertEqual(s["decisions"][1]["who"], "anh")
+        self.assertEqual(s["decisions"][1]["why"], "GITHUB_TOKEN=••• dán nhầm")
+        self.assertIsNone(s["decisions"][1]["code"])
+        self.assertEqual((s["decisions"][2]["what"], s["decisions"][2]["why"], s["decisions"][2]["code"]),
+                         ("mở vòng scout đầu tiên", "chưa có ý tưởng", None))
         self.assertEqual(s["report"]["date"], "2026-12-02")
         self.assertEqual(s["report"]["path"], "company/reports/2026-12-02.md")
         self.assertTrue(s["report"]["head"].startswith("# Báo cáo ngày 2026-12-02"))
@@ -620,6 +626,13 @@ class HQTest(unittest.TestCase):
         with open(os.path.join(SCRIPTS, "hq.html"), encoding="utf-8") as f:
             page = f.read()
         for s in ("Platform Ops", "Hạ tầng", "Thương hiệu", "không chặn", "teamLabel(j)", "it.meanwhile"):
+            self.assertIn(s, page)
+
+    def test_page_shows_decision_code(self):
+        # quyết định của CEO hiện mã D-<n> cạnh dòng, kèm gợi ý đảo lại bằng /company reject D-<n>
+        with open(os.path.join(SCRIPTS, "hq.html"), encoding="utf-8") as f:
+            page = f.read()
+        for s in ("d.code", "r.code ? h('span', { class: 'code', text: r.code", "/company reject ' + r.code", "who === 'CEO'"):
             self.assertIn(s, page)
 
     def test_masker_shell_quoted(self):

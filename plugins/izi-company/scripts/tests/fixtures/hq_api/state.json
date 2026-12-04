@@ -549,24 +549,35 @@
   "decisions": [
     {
       "date": "2026-12-03",
+      "who": "CEO",
+      "app": "sitestamp",
+      "what": "team hỏi giữ lời hứa \"biên tập viên người thật\" → c) bỏ lời hứa, copy \"nội dung được soát kỹ\"",
+      "why": "không tốn tiền, giữ ngày ra mắt",
+      "code": "D-14"
+    },
+    {
+      "date": "2026-12-03",
       "who": "điều phối",
       "app": "sitestamp",
       "what": "chọn thông điệp tuần 1 theo phương án A của strategist",
-      "why": "điểm reviewer cao hơn, khớp chân dung chủ thầu nhỏ"
+      "why": "điểm reviewer cao hơn, khớp chân dung chủ thầu nhỏ",
+      "code": null
     },
     {
       "date": "2026-12-02",
       "who": "anh",
       "app": "sitestamp",
       "what": "nhắn sitestamp.build (inject): Màn đăng nhập chỉ cần số điện thoại, bỏ email.",
-      "why": "qua Trụ sở"
+      "why": "qua Trụ sở",
+      "code": null
     },
     {
       "date": "2026-12-02",
       "who": "điều phối",
       "app": "-",
       "what": "mở lab-vn.scout vòng vn đầu tiên ở lab-vn (không đợi SCOUT_MỖI)",
-      "why": "anh vừa thêm track vn lúc setup lại"
+      "why": "anh vừa thêm track vn lúc setup lại",
+      "code": null
     }
   ],
   "report": {

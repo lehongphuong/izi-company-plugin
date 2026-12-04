@@ -479,54 +479,62 @@ app_brief() { # slug idea stage mkt dir
   [ -n "$rel" ] && printf '    ngày phát hành: %s\n' "$rel"
   # số đếm của Ops/Infra đổi giữa phiên → không đưa vào ảnh chụp --stable (việc thoát đã làm đổi ảnh chụp)
   [ "$STABLE" != 1 ] && [ -f "$dir/handoff/OPS.md" ] && ops_brief "$dir/handoff/OPS.md"
-  [ "$STABLE" != 1 ] && [ -f "$dir/handoff/INFRA.md" ] && infra_brief "$dir/handoff/INFRA.md"
+  # infra_brief tự bỏ dòng URL khi --stable, nhưng vẫn in `infra QUYẾT:` để câu hỏi mới gọi được CEO
+  [ -f "$dir/handoff/INFRA.md" ] && infra_brief "$dir/handoff/INFRA.md"
   return 0
 }
 
 # ops_brief FILE — handoff/OPS.md của Platform Ops: `ops: <n> xong · <m> vướng TAY (<mã…>)`.
-# Định dạng kỳ vọng: mỗi việc một dòng bảng, ô đầu là mã việc (asc.app, play.sa…), một ô sau là trạng thái
-# bắt đầu bằng `xong` | `đã có` | `vướng TAY` (có thể kèm `: <việc anh làm>`) | `bỏ` (không tính).
-#   | Việc | Trạng thái | Link / ghi chú |
-#   | asc.app | xong | https://appstoreconnect.apple.com/… |
-#   | play.sa | vướng TAY: xác minh số điện thoại ở … | |
+# Mẫu FORMATS.md: 5 cột, ô 1 là mã việc (asc.app, play.sa…), ô 3 là trạng thái, đúng một trong
+# `xong` | `đã có` | `vướng TAY` | `bỏ` (không tính) | `chưa xong`:
+#   | Mã việc | Việc | Trạng thái | Kết quả / link | Ghi chú |
+#   | asc.app | app record App Store Connect | xong | APP_STORE_APP_ID 67… | |
+#   | asc.subs | subscription group + sản phẩm | vướng TAY | | vướng TAY: ký Paid Apps Agreement … |
+# Bảng cũ (ít hơn 5 cột, hoặc ô 3 không phải trạng thái) thì lấy ô đầu tiên từ ô 2 trở đi bắt đầu bằng một trạng thái.
 ops_brief() {
   awk -F'|' '
     function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+    function st(v) { return v ~ /^(xong|đã có)/ ? "d" : v ~ /^vướng TAY/ ? "b" : v ~ /^bỏ/ ? "x" : v ~ /^chưa xong/ ? "w" : "" }
     /^\|/ && NF > 3 {
       code = trim($2); if (code !~ /^[a-z0-9]+\.[a-z0-9.-]+$/) next
-      for (i = 3; i < NF; i++) {
-        v = trim($i)
-        if (v ~ /^(xong|đã có)/) { d++; break }
-        if (v ~ /^vướng TAY/) { b++; bl = bl (bl == "" ? "" : " ") code; break }
-        if (v ~ /^bỏ/) break
-        if (v ~ /^chưa xong/) { w++; wl = wl (wl == "" ? "" : " ") code; break }
-      }
+      k = (NF > 6) ? st(trim($4)) : ""
+      for (i = 3; k == "" && i < NF; i++) k = st(trim($i))
+      if (k == "d") d++
+      else if (k == "b") { b++; bl = bl (bl == "" ? "" : " ") code }
+      else if (k == "w") { w++; wl = wl (wl == "" ? "" : " ") code }
     }
     END { printf "    ops: %d xong · %d vướng TAY", d, b; if (b) printf " (%s)", bl; if (w) printf " · %d chưa xong (%s)", w, wl; printf "\n" }' "$1"
 }
 
-# infra_brief FILE — handoff/INFRA.md của Infra: `infra: API <url> · trang tĩnh <url>`.
-# Định dạng kỳ vọng: bảng URL production, ô đầu là tên thứ chạy, URL https đầu tiên trong dòng là URL production:
-#   | Thứ | URL production | Nơi chạy | Deploy lại | Healthcheck | Ngày kiểm |
-#   | API | https://<slug>-api.<miền> | server /srv/izi/<slug> | … | /health 200 | 2026-12-04 |
-#   | Trang tĩnh | https://<slug>-legal.pages.dev | Cloudflare Pages | … | 200 | 2026-12-04 |
-# Dòng API/Backend chưa có URL thì in ô thứ hai (vd `thiếu server`, `không cần`). Không có bảng thì đọc dòng `API_BASE_URL:`.
+# infra_brief FILE — handoff/INFRA.md của Infra: `infra: API <url> · trang tĩnh <url>` (bỏ khi --stable),
+# và `infra QUYẾT: <Lý do>` khi có mục `## Cần CEO quyết` chứa dòng `Lý do:` (in cả khi --stable, SPEC §12.6).
+# Mẫu FORMATS.md: bảng URL production, ô đầu bắt đầu bằng `Trang tĩnh` / `Backend`, URL https đầu tiên là URL production:
+#   | Thứ | URL production | Nơi chạy | Cách deploy lại | Healthcheck | Ngày kiểm |
+#   | Trang tĩnh: chính sách quyền riêng tư | https://<slug>-legal.pages.dev/legal/privacy | Cloudflare Pages | … | 200 | 2026-12-04 |
+#   | Backend API | https://<slug>-api.<miền> | server /srv/izi/<slug> | … | /health 200 | 2026-12-04 |
+# Dòng Backend chưa có URL thì in ô thứ hai (vd `thiếu server`, `không cần`). Không có bảng thì đọc dòng `API_BASE_URL:`.
 infra_brief() {
-  local out
-  out=$(awk -F'|' '
-    function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
-    /^\|/ && NF > 3 {
-      k = trim($2); lab = ""
-      if (k ~ /^(API|Api|api|Backend|backend)/) lab = "API"
-      else if (k ~ /^[Tt]rang tĩnh/) lab = "trang tĩnh"
-      if (lab == "" || seen[lab]++) next
-      u = ""; if (match($0, /https?:\/\/[^ |)<>]+/)) u = substr($0, RSTART, RLENGTH)
-      if (u == "") u = trim($3)
-      if (u != "") out = out (out == "" ? "" : " · ") lab " " u
-    }
-    END { printf "%s", out }' "$1")
-  [ -n "$out" ] || out=$(grep -m1 -oE '^API_BASE_URL:[[:space:]]*https?://[^[:space:]|]+' "$1" | sed -E 's/^API_BASE_URL:[[:space:]]*/API /')
-  printf '    infra: %s\n' "${out:-(chưa có URL production)}"
+  local out ask
+  if [ "$STABLE" != 1 ]; then
+    out=$(awk -F'|' '
+      function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+      /^\|/ && NF > 3 {
+        k = trim($2); lab = ""
+        if (k ~ /^(API|Api|api|Backend|backend)/) lab = "API"
+        else if (k ~ /^[Tt]rang tĩnh/) lab = "trang tĩnh"
+        if (lab == "" || seen[lab]++) next
+        u = ""; if (match($0, /https?:\/\/[^ |)<>`]+/)) u = substr($0, RSTART, RLENGTH)
+        if (u == "") u = trim($3)
+        if (u != "") out = out (out == "" ? "" : " · ") lab " " u
+      }
+      END { printf "%s", out }' "$1")
+    [ -n "$out" ] || out=$(grep -m1 -oE '^API_BASE_URL:[[:space:]]*https?://[^[:space:]|]+' "$1" | sed -E 's/^API_BASE_URL:[[:space:]]*/API /')
+    printf '    infra: %s\n' "${out:-(chưa có URL production)}"
+  fi
+  ask=$(awk '/^## /{ f = ($0 ~ /^## Cần CEO quyết/); next }
+             f && /^[ \t>*-]*Lý do:/{ sub(/^[ \t>*-]*Lý do:[ \t]*/, ""); print; exit }' "$1" | cut -c1-180)
+  [ -n "$ask" ] && printf '    infra QUYẾT: %s\n' "$ask"
+  return 0
 }
 
 cmd_status() {
@@ -663,15 +671,24 @@ inbox_wait() {
     printf '%s\t%s\n' "$code" $((NOW-t))
   done
 }
+# inbox_meanwhile — mã các mục INBOX có dòng `Trong lúc chờ:` (việc tay không chặn: dự phòng đang chạy),
+# bất kể dòng đó đứng trước hay sau `→ Trả lời`.
+inbox_meanwhile() {
+  [ -f "$C/INBOX.md" ] || return 0
+  awk '/^### /{ id=$2; next } id!="" && /^[ \t>*-]*Trong lúc chờ:/{ print id; id="" }' "$C/INBOX.md"
+}
 # inbox_overdue — mã H chờ quá TỰ_CHỌN_SAU giờ, chưa từng đưa điều phối xét tự chọn, và hôm nay
-# chưa hết TỰ_CHỌN_MỖI_NGÀY lượt (chặn vòng lặp tự chọn → 0 KEEP → mục mới → tự chọn… đốt token cả ngày)
+# chưa hết TỰ_CHỌN_MỖI_NGÀY lượt (chặn vòng lặp tự chọn → 0 KEEP → mục mới → tự chọn… đốt token cả ngày).
+# Mục có `Trong lúc chờ:` không bao giờ tự chọn (SPEC §12.15): dự phòng đã chạy, không có gì để chọn thay anh.
 inbox_overdue() {
-  local h cap used code age
+  local h cap used code age mw
   h=$(cfg TỰ_CHỌN_SAU 0); case "$h" in ''|*[!0-9]*) h=0 ;; esac
   [ "$h" -gt 0 ] || return 0
   cap=$(cfg TỰ_CHỌN_MỖI_NGÀY 3); case "$cap" in ''|*[!0-9]*) cap=3 ;; esac
   used=$(grep -c " $TODAY\$" "$J/.autopick-fired" 2>/dev/null); used=${used:-0}
+  mw=" $(inbox_meanwhile | tr '\n' ' ')"
   inbox_wait | while IFS="$(printf '\t')" read -r code age; do
+    case "$mw" in *" $code "*) continue ;; esac
     [ "$used" -lt "$cap" ] || continue
     [ "$age" -ge $((h*3600)) ] || continue
     grep -q "^$code " "$J/.autopick-fired" 2>/dev/null && continue
@@ -1080,13 +1097,15 @@ cmd_preflight() {
   sec COMPANY_GMAIL "hộp thư công ty để đăng ký dịch vụ" "không tự đăng ký tài khoản mới được"
   sec COMPANY_GMAIL_PASSWORD "đăng nhập lại khi phiên Chrome hết hạn" "phiên hết hạn thì phải chờ anh đăng nhập"
   sec LARK_WEBHOOK_URL "gửi báo cáo ngày và việc chờ duyệt" "báo cáo chỉ nằm trong company/reports/"
-  sec POST_FOR_ME_API_KEY "marketing tự đăng bài · Ops tự lấy được" "Ops lấy từ dashboard Post for Me đã đăng nhập; chưa có thì bài chỉ soạn"
+  sec POST_FOR_ME_API_KEY "marketing tự đăng bài · Ops tự lấy được" "Ops tự lấy được từ dashboard Post for Me đã đăng nhập"
   if [ -f "$HOME/.appstoreconnect/izi-software.env" ] || secret_has ASC_KEY_ID; then echo "✓ App Store Connect API key (nộp iOS)"; else echo "✗ App Store Connect API key — iOS chỉ build, không nộp"; fi
-  sec PLAY_SERVICE_ACCOUNT_JSON "nộp Google Play · Ops tự tạo được" "Ops tạo trên Google Cloud + Play Console đã đăng nhập; chưa có thì Android chỉ build"
+  sec PLAY_SERVICE_ACCOUNT_JSON "nộp Google Play · Ops tự tạo được" "Ops tự lấy được (Google Cloud + Play Console đã đăng nhập)"
   sec SUPPORT_EMAIL "email hỗ trợ trên listing store" "store-review sẽ báo thiếu"
-  sec PRIVACY_BASE_URL "nơi đặt trang chính sách quyền riêng tư" "không nộp store được"
-  sec REVENUECAT_API_KEY "track sub: đo trial/trả tiền" "phễu doanh thu ghi n/a"
-  sec ADMOB_APP_ID_ANDROID "track ads" "app quảng cáo dùng id thử"
+  sec PRIVACY_BASE_URL "nơi đặt trang chính sách quyền riêng tư" "Infra tự dựng trang tĩnh nếu thiếu"
+  sec REVENUECAT_API_KEY "analyst đọc số" "Ops tự lấy được từ dashboard RevenueCat"
+  echo "· REVENUECAT_SECRET_KEY_<SLUG> (mỗi app một khoá, slug viết hoa, - thành _): Ops tự tạo khi dựng project RevenueCat của app"
+  sec ADMOB_APP_ID_ANDROID "track ads" "Ops tự lấy được từ AdMob"
+  sec ADMOB_APP_ID_IOS "track ads" "Ops tự lấy được từ AdMob"
   sec SENSORTOWER_EMAIL "scout: số doanh thu đối thủ" "scout dùng nguồn miễn phí"
   sec APPMAGIC_EMAIL "scout: bảng xếp hạng AppMagic (đăng nhập lại khi phiên hết hạn)" "AppMagic chỉ dùng được khi phiên Chrome còn đăng nhập"
   sec ZALO_OA_ID "marketing Việt Nam" "bỏ kênh Zalo OA"
@@ -1146,6 +1165,8 @@ POST_FOR_ME_API_KEY=
 PLAY_SERVICE_ACCOUNT_JSON=
 SUPPORT_EMAIL=
 PRIVACY_BASE_URL=
+# RevenueCat: REVENUECAT_API_KEY cho analyst đọc số. Mỗi app một secret key REVENUECAT_SECRET_KEY_<SLUG>
+# (slug viết hoa, - thành _) — Ops tự tạo và lưu bằng company.sh secret-set, không điền tay ở đây.
 REVENUECAT_API_KEY=
 ADMOB_APP_ID_ANDROID=
 ADMOB_APP_ID_IOS=
@@ -1161,7 +1182,6 @@ SERVER_SSH_KEY_PATH=
 SERVER_SSH_PORT=
 CLOUDFLARE_API_TOKEN=
 CLOUDFLARE_ACCOUNT_ID=
-REVENUECAT_SECRET_KEY=
 EOF
     chmod 600 "$s"
   fi

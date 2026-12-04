@@ -147,6 +147,20 @@ echo '### H-004 [MỞ] w' >> company/INBOX.md; bash "$SH" status >/dev/null
 sed -i.bak "s/^H-004 .*/H-004 $old/" "company/.jobs/.inbox-seen"; bash "$SH" tick >/dev/null
 out=$(bash "$SH" tick); has "tự chọn: hết lượt trong ngày thì thôi" "$out" "không gọi Claude"
 hasnt "tự chọn: hết lượt thì status không in" "$(bash "$SH" status)" "TỰ CHỌN"
+# mục có `Trong lúc chờ:` (việc tay không chặn) không bao giờ tự chọn — kể cả khi `→ Trả lời` đứng trước nó (SPEC §12.15)
+: > company/.jobs/.autopick-fired
+printf '\n### H-005 [MỞ] Việc tay cho demo — 2026-12-04\nApp: demo · Team: ops\nTrong lúc chờ: Android dừng ở bản build\n\n### H-006 [MỞ] Việc tay cho need — 2026-12-04\n- Trong lúc chờ: iOS nộp bản chưa bật subscription\n' >> company/INBOX.md
+sed -i.bak '/^### H-001 /,/^$/d; /^### H-004 /d' company/INBOX.md
+bash "$SH" status >/dev/null
+sed -i.bak -e "s/^H-005 .*/H-005 $old/" -e "s/^H-006 .*/H-006 $old/" "company/.jobs/.inbox-seen"
+st=$(bash "$SH" status); hasnt "tự chọn: bỏ mục có Trong lúc chờ" "$st" "H-005"; hasnt "tự chọn: bỏ mục có '- Trong lúc chờ'" "$st" "H-006"
+hasnt "tự chọn: chỉ có mục Trong lúc chờ thì không in TỰ CHỌN" "$st" "== TỰ CHỌN"
+printf '\n### H-007 [MỞ] Việc tay cho x — 2026-12-04\n→ Trả lời: chưa\nTrong lúc chờ: x đứng yên\n\n### H-008 [MỞ] chưa có dự phòng\nApp: x\n' >> company/INBOX.md
+bash "$SH" status >/dev/null; sed -i.bak -e "s/^H-008 .*/H-008 $old/" "company/.jobs/.inbox-seen"
+st=$(bash "$SH" status); hasnt "tự chọn: Trong lúc chờ sau → Trả lời vẫn bỏ" "$st" "H-007"
+has "tự chọn: mục không có Trong lúc chờ vẫn tự chọn" "$st" "== TỰ CHỌN: anh chưa trả lời quá 4h → chọn phương án em khuyên (PIPELINE \"Anh để lâu không trả lời\"): H-008"
+out=$(bash "$SH" tick); has "tự chọn: tick chỉ đưa mục không có Trong lúc chờ" "$out" "anh chưa trả lời quá 4h: H-008"
+hasnt "tự chọn: tick không đưa H-005" "$out" "H-005"
 sed -i.bak '/^TỰ_CHỌN_/d' company/CONFIG.md
 
 out=$(bash "$SH" secret-keys); has "secret-keys chỉ in tên" "$out" "POST_FOR_ME_API_KEY"; hasnt "secret-keys không in giá trị" "$out" "abc123456789"
@@ -470,6 +484,9 @@ has "usage có lệnh mới" "$(bash "$SH" nope 2>&1)" "company.sh hq start|stop
 has "init: LEDGER.md" "$(cat "$T/ws2/company/LEDGER.md")" "| Ngày | Mã | Khoản | Duyệt (USD) | Đã chi (USD) | Mốc dừng | App |"
 has "init: OPS_LOG.md" "$(cat "$T/ws2/company/OPS_LOG.md")" "| Ngày | Ai | Nền tảng | Việc | Kết quả | Link |"
 has "init: file bí mật có biến hạ tầng" "$(cat "$HOME/.izi-company/ws2/secrets.env")" "SERVER_SSH_HOST="
+has "init: ghi chú khoá RevenueCat từng app" "$(cat "$HOME/.izi-company/ws2/secrets.env")" "REVENUECAT_SECRET_KEY_<SLUG>"
+hasnt "init: không còn REVENUECAT_SECRET_KEY chung" "$(cat "$HOME/.izi-company/ws2/secrets.env")" "REVENUECAT_SECRET_KEY="
+has "init: REVENUECAT_API_KEY vẫn còn" "$(cat "$HOME/.izi-company/ws2/secrets.env")" "REVENUECAT_API_KEY="
 echo '| giữ nguyên |' > "$T/ws2/company/LEDGER.md"; echo 'log cũ' > "$T/ws2/company/OPS_LOG.md"
 ( cd "$T/ws2" && bash "$T/plug/company.sh" init >/dev/null )
 [ "$(cat "$T/ws2/company/LEDGER.md")" = '| giữ nguyên |' ] && [ "$(cat "$T/ws2/company/OPS_LOG.md")" = 'log cũ' ] && ok || no "init lần hai không ghi đè LEDGER.md/OPS_LOG.md"
@@ -500,16 +517,26 @@ has "state_brief: Khuyên" "$out" "    Khuyên: b — miễn phí, giữ đượ
 has "state_brief: Dự phòng" "$out" "    Dự phòng: b"
 st=$(bash "$SH" status --stable); has "stable: vẫn có Loại" "$st" "    Loại: QUYẾT"
 # --- app_brief: OPS.md, INFRA.md ---
-has "app_brief: ops" "$out" "    ops: 3 xong · 2 vướng TAY (play.sa pfm.key)"
-has "app_brief: infra" "$out" "    infra: trang tĩnh https://need-legal.pages.dev · API https://api.need.izisoft.app"
+has "app_brief: ops (mẫu FORMATS 5 cột)" "$out" "    ops: 3 xong · 2 vướng TAY (play.sa pfm.key) · 1 chưa xong (play.content)"$'\n'
+has "app_brief: infra (mẫu FORMATS)" "$out" "    infra: trang tĩnh https://need-legal.pages.dev/legal/privacy · API https://api.need.izisoft.app"$'\n'
+has "app_brief: infra QUYẾT" "$out" "    infra QUYẾT: app cần backend lưu ảnh nhưng server chỉ còn 2 GB đĩa"
 hasnt "stable: không in số đếm ops" "$st" "ops:"
+hasnt "stable: không in URL infra" "$st" "    infra: "
+has "stable: vẫn in infra QUYẾT" "$st" "    infra QUYẾT: app cần backend lưu ảnh nhưng server chỉ còn 2 GB đĩa"
 has "digest: ops" "$(bash "$SH" digest need)" "ops: 3 xong"
-printf '| Việc | Trạng thái |\n|---|---|\n| asc.app | xong |\n' > apps/need/handoff/OPS.md
+has "digest: infra QUYẾT" "$(bash "$SH" digest need)" "infra QUYẾT: app cần backend"
+# trạng thái đúng ở cột 3; Ghi chú `vướng TAY: …` của dòng khác không làm đếm sai
+printf '| Mã | Việc | Trạng thái | Kết quả | Ghi chú |\n|---|---|---|---|---|\n| asc.app | app record | xong | APP_STORE_APP_ID 1 | |\n| asc.apns | APNs key | bỏ | | vướng TAY: không cần, REQUIREMENTS không có push |\n' > apps/need/handoff/OPS.md
 has "ops: không vướng thì không có ngoặc" "$(bash "$SH" status)" "    ops: 1 xong · 0 vướng TAY"$'\n'
-printf '| Việc | Trạng thái |\n|---|---|\n| asc.app | xong |\n| play.content | chưa xong | chờ URL chính sách |\n' > apps/need/handoff/OPS.md
+printf '| Mã | Việc | Trạng thái | Kết quả | Ghi chú |\n|---|---|---|---|---|\n| asc.app | app record | xong | | |\n| play.content | App content | chưa xong | | chờ URL chính sách |\n' > apps/need/handoff/OPS.md
 has "ops: đếm chưa xong" "$(bash "$SH" status)" "    ops: 1 xong · 0 vướng TAY · 1 chưa xong (play.content)"
-printf '| Thứ | URL |\n|---|---|\n| API | thiếu server |\n' > apps/need/handoff/INFRA.md
-has "infra: API chưa có URL" "$(bash "$SH" status)" "    infra: API thiếu server"
+printf '| Việc | Trạng thái |\n|---|---|\n| asc.app | xong |\n| play.sa | vướng TAY: xác minh |\n' > apps/need/handoff/OPS.md
+has "ops: bảng cũ ít cột vẫn đọc được" "$(bash "$SH" status)" "    ops: 1 xong · 1 vướng TAY (play.sa)"
+printf '| Thứ | URL production |\n|---|---|\n| Backend API | thiếu server |\n\n## Thiếu\n- vướng TAY: cấp server · Trong lúc chờ: backend local\n' > apps/need/handoff/INFRA.md
+out=$(bash "$SH" status); has "infra: API chưa có URL" "$out" "    infra: API thiếu server"
+hasnt "infra: không có mục Cần CEO quyết thì không in QUYẾT" "$out" "infra QUYẾT"
+printf '| Thứ | URL production |\n|---|---|\n| Backend API | thiếu server |\n\n## Cần CEO quyết\nLoại: QUYẾT\nPhương án: a) x · b) y\n\n## Thiếu\n- Lý do: không phải câu hỏi\n' > apps/need/handoff/INFRA.md
+hasnt "infra: Lý do ngoài mục Cần CEO quyết không tính" "$(bash "$SH" status)" "infra QUYẾT"
 printf '# Hạ tầng\nAPI_BASE_URL: https://api.x.example\n' > apps/need/handoff/INFRA.md
 has "infra: đọc API_BASE_URL khi không có bảng" "$(bash "$SH" status)" "    infra: API https://api.x.example"
 printf '# Hạ tầng\n' > apps/need/handoff/INFRA.md
@@ -585,6 +612,16 @@ has "preflight: CLOUDFLARE_ACCOUNT_ID" "$out" "✗ CLOUDFLARE_ACCOUNT_ID"
 has "preflight: Play SA Ops tự tạo" "$out" "PLAY_SERVICE_ACCOUNT_JSON (nộp Google Play · Ops tự tạo được)"
 has "preflight: Post for Me Ops tự lấy" "$out" "✓ POST_FOR_ME_API_KEY (marketing tự đăng bài · Ops tự lấy được)"
 has "preflight: wrangler" "$out" "wrangler (tuỳ chọn"
+has "preflight: PRIVACY_BASE_URL Infra tự dựng" "$out" "✗ PRIVACY_BASE_URL (nơi đặt trang chính sách quyền riêng tư) — Infra tự dựng trang tĩnh nếu thiếu"
+has "preflight: REVENUECAT_API_KEY cho analyst" "$out" "✗ REVENUECAT_API_KEY (analyst đọc số) — Ops tự lấy được"
+has "preflight: ghi chú khoá RevenueCat từng app" "$out" "REVENUECAT_SECRET_KEY_<SLUG>"
+has "preflight: Play SA thiếu thì Ops tự lấy" "$out" "✗ PLAY_SERVICE_ACCOUNT_JSON (nộp Google Play · Ops tự tạo được) — Ops tự lấy được"
+has "preflight: AdMob Android Ops tự lấy" "$out" "✗ ADMOB_APP_ID_ANDROID (track ads) — Ops tự lấy được"
+has "preflight: AdMob iOS Ops tự lấy" "$out" "✗ ADMOB_APP_ID_IOS (track ads) — Ops tự lấy được"
+hasnt "preflight: không nói bị tắt (chỉ soạn)" "$out" "bài chỉ soạn"
+hasnt "preflight: không nói bị tắt (chỉ build)" "$out" "Android chỉ build"
+hasnt "preflight: không nói không nộp store được" "$out" "không nộp store được"
+hasnt "preflight: không kiểm REVENUECAT_SECRET_KEY chung" "$out" "REVENUECAT_SECRET_KEY "
 hasnt "preflight: chưa có host thì không thử ssh" "$out" "ssh tới server"
 printf '#!/bin/bash\necho "$*" > "%s/ssh.args"\nexit "${FAKE_SSH_EXIT:-0}"\n' "$T" > "$T/bin/ssh"; chmod +x "$T/bin/ssh"
 printf 'host.example.invalid' | bash "$SH" secret-set SERVER_SSH_HOST >/dev/null

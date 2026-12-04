@@ -1139,7 +1139,11 @@ class HQ:
             if len(c) < 4 or c[0] in ("Ngày", ""):
                 continue
             g = lambda i: c[i] if i < len(c) else None
-            rows.append({"date": g(0), "who": g(1), "app": g(2), "what": g(3), "why": g(4)})
+            # cột 6 `Mã` (D-<n>, chỉ dòng của CEO / điều phối tự chọn); dòng 5 ô cũ hoặc ô trống → None
+            code = g(5) or None
+            if code and not re.match(r"^D-\d+$", code):
+                code = None
+            rows.append({"date": g(0), "who": g(1), "app": g(2), "what": g(3), "why": g(4), "code": code})
         return list(reversed(rows[-20:]))
 
     def latest_report(self, date=None):

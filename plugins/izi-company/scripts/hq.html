@@ -193,6 +193,8 @@ a.jname:hover{color:var(--blue)}
 .loglist .t{font-family:var(--mono);font-size:12px;color:var(--muted);padding-top:1px;flex:none;min-width:44px}
 .loglist .b{display:flex;flex-direction:column;gap:4px;min-width:0}
 .loglist .x{font-size:13px;color:#D5DBE6;overflow-wrap:anywhere}
+.loglist .b .code{align-self:flex-start}
+.loglist .b .lbl{overflow-wrap:anywhere}
 .done-i{display:flex;flex-direction:column;gap:2px;padding-bottom:10px;border-bottom:1px solid var(--line2)}
 .done-i:last-child{border-bottom:0;padding-bottom:0}
 .done-i .r1{display:flex;justify-content:space-between;gap:8px}
@@ -1073,7 +1075,7 @@ function parseT(t) {
 const ANH_RE = /(^|[^\p{L}])anh(?=$|[^\p{L}])/iu;
 function logTag(who, text) {
   if (who === 'anh' || ANH_RE.test(text)) return ['anh', 'anh'];
-  if (who === 'điều phối') return ['tự quyết', 'tq'];
+  if (who === 'CEO' || /^điều phối/.test(who || '')) return ['tự quyết', 'tq'];
   if (/EXITED\((?!0\))|lỗi|chết|LỖI/.test(text)) return ['lỗi', 'loi'];
   if (/(^|\s)mở\s/i.test(text)) return ['mở việc', 'mo'];
   return ['ghi chú', 'gc'];
@@ -1087,17 +1089,22 @@ function logVM(st) {
   for (const d of st.decisions || []) {
     const p = parseT(d.date); const text = (d.app && d.app !== '-' ? '[' + d.app + '] ' : '') + d.what;
     const dd = p ? new Date(p.ts * 1000) : null;
-    rows.push({ ts: p ? p.ts : 0, t: dd ? pad(dd.getDate()) + '/' + pad(dd.getMonth() + 1) : d.date, text, tag: logTag(d.who, text), why: d.why });
+    // mã D-<n> (cột Mã của DECISIONS, quyết định của CEO / điều phối tự chọn): anh đảo lại bằng /company reject D-<n>
+    const code = /^D-\d+$/.test(d.code || '') ? d.code : null;
+    rows.push({ ts: p ? p.ts : 0, t: dd ? pad(dd.getDate()) + '/' + pad(dd.getMonth() + 1) : d.date, text, tag: logTag(d.who, text), why: d.why, code });
   }
   for (const l of S.ui.local) rows.push({ ts: l.ts, t: whenS(l.ts), text: l.text, tag: ['anh', 'anh'], local: true });
   rows.sort((a, b) => b.ts - a.ts);
-  return rows.slice(0, 25).map((r) => ({ t: r.t, text: r.text, tag: r.tag, why: r.why || null }));
+  return rows.slice(0, 25).map((r) => ({ t: r.t, text: r.text, tag: r.tag, why: r.why || null, code: r.code || null }));
 }
 function renderLog(rows) {
   if (!rows.length) return h('li', { class: 'empty', text: 'Chưa có nhật ký.' });
   return rows.map((r) => h('li', null, h('span', { class: 't', text: r.t }),
-    h('div', { class: 'b' }, h('span', { class: 'tag ' + r.tag[1], text: r.tag[0] }), h('span', { class: 'x', text: r.text }),
-      r.why ? h('span', { class: 'lbl', text: 'vì: ' + r.why }) : null)));
+    h('div', { class: 'b' }, h('span', { class: 'tag ' + r.tag[1], text: r.tag[0] }),
+      r.code ? h('span', { class: 'code', text: r.code, title: 'Đảo lại: /company reject ' + r.code + ' "lý do"' }) : null,
+      h('span', { class: 'x', text: r.text }),
+      r.why ? h('span', { class: 'lbl', text: 'vì: ' + r.why }) : null,
+      r.code ? h('span', { class: 'lbl mono', text: 'đảo lại: /company reject ' + r.code + ' "lý do"' }) : null)));
 }
 function renderReportHead(rep) {
   if (!rep) return h('p', { class: 'empty', text: 'Chưa có báo cáo ngày.' });

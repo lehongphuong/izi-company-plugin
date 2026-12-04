@@ -114,7 +114,7 @@ class World:
         del self.state["log"][30:]
 
     def add_decision(self, app, what):
-        self.state["decisions"].insert(0, {"date": time.strftime("%Y-%m-%d"), "who": "anh", "app": app, "what": what, "why": "qua Trụ sở"})
+        self.state["decisions"].insert(0, {"date": time.strftime("%Y-%m-%d"), "who": "anh", "app": app, "what": what, "why": "qua Trụ sở", "code": None})
         del self.state["decisions"][20:]
 
     # ---- GET /api/state ----
