@@ -28,14 +28,15 @@ Ba plugin đã trao đổi với nhau bằng file (`handoff/`, `qa/`, `mkt/`). P
 
 - **G1** bạn chọn ý tưởng (3 thẻ tốt nhất, kèm bằng chứng và lý do không nên làm). Đây là cổng duy nhất trước khi app lên store.
 - **Nộp store không hỏi**: izi-team sạch bug trong mức fix và qua store-review thì phát hành công khai luôn (Android `production`, iOS gửi xét duyệt). Muốn duyệt tay thì thêm cổng `G4` trong `company/CONFIG.md`.
-- **G5** mọi khoản chi tiền (không tắt được). **G6** ngày 30: mở rộng, sửa hay dừng.
+- **G5** mọi khoản chi tiền (không tắt được). **G6** chỉ hỏi khi muốn dừng hẳn một app đã có người dùng; sửa hay mở rộng (không tốn tiền) thì CEO tự quyết.
+- **CEO quyết mọi thứ còn lại.** Team con hỏi cách làm (`Loại: QUYẾT`) thì điều phối — giờ là CEO — chọn phương án ngay trong lượt, ghi vào `CLAUDE.md` của app và `DECISIONS.md`, mở lại team luôn. Báo cáo ngày có mục "CEO đã quyết hôm nay" để bạn đảo lại (`/company reject D-12 "…"`).
 - Sau `/team-build` luôn có một lượt `/team` riêng: `/team-build` chỉ test theo tiêu chí của yêu cầu; lượt `/team` mới chạy QA đủ, designer chấm giao diện và store-review soát luật store.
 
 ## Cách nó chạy
 
 ```
 <workspace>/
-  company/     CONFIG · STATE · PORTFOLIO · INBOX · DECISIONS · apps/<slug>.md · reports/<ngày>.md
+  company/     CONFIG · STATE · PORTFOLIO · INBOX · DECISIONS · BRAND · LEDGER · OPS_LOG · apps/<slug>.md · reports/<ngày>.md · brand/
   lab/         izi-scout làm việc ở đây (lab/scout/)
   apps/<slug>/ mỗi app một repo: handoff/ qa/ mkt/ + mã nguồn
 ```
@@ -43,7 +44,19 @@ Ba plugin đã trao đổi với nhau bằng file (`handoff/`, `qa/`, `mkt/`). P
 - Mỗi team là **một tiến trình `claude -p` riêng** trong đúng thư mục của nó. Ba plugin đều có hook giữ lượt và hook chặn điều phối; chạy chung một phiên thì chúng chặn lẫn nhau.
 - `launchd` gọi `company.sh tick` mỗi 30 phút. Script so trạng thái ba team với lượt trước bằng shell; **chỉ khi có gì đổi mới gọi Claude** (`/company tick`), nên những giờ không có gì xảy ra không tốn token.
 - Mỗi lượt `/company`: đọc ảnh chụp trạng thái → nhận câu trả lời của bạn trong INBOX → mở team cần chạy → ghi sổ → tới giờ thì viết báo cáo ngày. Xong là dừng, không ngồi chờ.
-- Team con chạy không người: câu trả lời cho mọi câu hỏi "một lần" của ba plugin được ghi sẵn vào `CLAUDE.md` của `lab/` và của từng app. Việc chỉ người làm được thì team con ghi `NEED_HUMAN`, công ty chép sang `company/INBOX.md` và gửi Lark.
+- Team con chạy không người: câu trả lời cho mọi câu hỏi "một lần" của ba plugin được ghi sẵn vào `CLAUDE.md` của `lab/` và của từng app. Việc chỉ người làm được thì team con ghi `NEED_HUMAN` + `Loại: TAY`, công ty chép sang `company/INBOX.md` (kèm phương án dự phòng đang chạy, không chặn) và gửi Lark.
+
+### Các vai của công ty
+
+| Vai | Lệnh | Làm gì |
+|---|---|---|
+| CEO | `/company` | quyết, điều phối ba team, chỉ đưa bạn ý tưởng (G1) và chi tiền (G5) |
+| Platform Ops | `/izi-company:ops <app>` | tự làm trên console đã đăng nhập: app record App Store Connect, app Google Play + App content, service account Play, APNs key, API key và nối kênh Post for Me, AdMob, RevenueCat |
+| Hạ tầng | `/izi-company:infra <app>` | soát app cần gì (backend, trang chính sách, support), dựng trang tĩnh miễn phí (Cloudflare Pages / Firebase Hosting), deploy backend lên server của bạn qua SSH + DNS Cloudflare |
+| Thương hiệu | `/izi-company:brand [app]` | dựng logo/avatar/ảnh bìa, đồng bộ tên, avatar, bio, link của mọi kênh mạng xã hội theo `company/BRAND.md` (kênh chung của công ty + kênh riêng của app khi cần) |
+| Tài chính | `company.sh ledger` | sổ chi `company/LEDGER.md` so với ngân sách tháng |
+
+Khoá lấy từ dashboard được lưu bằng `pbpaste | company.sh secret-set KEY` (giá trị không đi qua file nào khác).
 
 ## Cài đặt
 
@@ -124,12 +137,12 @@ Mọi con số trong báo cáo lấy từ script đếm trên file của ba team
 
 ## Nó luôn dừng chờ bạn ở đâu
 
-Chi tiền dưới mọi hình thức · tạo tài khoản mới trên dịch vụ cần số điện thoại, giấy tờ hoặc thẻ · đăng vào nhóm của người khác · dừng hẳn một app đã có người dùng · cổng đang bật mà bạn chưa trả lời. Bạn im lặng không được tính là đồng ý: việc sau cổng đó đứng yên, các việc khác vẫn chạy.
+Duyệt ý tưởng (G1) · chi tiền dưới mọi hình thức, kể cả thuê server, mua tên miền (G5) · dừng hẳn một app đã có người dùng (G6). Ngoài ra chỉ những việc nền tảng bắt người thật: ký hợp đồng cấp tài khoản (Paid Apps Agreement, thuế, ngân hàng), mã 2 bước / số điện thoại / xác minh danh tính, tạo tài khoản mới, cấp thông tin server/tên miền/Cloudflare chưa có, đăng vào nhóm của người khác. Những mục này không chặn: CEO cho chạy phương án dự phòng trong lúc chờ. Cổng G thì bạn im lặng không được tính là đồng ý.
 
 ## ⚠️ Nên biết trước khi bật
 
 - **`--dangerously-skip-permissions`** (lựa chọn "tự động hoàn toàn" lúc setup) cho team con chạy mọi lệnh trên máy. Nên dùng một máy riêng cho việc này, và không để khoá production của dự án khác trên đó.
-- **Đăng ký tài khoản bằng bot dễ bị khoá.** Tài khoản nền tảng (Google, Apple, TikTok, Facebook) được tạo và đăng nhập một lần lúc setup, có bạn ngồi cùng. Plugin không tự đăng ký hàng loạt.
+- **Đăng ký tài khoản bằng bot dễ bị khoá.** Tài khoản nền tảng (Google, Apple, TikTok, Facebook) được tạo và đăng nhập một lần lúc setup, có bạn ngồi cùng. Plugin không tự đăng ký tài khoản mới; thao tác **trong** tài khoản đã đăng nhập (tạo app, lấy khoá, nối kênh, sửa profile) thì Platform Ops và Thương hiệu tự làm, ghi từng việc vào `company/OPS_LOG.md`.
 - **Mật khẩu** nằm trong `~/.izi-company/<workspace>/secrets.env` và được nạp vào môi trường của team con. Hook `secret-guard` chặn đọc thẳng file đó và chặn ghi giá trị vào `company/`, `lab/`, `CLAUDE.md`.
 - **Chi phí token**: một app đi từ ý tưởng tới store là ba team chạy nhiều giờ. `MAX_APPS` và `MAX_BUILDS` mặc định là 1; nâng lên khi đã chạy trọn một app.
 - **Máy phải thức**: launchd không chạy khi máy ngủ.
@@ -147,7 +160,7 @@ python3 plugins/izi-company/scripts/tests/hq_mock.py --port 7799   # trang Trụ
 - `hq.test.py`: server Trụ sở trên workspace và transcript giả: hình JSON của API, đọc transcript tăng dần, che bí mật, chặn token/Host/Origin sai, nút gọi đúng lệnh.
 - `boss-msg.test.sh`: hook nhắn tin giao đúng một lần, gộp lời nhắn, không chạy ngoài phiên do công ty mở.
 
-## Giới hạn hiện tại (0.1.5)
+## Giới hạn hiện tại (0.2.0)
 
 - Trụ sở chỉ xem được trên chính máy chạy công ty (chưa mở ra mạng, chưa xem từ điện thoại).
 - Việc mở bằng bản cũ hơn 0.1.5 không có mã phiên: Trụ sở đoán transcript theo thời gian mở việc, và "dừng rồi chạy tiếp" mở lại từ đầu kèm lời nhắn thay vì `--resume`.
@@ -166,7 +179,7 @@ python3 plugins/izi-company/scripts/tests/hq_mock.py --port 7799   # trang Trụ
 - [x] 0.1.3 — profile Chrome riêng cho công ty (`CHROME_PROFILE_DIR`, `CHROME_DEVICE_ID`, lệnh `company.sh chrome`): agent không dùng profile cá nhân của chủ máy
 - [x] 0.1.4 — `/company-setup reconfig` hỏi lại định hướng kèm nước của từng track; `accounts`/`check` in định hướng đang dùng; AppMagic là nguồn số liệu của scout (`APPMAGIC: web`)
 - [x] 0.1.5 — trang **Trụ sở** (`company.sh hq`): xem team con và agent con theo thời gian thực từ transcript, trả lời INBOX bằng nút, tạm dừng/chạy lượt ngay, dừng/mở lại việc, nhắn team đang chạy (chèn vào phiên, `--resume`, dặn cho lượt sau), thông báo trình duyệt; `company.sh` thêm `pause resume kick answer restart msg hq office`
-- [ ] 0.2 — sửa các điểm nối sau khi chạy trọn app đầu tiên
+- [x] 0.2.0 — công ty tự chủ: điều phối thành CEO tự quyết (`Loại: QUYẾT | TAY`), cổng mặc định chỉ G1 + G5; vai mới Platform Ops, Hạ tầng, Thương hiệu, sổ chi; setup hỏi server / tên miền / Cloudflare từ đầu; `company.sh secret-set`, `ledger`; cần izi-team ≥ 0.7.0, izi-marketing ≥ 0.2.0. Nâng cấp workspace cũ: `/company-setup check`
 - [ ] 0.3 — trả lời cổng duyệt ngay trên Lark; xem Trụ sở từ điện thoại
 - [ ] 0.4 — nhiều app song song, tự nâng mức tự chủ theo kết quả các app trước
 
