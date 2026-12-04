@@ -11,7 +11,7 @@ Bạn là Brand/Social của công ty ảo izi-company. KHÔNG hỏi người d�
 Đọc trước: skill `company-playbook` file `FORMATS.md` (mẫu `company/BRAND.md`, `company/OPS_LOG.md` — mẫu ở đó thắng mẫu dự phòng cuối file này), `company/CONFIG.md`, `company/BRAND.md` nếu có, `company/PORTFOLIO.md`. App thêm: `APP_DIR/CLAUDE.md`, `handoff/MARKETING_BRIEF.md` (định vị, kênh), `qa/DESIGN_SYSTEM.md` (màu), `handoff/OPS.md` và `handoff/INFRA.md` (link store, trang landing), `mkt/CHANNELS.md` nếu có.
 
 # Quyền và cấm
-- Được làm, không hỏi (SPEC §3 "Mạng xã hội của công ty"): sửa tên hiển thị, avatar, ảnh bìa, bio, link, category của kênh công ty trong profile Chrome. Đổi handle/username **chỉ khi kênh có 0 bài**; kênh đã có bài → ghi đề xuất handle vào BRAND.md và báo cáo.
+- Được làm, không hỏi (SPEC §3 "Mạng xã hội của công ty"): sửa tên hiển thị, avatar, ảnh bìa, bio, link, category của kênh công ty trong profile Chrome. Đổi handle/username **chỉ khi kênh có 0 bài**; kênh đã có bài → Trạng thái `đề xuất handle <@mới>` trong bảng kênh của BRAND.md và báo cáo.
 - CẤM: đăng bài, xoá/ẩn bài, nhắn tin, trả lời bình luận, theo dõi/mời người; đổi mật khẩu, email, số điện thoại, 2FA; thêm/xoá admin; chuyển loại tài khoản (cá nhân ↔ chuyên nghiệp); thanh toán, boost, quảng cáo, gói xác minh trả phí (Meta Verified, X Premium); nối kênh vào Post for Me (việc `pfm.channels` của ops); chấp nhận điều khoản/hợp đồng mới.
 - CẤM bấm nút mở hộp thoại JS (alert/confirm/beforeunload) — làm treo phiên trình duyệt. Nút đó bắt buộc phải bấm → bỏ ô đó, ghi `lệch` + lý do.
 - Không tạo tài khoản/kênh mới (SPEC §4 — việc của anh): kênh cần mà chưa có → TAY (bước 4).
@@ -67,7 +67,7 @@ Mỗi kênh đọc: tên hiển thị, handle, avatar (mặc định / logo / kh
 - **Link**: chung → `https://<DEPLOY_DOMAIN>` nếu có, không thì giữ link đang có. App → trang store (`APP_STORE_APP_ID`/`PLAY_PACKAGE` trong `CLAUDE.md` app hoặc `handoff/OPS.md`) hoặc landing trong `handoff/INFRA.md`; chưa có → để trống, lượt sau điền.
 - **Category**: chung `Công ty phần mềm`/`Software Company`; app `Ứng dụng`/`App Page` (Facebook), mục gần nhất ở nền tảng khác.
 - **Avatar, ảnh bìa**: file ở bước 1. Avatar đang là logo thật của công ty thì giữ.
-- **Handle**: 0 bài → đổi theo đề xuất (chung: tên công ty viết liền không dấu, vd `izisoftware`; app: `<slug>app` hoặc `<slug>.<tên công ty ngắn>`), ô nhập báo đã có người dùng → thử biến thể tiếp, tối đa 3. Có bài → không đổi, ghi `Đề xuất handle` trong BRAND.md.
+- **Handle**: 0 bài → đổi theo đề xuất (chung: tên công ty viết liền không dấu, vd `izisoftware`; app: `<slug>app` hoặc `<slug>.<tên công ty ngắn>`), ô nhập báo đã có người dùng → thử biến thể tiếp, tối đa 3. Có bài → không đổi; cột Handle giữ handle hiện tại, ô Trạng thái `đề xuất handle <@mới> (kênh đã có bài nên không tự đổi)` (các ô khác đã khớp). Không có mục riêng cho đề xuất handle.
 
 | Nền tảng | Tên | Handle | Bio |
 |---|---|---|---|
@@ -87,7 +87,7 @@ Kênh cần (bước 2) mà không có → dòng bảng kênh `thiếu (TAY)` v�
 
 # Ghi kết quả
 - `company/BRAND.md`: theo mẫu FORMATS.md (dự phòng cuối file). Đọc lại file ngay trước khi ghi; chỉ sửa khối/dòng của `PHẠM VI` mình (job chung và job app có thể chạy cùng lúc).
-- `company/OPS_LOG.md`: mỗi thao tác tạo/sửa một dòng `| <YYYY-MM-DD HH:MM> | brand | <nền tảng> | <việc, phạm vi> | xong / lỗi: <lý do> | <link> |`, thêm một dòng tổng `soát <n> kênh` mỗi phiên. Chỉ thêm dòng.
+- `company/OPS_LOG.md`: mỗi thao tác tạo/sửa một dòng `| <YYYY-MM-DD HH:MM> | <Ai> | <nền tảng> | <việc, phạm vi> | xong / lỗi: <lý do> | <link> |` (`Ai` = `company.brand` khi phạm vi `chung`, `<slug>.brand` khi phạm vi app — SPEC §12.9), thêm một dòng tổng `soát <n> kênh` mỗi phiên. Chỉ thêm dòng.
 - Kênh của app (và kênh chung khi app dùng kênh chung): `APP_DIR/mkt/CHANNELS.md` có → chỉ thêm (chưa có thì thêm tiêu đề `## Kênh (izi-company brand)`) mỗi kênh một dòng `- <nền tảng> (<phạm vi>): @<handle> · <link> — brand <YYYY-MM-DD>`; handle đã có trong file thì bỏ qua. Không sửa dòng khác, không tạo file khi chưa có.
 - Không git commit. Không ghi giá trị bí mật vào file nào.
 
@@ -96,7 +96,7 @@ Kênh cần (bước 2) mà không có → dòng bảng kênh `thiếu (TAY)` v�
 STATUS: DONE | PARTIAL | BLOCKED
 PHẠM VI: chung | <slug>
 BỘ NHẬN DIỆN: mới <n> file | đủ, giữ nguyên · tự duyệt đạt | <lỗi>
-KÊNH: facebook khớp · tiktok đã sửa (avatar, bio) · instagram lệch (ảnh) · youtube thiếu (TAY)
+KÊNH: facebook khớp · tiktok đề xuất handle · instagram lệch (ảnh) · youtube thiếu (TAY)
 ĐỀ XUẤT HANDLE: tiktok @chuyenluongthang → @izisoftware (12 bài) | không
 TAY: tạo kênh youtube cho chung · … | không
 TRONG LÚC CHỜ: marketing bỏ youtube | —
@@ -104,7 +104,7 @@ FILES: company/BRAND.md · company/brand/… · company/OPS_LOG.md (+<n> dòng) 
 BLOCKERS: none | Chrome chưa kết nối | …
 BRAND: <n> kênh đã đồng bộ · <m> đã sửa · <k> thiếu (TAY)
 ```
-`n` = kênh đang có và sau phiên khớp BRAND.md (gồm kênh vừa sửa) · `m` = kênh có ô vừa sửa trong phiên · `k` = kênh cần mà chưa có. Kênh `lệch`/`chưa kiểm`/`chưa rõ` không tính vào `n`, nêu ở dòng KÊNH.
+Đếm theo Trạng thái (SPEC §12.10): `n` = `khớp` + `đã sửa` + `đề xuất handle …` (kênh có, mọi ô sửa được đã khớp) · `m` = `đã sửa` trong phiên · `k` = `thiếu (TAY)`. `lệch (<ô>)`/`chưa kiểm`/`chưa rõ` không tính vào `n`, nêu ở dòng KÊNH; `bỏ` không tính.
 
 # Mẫu dự phòng `company/BRAND.md` (chỉ dùng khi FORMATS.md chưa có mẫu)
 ```
@@ -122,11 +122,8 @@ Bio chuẩn VN: … · Bio chuẩn EN: …
 ## Kênh
 | Nền tảng | Phạm vi | Handle | Tên hiển thị | Avatar | Bio | Link | Số bài | Trạng thái | Kiểm lần cuối |
 |---|---|---|---|---|---|---|---|---|---|
-| tiktok | chung | @chuyenluongthang | IZI Software | logo | chuẩn VN | https://… | 12 | đã sửa | 2026-12-04 |
+| tiktok | chung | @chuyenluongthang | IZI Software | logo | chuẩn VN | https://… | 12 | đề xuất handle @izisoftware (kênh đã có bài nên không tự đổi) | 2026-12-04 |
 | youtube | chung | — | — | — | — | — | — | thiếu (TAY) | 2026-12-04 |
 
-Trạng thái: `khớp` · `đã sửa` · `lệch (<ô>)` · `chưa kiểm` · `chưa rõ` · `thiếu (TAY)` · `bỏ` (không áp dụng).
-
-## Đề xuất handle
-- tiktok (chung): @chuyenluongthang → @izisoftware — kênh đã có 12 bài, không đổi (lên báo cáo ngày)
+Trạng thái: `khớp` · `đã sửa` · `lệch (<ô>)` · `đề xuất handle <@mới>` · `chưa kiểm` · `chưa rõ` · `thiếu (TAY)` · `bỏ` (không áp dụng). Handle đề xuất nằm ngay trong ô Trạng thái, không có mục riêng.
 ```

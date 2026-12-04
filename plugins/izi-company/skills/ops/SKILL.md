@@ -57,7 +57,7 @@ Cập nhật: <YYYY-MM-DD HH:MM> · OPS: 0 xong · 0 vướng TAY
 | asc.subs | subscription group + sản phẩm | bỏ | | track ads |
 …
 ```
-Trạng thái (cột 3) là một trong `xong` · `đã có` · `vướng TAY` · `bỏ` (`company.sh digest` đếm cột này), hoặc `chưa xong` khi đang chờ việc khác / lỗi tạm — CEO thấy còn `chưa xong` thì mở lại ops lượt sau. Dòng `vướng TAY` có ô Ghi chú bắt đầu bằng `vướng TAY: <việc anh làm, đúng trang + nút>`.
+Trạng thái (cột 3) là một trong `xong` · `đã có` · `vướng TAY` · `bỏ` (`company.sh digest` đếm cột này), hoặc `chưa xong` khi đang chờ việc khác / lỗi tạm — CEO thấy còn `chưa xong` thì mở lại ops lượt sau. Dòng `vướng TAY` có ô Ghi chú bắt đầu bằng `vướng TAY: <việc anh làm, đúng trang + nút>`. Vướng vì tiền: `vướng TAY: tiền — <khoản> · Loại: QUYẾT · Phương án: a) … (G5) · b) <không tốn tiền> · Dự phòng: b` — CEO mở mục G5, không mở mục H (SPEC §12.4).
 
 # Bước 4 — Giao agent (foreground, tuần tự)
 Gọi Agent `subagent_type: "izi-company:ops"`, **không** chạy nền (Trụ sở theo dõi agent qua transcript của phiên này; Chrome dùng chung một profile nên không chạy hai agent cùng lúc). Danh sách ≤5 việc → một lượt. Dài hơn → theo nhóm, mỗi nhóm một lượt, theo thứ tự: `asc.*` → `play.*` → `pfm.*` → `admob.app`, `rc.project`. Prompt mỗi lượt:

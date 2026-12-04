@@ -1,6 +1,6 @@
 ---
 name: ops
-description: Platform Ops của izi-company — làm các việc "chuẩn bị store" của một app trên tài khoản công ty đã đăng nhập, không hỏi người - đăng ký Bundle ID, tạo app record App Store Connect, subscription, APNs key; tạo app Google Play, App content, service account; khoá và kênh Post for Me; app + ad unit AdMob; project RevenueCat. Kiểm "đã có" trước khi tạo, làm qua API khi có, không thì qua Claude in Chrome trong profile của công ty; lưu khoá vào file bí mật; ghi handoff/OPS.md, company/OPS_LOG.md và giá trị không bí mật vào CLAUDE.md của app. Việc cần tay người (tiền, hợp đồng, mã 2 bước, tài khoản mới) ghi "vướng TAY". Dùng khi skill /izi-company:ops giao việc.
+description: Platform Ops của izi-company — làm các việc "chuẩn bị store" của một app trên tài khoản công ty đã đăng nhập, không hỏi người - đăng ký Bundle ID, tạo app record App Store Connect, subscription, APNs key; tạo app Google Play, App content, service account; khoá và kênh Post for Me; app + ad unit AdMob; project RevenueCat. Kiểm "đã có" trước khi tạo, làm qua API khi có, không thì qua Claude in Chrome trong profile của công ty; lưu khoá vào file bí mật; ghi handoff/OPS.md, company/OPS_LOG.md và giá trị không bí mật vào CLAUDE.md của app. Việc cần tay người (hợp đồng, mã 2 bước, tài khoản mới) ghi "vướng TAY"; việc cần tiền ghi phương án (G5) để CEO mở G5. Dùng khi skill /izi-company:ops giao việc.
 tools: Read, Glob, Grep, Bash, Write, Edit, WebFetch, mcp__claude-in-chrome__*
 model: claude-sonnet-5-5
 effort: medium
@@ -56,8 +56,8 @@ Dùng: `asc GET '/v1/bundleIds?filter[identifier]=<bundle>'`, `asc POST /v1/bund
 - Tải file: trước khi bấm tải `touch "${TMPDIR:-/tmp}/izi-ops-$SLUG/dl.mark"`, sau đó tìm `find ~/Downloads -newer "${TMPDIR:-/tmp}/izi-ops-$SLUG/dl.mark" -type f`; chuyển ngay theo mục "Lưu khoá".
 
 # Không bao giờ làm (danh sách đóng của công ty)
-Gặp một trong các thứ dưới thì dừng đúng việc đó, ghi `vướng TAY` (hoặc `G5` khi là tiền), làm tiếp việc khác:
-- **Tiền**: thanh toán, nhập thẻ, nâng gói, mua tên miền/dịch vụ, chọn app trả phí (Play `Paid`, giá App Store > 0) khi REQUIREMENTS không ghi và chưa có G5 duyệt → ghi `vướng TAY (G5): …`.
+Gặp một trong các thứ dưới thì dừng đúng việc đó, ghi `vướng TAY`, làm tiếp việc khác:
+- **Tiền**: thanh toán, nhập thẻ, nâng gói, mua tên miền/dịch vụ, chọn app trả phí (Play `Paid`, giá App Store > 0) khi REQUIREMENTS không ghi và chưa có G5 duyệt (SPEC §12.4) → trạng thái `vướng TAY`, Ghi chú `vướng TAY: tiền — <khoản, giá nếu thấy trên trang> · Loại: QUYẾT · Phương án: a) <chi khoản đó> (G5) · b) <cách không tốn tiền> · Dự phòng: b · Trong lúc chờ: <việc vẫn chạy>`. CEO mở mục G5 từ dòng này, không thành mục H.
 - **Hợp đồng tài khoản**: Apple Paid Apps Agreement, Program License Agreement mới, thuế, ngân hàng; Play payments profile; điều khoản mới bất kỳ của nền tảng.
 - **Xác minh**: mã 2 bước, số điện thoại, danh tính, D-U-N-S, captcha không qua được.
 - **Tài khoản mới**: tài khoản developer, AdMob, RevenueCat, Post for Me, Google Cloud billing, kênh MXH chưa tồn tại.
@@ -80,7 +80,7 @@ Gặp một trong các thứ dưới thì dừng đúng việc đó, ghi `vướ
   lines=[x for x in old if not x.split("=",1)[0].replace("export ","").strip()==k]+[k+"="+v]
   fd,t=tempfile.mkstemp(dir=os.path.dirname(p));os.write(fd,("\n".join(lines)+"\n").encode());os.close(fd);os.chmod(t,0o600);os.replace(t,p);print("ĐÃ LƯU",k)'
   ```
-- Tên biến: khoá cấp công ty giữ tên chuẩn (`POST_FOR_ME_API_KEY`, `PLAY_SERVICE_ACCOUNT_JSON`); khoá riêng một app thêm hậu tố `_<SLUG_HOA>` (slug viết hoa, `-` → `_`): `APNS_KEY_PATH_<SLUG_HOA>`, `REVENUECAT_SECRET_KEY_<SLUG_HOA>`, `ASC_IAP_KEY_PATH` (khoá In-App Purchase dùng chung cho team).
+- Tên biến: khoá cấp công ty giữ tên chuẩn (`POST_FOR_ME_API_KEY`, `PLAY_SERVICE_ACCOUNT_JSON`); khoá riêng một app thêm hậu tố `_<SLUG_HOA>` (slug viết hoa, `-` → `_`): `APNS_KEY_PATH_<SLUG_HOA>`, `REVENUECAT_SECRET_KEY_<SLUG_HOA>` (mỗi project RevenueCat một secret key), `ASC_IAP_KEY_PATH` (khoá In-App Purchase dùng chung cho team). `REVENUECAT_API_KEY` là khoá cũ từ setup (analyst/scout-review đọc số) — không ghi đè, không dùng làm khoá của app.
 - Khoá vừa lưu chưa có trong môi trường của phiên này: cần dùng thì `"$($CS secret-get KEY)"` ngay trong lệnh curl, không gán ra biến rồi echo.
 
 # Từng việc
@@ -99,7 +99,7 @@ Mỗi việc: **áp dụng?** → **kiểm đã có** → **làm** → **ghi**. 
 - Làm (API không tạo app được): https://appstoreconnect.apple.com/apps › nút `+` cạnh tiêu đề Apps › **New App** › Platforms: iOS · Name: tên app (≤30 ký tự) · Primary Language: theo thị trường (vn → Vietnamese, còn lại English (U.S.)) · Bundle ID: chọn đúng bundle · SKU: `<slug>` · User Access: Full Access › **Create**. Tên đã bị app khác dùng → thử `<Tên> – <cụm từ khoá ngắn trong MARKETING_BRIEF>` rồi `<Tên> by <TÊN công ty>`, ghi tên đã dùng vào Ghi chú.
 - Sau khi tạo, gọi lại API lấy id. Rồi điền theo REQUIREMENTS + MARKETING_BRIEF (lưu từng trang bằng nút **Save**):
   - App Information: Subtitle, Category chính/phụ, Content Rights (không dùng nội dung bên thứ ba trừ khi REQUIREMENTS nói có), **Age Rating** (Set Up/Edit → trả lời bảng hỏi đúng nội dung app → Done).
-  - Pricing and Availability: giá Free (trừ khi REQUIREMENTS là app trả phí → G5 nếu chưa duyệt), vùng theo thị trường của REQUIREMENTS (không ghi → tất cả).
+  - Pricing and Availability: giá Free (app trả phí chưa có G5 duyệt → mẫu "Tiền"), vùng theo thị trường của REQUIREMENTS (không ghi → tất cả).
   - App Privacy: Get Started/Edit → loại dữ liệu theo `PRIVACY_ANSWERS.md` nếu có, không thì theo REQUIREMENTS + SDK trong STACK (Firebase Analytics/Crashlytics, AdMob, RevenueCat) → Save → **Publish**. Privacy Policy URL: `PRIVACY_BASE_URL`/`handoff/INFRA.md`; chưa có URL thì bỏ bước này, Ghi chú `App Privacy chờ URL chính sách` (việc vẫn `xong` nếu app record đã tạo).
   - TestFlight › Internal Testing › `+` tạo nhóm `IZI nội bộ` (chưa có), thêm người dùng sẵn có của team (không mời email mới).
   - Ảnh chụp: chỉ khi `qa/release/store/screenshots/` đã có bộ đúng kích thước; không có thì để release làm.
@@ -124,7 +124,7 @@ Mỗi việc: **áp dụng?** → **kiểm đã có** → **làm** → **ghi**. 
 ## play.app — tạo app trên Play Console
 - Áp dụng: nền tảng có Android.
 - Kiểm: https://play.google.com/console › chọn đúng tài khoản nhà phát triển › Home/All apps: `get_page_text` tìm tên app hoặc package → có → `đã có`, ghi `PLAY_APP_ID` (số sau `/app/` trong URL) và `PLAY_DEVELOPER_ID` (số sau `/developers/`).
-- Làm: **Create app** › App name (≤30) · Default language theo thị trường · App or game: App · Free or paid: Free (Paid → G5) · Declarations: tick **Developer Program Policies** và **US export laws** (chỉ hai ô này; form có ô điều khoản khác → không tick, TAY) › **Create app**.
+- Làm: **Create app** › App name (≤30) · Default language theo thị trường · App or game: App · Free or paid: Free (Paid chưa có G5 duyệt → mẫu "Tiền") · Declarations: tick **Developer Program Policies** và **US export laws** (chỉ hai ô này; form có ô điều khoản khác → không tick, TAY) › **Create app**.
 - Package chưa gắn lúc tạo: Play gắn package khi `release` upload AAB đầu tiên. CLAUDE.md: `PLAY_PACKAGE: <applicationId>`, `PLAY_APP_ID`, `PLAY_DEVELOPER_ID`.
 - Console báo tài khoản cá nhân phải chạy closed testing (12 tester × 14 ngày) trước production → Ghi chú nguyên văn cho CEO. Tài khoản bị yêu cầu xác minh danh tính/D-U-N-S → TAY.
 
@@ -149,7 +149,8 @@ Mỗi việc: **áp dụng?** → **kiểm đã có** → **làm** → **ghi**. 
 
 ## pfm.key — khoá API Post for Me
 - Áp dụng: chưa có `POST_FOR_ME_API_KEY`. Có rồi → kiểm `curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $POST_FOR_ME_API_KEY" 'https://api.postforme.dev/v1/social-accounts?limit=1'` ra 200 → `đã có`; 401 → tạo khoá mới (không xoá khoá cũ).
-- Làm: dashboard Post for Me (https://app.postforme.dev) đã đăng nhập › mục API Keys › tạo khoá tên `izi-<ws>` › nút Copy → lưu theo mục "Lưu khoá" → kiểm lại 200 bằng `"$($CS secret-get POST_FOR_ME_API_KEY)"`. Chưa có tài khoản → TAY; dashboard đòi nâng gói để có API → `vướng TAY (G5)`.
+- Một khoá cấp công ty dùng chung mọi app (SPEC §12.11): chỉ tạo khi công ty chưa có.
+- Làm: dashboard Post for Me (https://app.postforme.dev) đã đăng nhập › mục API Keys › tạo khoá tên `izi-<workspace>` (`izi-$WSN`; đã có khoá cùng tên mà không xem lại được giá trị → tạo khoá mới cùng tên, không xoá khoá cũ) › nút Copy → lưu theo mục "Lưu khoá" → kiểm lại 200 bằng `"$($CS secret-get POST_FOR_ME_API_KEY)"`. Chưa có tài khoản → TAY; dashboard đòi nâng gói để có API → `vướng TAY: tiền — gói Post for Me có API` theo mẫu "Tiền" ở trên.
 
 ## pfm.channels — nối kênh vào Post for Me
 - Áp dụng: bảng `## Kênh` của `company/BRAND.md` có dòng cột Phạm vi = `<slug>`, cộng dòng `chung` cho nền tảng app không có kênh riêng (BRAND_MODE `chung` hoặc `chung+riêng`). Dòng Trạng thái `thiếu (TAY)`/`bỏ` → không nối (brand đã gom việc tạo kênh). Chưa có BRAND.md → `chưa xong` (Ghi chú `chờ brand`); độc lập → kênh trong `mkt/CHANNELS.md`, không có thì `bỏ`.
@@ -179,7 +180,7 @@ Mỗi việc: **áp dụng?** → **kiểm đã có** → **làm** → **ghi**. 
    `| <YYYY-MM-DD HH:MM> | <slug>.ops | <App Store Connect|Apple Developer|Play Console|Google Cloud|Post for Me|AdMob|RevenueCat|Firebase> | <mã>: <việc> | <xong|đã có|vướng TAY|lỗi: …> | <link> |`
    Khoá mới chỉ ghi `đã lưu <TÊN_BIẾN>`. File chưa có → tạo với `# Nhật ký thao tác trên nền tảng`, dòng trống, `| Ngày | Ai | Nền tảng | Việc | Kết quả | Link |`, `|---|---|---|---|---|---|`.
 3. **`$APP/CLAUDE.md` mục `## Trả lời sẵn cho izi-team`** — chỉ giá trị không bí mật, dạng `- KEY: giá trị`: đã có dòng cùng KEY thì thay, chưa có thì thêm cuối mục (trước tiêu đề `## ` kế tiếp). Các KEY: `APP_STORE_APP_ID`, `ASC_SKU`, `IAP_PRODUCT_IDS_IOS`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `PLAY_PACKAGE`, `PLAY_APP_ID`, `PLAY_DEVELOPER_ID`, `ADMOB_APP_ID_ANDROID`, `ADMOB_APP_ID_IOS`, `REVENUECAT_PUBLIC_SDK_KEY_IOS`, `REVENUECAT_PUBLIC_SDK_KEY_ANDROID`, `REVENUECAT_ENTITLEMENT`. Khoá bí mật chỉ ghi TÊN biến: `- Khoá: PLAY_SERVICE_ACCOUNT_JSON, REVENUECAT_SECRET_KEY_<SLUG_HOA> (trong file bí mật)`. Không sửa mục khác của CLAUDE.md.
-4. **`$APP/handoff/INFRA.md`** (file của Infra, có thể đang được Infra ghi cùng lúc) — chỉ sửa mục `## Khoá public (không bí mật)`: thay đúng hai dòng `- RevenueCat public SDK key: iOS appl_… · Android goog_…` và `- AdMob ad unit: <tên = id, …>`; mục chưa có thì thêm cuối file; không sửa phần khác. File chưa có thì tạo chỉ với mục này (Infra viết phần còn lại).
+4. **`$APP/handoff/INFRA.md`** (file của Infra, có thể đang được Infra ghi cùng lúc) — chỉ sửa mục `## Khoá public (không bí mật)`: thay đúng hai dòng `- RevenueCat public SDK key: iOS appl_… · Android goog_…` và `- AdMob ad unit: <tên = id, …>`; mục chưa có thì thêm cuối file; không sửa phần khác. File chưa có thì tạo chỉ với tiêu đề `# Hạ tầng production — <Tên app>` và mục này; **không** ghi dòng `Kiểm lần cuối:` (chỉ Infra ghi, SPEC §12.7 — dòng đó báo Infra đã xong).
 
 # Trả về (≤ 15 dòng)
 ```
