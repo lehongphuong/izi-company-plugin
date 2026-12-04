@@ -740,6 +740,14 @@ if [ "$(uname)" = Darwin ]; then
 fi
 has "dặn phiên con không dùng osascript" "$(grep -c 'KHÔNG dùng osascript' "$SH")" "1"
 
+# --- sổ tay plugin ghi sẵn vào lời dặn phiên con ---
+mkdir -p "$HOME/.claude/plugins/cache/m/izi-scout/0.2.3/skills/scout-playbook" "$HOME/.claude/plugins/cache/m/izi-scout/0.2.10/skills/scout-playbook" "$HOME/.claude/plugins/cache/n/izi-marketing/0.2.0/skills/mkt-playbook"
+bash "$SH" run pb.ops apps/need "/izi-company:ops need" >/dev/null; sleep 1
+out=$(cat "$(bash "$SH" ps | awk '/^pb.ops /{print $NF}')")
+has "lời dặn có scout-playbook bản mới nhất" "$out" "scout-playbook=$HOME/.claude/plugins/cache/m/izi-scout/0.2.10/skills/scout-playbook"
+has "lời dặn có mkt-playbook" "$out" "mkt-playbook=$HOME/.claude/plugins/cache/n/izi-marketing/0.2.0/skills/mkt-playbook"
+hasnt "không lặp bản cũ" "$out" "0.2.3/skills/scout-playbook"
+
 # --- secret-guard: secret-set qua clipboard/heredoc không bị chặn; Write/Edit vẫn chặn giá trị ---
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"pbpaste | bash company/bin/company.sh secret-set POST_FOR_ME_API_KEY; pbcopy </dev/null"}}')" ] && ok || no "guard: cho pbpaste | secret-set"
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"bash company/bin/company.sh secret-set CLOUDFLARE_API_TOKEN <<'"'"'EOF'"'"'\nabcdEFGH12345678\nEOF"}}')" ] && ok || no "guard: cho heredoc vào secret-set"
