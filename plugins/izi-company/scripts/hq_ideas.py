@@ -496,6 +496,9 @@ def decisions_for(hq, ref, iid, labs):
                 refs = []
             if refs and ref not in refs:
                 continue
+            app = (r.get("App") or "").strip()
+            if app in labs and app != ref.split(":", 1)[0] and ref not in text:   # dòng của lab khác cùng mã thẻ
+                continue
             out.append({"date": (r.get("Ngày") or "").strip() or None, "who": (r.get("Ai") or "").strip() or None, "what": what, "src": "DECISIONS"})
     return out
 
