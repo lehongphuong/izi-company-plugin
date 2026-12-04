@@ -41,7 +41,7 @@
       "date": "2026-12-03",
       "app": "sitestamp",
       "team": "team (apps/sitestamp/)",
-      "body": "Bot không được tạo app trên Play Console (Google chặn tự động hoá trang này). Anh làm giúp:\n- Vào [Play Console](https://play.google.com/console) → **Tạo ứng dụng**\n- Tên `SiteStamp`, ngôn ngữ mặc định Tiếng Việt, loại Ứng dụng, Miễn phí\n- Package sẽ dùng: `io.izisoft.sitestamp` (đã khoá trong build.gradle)\nChưa chặn việc nào: chỉ cần trước bước phát hành Android (dự kiến ngày 5 của build).\nAnh chọn:\n  a) đã tạo xong trên Play Console\n  b) nhắc lại khi build xong đợt B3\n  c) bỏ Android, chỉ phát hành iOS\nEm khuyên: a) — tạo sớm để kịp điền Data safety và mời tester nội bộ.",
+      "body": "Bot không được tạo app trên Play Console (Google chặn tự động hoá trang này). Anh làm giúp:\n- Vào [Play Console](https://play.google.com/console) → **Tạo ứng dụng**\n- Tên `SiteStamp`, ngôn ngữ mặc định Tiếng Việt, loại Ứng dụng, Miễn phí\n- Package sẽ dùng: `io.izisoft.sitestamp` (đã khoá trong build.gradle)\nChưa chặn việc nào: chỉ cần trước bước phát hành Android (dự kiến ngày 5 của build).\nAnh chọn:\n  a) đã tạo xong trên Play Console\n  b) nhắc lại khi build xong đợt B3\n  c) bỏ Android, chỉ phát hành iOS\nEm khuyên: a) — tạo sớm để kịp điền Data safety và mời tester nội bộ.\nTrong lúc chờ: release chạy tới bước nộp được; Android chờ anh",
       "options": [
         {
           "key": "a",
@@ -61,7 +61,9 @@
       "reply_hint": "/company approve H-004 a|b|c   ·   /company done H-004",
       "answer": null,
       "ideas": [],
-      "age_s": 29700
+      "age_s": 29700,
+      "meanwhile": "release chạy tới bước nộp được; Android chờ anh",
+      "nonblocking": true
     },
     {
       "id": "G1-003",
@@ -93,7 +95,9 @@
         "lab-ads:IDEA-001",
         "lab-ads:IDEA-007"
       ],
-      "age_s": 116100
+      "age_s": 116100,
+      "meanwhile": null,
+      "nonblocking": false
     }
   ],
   "inbox_done": [
@@ -312,7 +316,9 @@
           "delivered_ts": null,
           "delivered_to": null
         }
-      ]
+      ],
+      "role": null,
+      "role_label": null
     },
     {
       "name": "lab-vn.scout",
@@ -360,7 +366,9 @@
         "cache_read": 5200000
       },
       "office": false,
-      "msgs": []
+      "msgs": [],
+      "role": null,
+      "role_label": null
     },
     {
       "name": "quanlyhocphi.feedback",
@@ -395,7 +403,9 @@
         "cache_read": 2100000
       },
       "office": true,
-      "msgs": []
+      "msgs": [],
+      "role": null,
+      "role_label": null
     },
     {
       "name": "sitestamp.mkttick",
@@ -430,7 +440,9 @@
         "cache_read": 640000
       },
       "office": false,
-      "msgs": []
+      "msgs": [],
+      "role": null,
+      "role_label": null
     },
     {
       "name": "lab-ads.spec",
@@ -465,7 +477,33 @@
         "cache_read": 900000
       },
       "office": false,
-      "msgs": []
+      "msgs": [],
+      "role": null,
+      "role_label": null
+    },
+    {
+      "name": "sitestamp.ops",
+      "app": "sitestamp",
+      "kind": "ops",
+      "team": "izi-company",
+      "status": "EXITED",
+      "exit": 0,
+      "start": 1796259180,
+      "end": 1796259900,
+      "elapsed_s": 720,
+      "pid": 48877,
+      "dir": "apps/sitestamp",
+      "log": "company/runs/2026-12-03/sitestamp.ops-0753.log",
+      "prompt": "/izi-company:ops sitestamp",
+      "sid": "77d0c3aa-2e91-4b5f-9c6d-1f8e2a3b4c55",
+      "resumed": false,
+      "state": null,
+      "agents": [],
+      "tokens": null,
+      "office": false,
+      "msgs": [],
+      "role": "ops",
+      "role_label": "Platform Ops"
     }
   ],
   "next": [

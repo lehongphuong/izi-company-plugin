@@ -10,7 +10,7 @@ command -v python3 >/dev/null 2>&1 || exit 0
 SG_IN="$IN" python3 -I -S - <<'PY' 2>/dev/null
 import sys, os, json, re
 SECFILE = re.compile(r"\.izi-company/[^\s'\"]*secrets\.env")
-VALUE = re.compile(r"\b[A-Z][A-Z0-9_]*(PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|WEBHOOK_URL)\s*[=:]\s*['\"]?(?!\$|<|\(|\.\.\.|…)[^\s'\"|`]{8,}")
+VALUE = re.compile(r"\b[A-Z][A-Z0-9_]*(PASSWORD|PASSWD|SECRET|SECRET_KEY|TOKEN|API_KEY|PRIVATE_KEY|WEBHOOK_URL)\s*[=:]\s*['\"]?(?!\$|<|\(|\.\.\.|…)[^\s'\"|`]{8,}")
 def deny(msg):
     sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
         "permissionDecisionReason": msg}}, ensure_ascii=False)); sys.stdout.flush(); sys.exit(0)

@@ -22,7 +22,10 @@
 #   company.sh office <slug>            mở văn phòng pixel của izi-team cho một app
 #   company.sh install-cron [phút] | uninstall-cron
 #   company.sh notify "<nội dung>"      gửi Lark (LARK_WEBHOOK_URL trong file bí mật); không có thì bỏ qua
+#   company.sh ledger [YYYY-MM]         sổ chi tháng (company/LEDGER.md): đã duyệt / đã chi / còn lại so với ngân sách CONFIG
 #   company.sh secret-keys | secret-has KEY | secret-get KEY
+#   … | company.sh secret-set KEY       lưu một dòng stdin vào file bí mật (không in giá trị), vd:
+#                                       pbpaste | bash company/bin/company.sh secret-set POST_FOR_ME_API_KEY; pbcopy </dev/null
 set -u
 
 # đường dẫn tuyệt đối của chính script (kick, hq start, launchd gọi lại nó)
@@ -129,7 +132,9 @@ new_sid() {
   [ -n "$s" ] || s=$(python3 -c 'import uuid;print(uuid.uuid4())' 2>/dev/null)
   printf '%s' "$s"
 }
-JOB_RE='^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick)$'
+# ops/infra/brand: vai của izi-company (không phải việc nặng); app `company` = việc cấp công ty, chạy ở gốc workspace
+JOB_KINDS='scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand'
+JOB_RE="^[a-z0-9][a-z0-9-]*\\.($JOB_KINDS)\$"
 
 # ---------- trình duyệt riêng của công ty ----------
 # Công ty dùng MỘT profile Chrome riêng (không đụng profile cá nhân): anh đăng nhập mọi tài khoản vào đó một lần,
@@ -184,10 +189,12 @@ cmd_run() {
   fi
   local name="${1:-}" dir="${2:-}"; shift 2 2>/dev/null || die "dùng: run [--resume <sid>] <app>.<việc> <thư mục> <prompt>"
   local prompt="$*" kind heavy=0 n=0 max f flags model sec log pid sid sflag old
-  printf '%s' "$name" | grep -qE "$JOB_RE" || die "tên việc sai: $name (mẫu: <app>.<scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick>)"
+  printf '%s' "$name" | grep -qE "$JOB_RE" || die "tên việc sai: $name (mẫu: <app>.<$JOB_KINDS>)"
   [ -n "$prompt" ] || die "thiếu prompt"
   case "$dir" in /*) ;; *) dir="$ROOT/$dir" ;; esac
   [ -d "$dir" ] || die "không có thư mục: $dir"
+  # `.` (việc cấp công ty ở gốc) → đường dẫn gọn: Trụ sở tìm transcript theo đúng thư mục claude chạy
+  dir=$(cd "$dir" && pwd) || die "không vào được thư mục: $dir"
   if job_alive "$name"; then echo "ĐANG CHẠY: $name (pid $(job_field "$name" pid)) — không mở thêm"; exit 3; fi
   kind=${name##*.}
   case "$kind" in build|qa|release|feedback) heavy=1 ;; esac
@@ -326,7 +333,7 @@ cmd_msg() {
   local name="${1:-}" mode="${2:-}" text id n line rc sid
   [ $# -ge 3 ] || die "dùng: msg <việc> <inject|resume|next> <lời nhắn…>"
   shift 2; text="$*"
-  printf '%s' "$name" | grep -qE "$JOB_RE" || die "tên việc sai: $name"
+  printf '%s' "$name" | grep -qE "$JOB_RE" || die "tên việc sai: $name (mẫu: <app>.<$JOB_KINDS>)"
   case "$mode" in inject|resume|next) ;; *) die "chế độ sai: $mode (inject|resume|next)" ;; esac
   [ -n "$(printf '%s' "$text" | tr -d ' \t\r\n')" ] || die "lời nhắn rỗng"
   command -v python3 >/dev/null 2>&1 || die "thiếu python3 — cần để ghi lời nhắn"
@@ -434,7 +441,10 @@ state_brief() { # $1 = file STATE.md, $2 = nhãn
   printf '\n'
   case "$st" in NEED_HUMAN*)
     v=$(kv "$f" "Lý do"); [ -n "$v" ] && printf '    Lý do: %s\n' "$v"
-    v=$(kv "$f" "Cần làm"); [ -n "$v" ] && printf '    Cần làm: %s\n' "$v" ;;
+    # khối câu hỏi của team con dưới công ty (SPEC §2): Loại QUYẾT|TAY, Phương án, Khuyên, Dự phòng
+    for k in "Cần làm" "Loại" "Phương án" "Khuyên" "Dự phòng"; do
+      v=$(kv "$f" "$k"); [ -n "$v" ] && printf '    %s: %s\n' "$k" "$v"
+    done ;;
   esac
 }
 
@@ -467,6 +477,55 @@ app_brief() { # slug idea stage mkt dir
   fi
   local rel; rel=$(grep -m1 -E '^NGÀY PHÁT HÀNH:' "$m/METRICS.md" 2>/dev/null | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}')
   [ -n "$rel" ] && printf '    ngày phát hành: %s\n' "$rel"
+  # số đếm của Ops/Infra đổi giữa phiên → không đưa vào ảnh chụp --stable (việc thoát đã làm đổi ảnh chụp)
+  [ "$STABLE" != 1 ] && [ -f "$dir/handoff/OPS.md" ] && ops_brief "$dir/handoff/OPS.md"
+  [ "$STABLE" != 1 ] && [ -f "$dir/handoff/INFRA.md" ] && infra_brief "$dir/handoff/INFRA.md"
+  return 0
+}
+
+# ops_brief FILE — handoff/OPS.md của Platform Ops: `ops: <n> xong · <m> vướng TAY (<mã…>)`.
+# Định dạng kỳ vọng: mỗi việc một dòng bảng, ô đầu là mã việc (asc.app, play.sa…), một ô sau là trạng thái
+# bắt đầu bằng `xong` | `đã có` | `vướng TAY` (có thể kèm `: <việc anh làm>`) | `bỏ` (không tính).
+#   | Việc | Trạng thái | Link / ghi chú |
+#   | asc.app | xong | https://appstoreconnect.apple.com/… |
+#   | play.sa | vướng TAY: xác minh số điện thoại ở … | |
+ops_brief() {
+  awk -F'|' '
+    function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+    /^\|/ && NF > 3 {
+      code = trim($2); if (code !~ /^[a-z0-9]+\.[a-z0-9.-]+$/) next
+      for (i = 3; i < NF; i++) {
+        v = trim($i)
+        if (v ~ /^(xong|đã có)/) { d++; break }
+        if (v ~ /^vướng TAY/) { b++; bl = bl (bl == "" ? "" : " ") code; break }
+        if (v ~ /^bỏ/) break
+      }
+    }
+    END { printf "    ops: %d xong · %d vướng TAY", d, b; if (b) printf " (%s)", bl; printf "\n" }' "$1"
+}
+
+# infra_brief FILE — handoff/INFRA.md của Infra: `infra: API <url> · trang tĩnh <url>`.
+# Định dạng kỳ vọng: bảng URL production, ô đầu là tên thứ chạy, URL https đầu tiên trong dòng là URL production:
+#   | Thứ | URL production | Nơi chạy | Deploy lại | Healthcheck | Ngày kiểm |
+#   | API | https://api.<slug>.<miền> | server /srv/izi/<slug> | … | /health 200 | 2026-12-04 |
+#   | Trang tĩnh | https://<slug>-legal.pages.dev | Cloudflare Pages | … | 200 | 2026-12-04 |
+# Dòng API/Backend chưa có URL thì in ô thứ hai (vd `thiếu server`, `không cần`). Không có bảng thì đọc dòng `API_BASE_URL:`.
+infra_brief() {
+  local out
+  out=$(awk -F'|' '
+    function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+    /^\|/ && NF > 3 {
+      k = trim($2); lab = ""
+      if (k ~ /^(API|Api|api|Backend|backend)/) lab = "API"
+      else if (k ~ /^[Tt]rang tĩnh/) lab = "trang tĩnh"
+      if (lab == "" || seen[lab]++) next
+      u = ""; if (match($0, /https?:\/\/[^ |)<>]+/)) u = substr($0, RSTART, RLENGTH)
+      if (u == "") u = trim($3)
+      if (u != "") out = out (out == "" ? "" : " · ") lab " " u
+    }
+    END { printf "%s", out }' "$1")
+  [ -n "$out" ] || out=$(grep -m1 -oE '^API_BASE_URL:[[:space:]]*https?://[^[:space:]|]+' "$1" | sed -E 's/^API_BASE_URL:[[:space:]]*/API /')
+  printf '    infra: %s\n' "${out:-(chưa có URL production)}"
 }
 
 cmd_status() {
@@ -523,7 +582,8 @@ cmd_digest() {
 # ---------- màn hình theo dõi cho người ----------
 job_state_dir() { # tên việc → thư mục trạng thái của team con (scout/ qa/ mkt/)
   local d; d=$(job_field "$1" dir)
-  case "${1##*.}" in scout|spec|review) printf '%s/scout' "$d" ;; mkt|mkttick) printf '%s/mkt' "$d" ;; *) printf '%s/qa' "$d" ;; esac
+  # ops/infra/brand (izi-company) không có STATE riêng: trỏ vào thư mục không có STATE.md để không hiện nhầm STATE của team code
+  case "${1##*.}" in scout|spec|review) printf '%s/scout' "$d" ;; mkt|mkttick) printf '%s/mkt' "$d" ;; ops|infra|brand) printf '%s/.izi-company' "$d" ;; *) printf '%s/qa' "$d" ;; esac
 }
 
 cmd_live() {
@@ -889,6 +949,80 @@ secret_has() { local s; s=$(secrets_path); [ -f "$s" ] && grep -qE "^(export[[:s
 cmd_secret_keys() { local s; s=$(secrets_path); [ -f "$s" ] || { echo "(chưa có $s)"; return 0; }; grep -E '^(export[[:space:]]+)?[A-Z][A-Z0-9_]*=.+' "$s" | sed -E 's/^(export[[:space:]]+)?([A-Z][A-Z0-9_]*)=.*/\2/'; }
 cmd_secret_get() { local s; s=$(secrets_path); [ -f "$s" ] || exit 1; ( set -a; . "$s"; set +a; eval "printf '%s' \"\${$1:-}\"" ); }
 
+# secret-set KEY — giá trị là MỘT dòng stdin (clipboard hoặc heredoc), không bao giờ qua đối số dòng lệnh (lộ trong ps)
+# hay biến môi trường; chỉ dùng builtin của bash để giá trị không tới tiến trình con. Ghi/đè `KEY=…` qua file tạm cùng
+# thư mục rồi mv (quyền 600). Giá trị có ký tự đặc biệt thì bọc nháy đơn để `set -a; . file` đọc lại đúng nguyên văn.
+cmd_secret_set() {
+  local key="${1:-}" val="" rest="" s d tmp line q hit=0 cr
+  printf '%s' "$key" | grep -qE '^[A-Z][A-Z0-9_]*$' || die "tên khoá sai: '$key' (mẫu ^[A-Z][A-Z0-9_]*\$) — dùng: … | company.sh secret-set KEY"
+  [ -t 0 ] && die "secret-set đọc giá trị từ stdin, vd: pbpaste | bash company/bin/company.sh secret-set $key; pbcopy </dev/null"
+  IFS= read -r val || :
+  cr=$(printf '\r'); val=${val%"$cr"}
+  # dòng thứ hai trở đi chỉ được trống (pbpaste/heredoc hay có xuống dòng cuối); có nội dung là dán nhầm nhiều dòng
+  while IFS= read -r line || [ -n "$line" ]; do rest="$rest${line%"$cr"}"; done
+  [ -z "$(printf '%s' "$rest" | tr -d ' \t')" ] || die "giá trị $key có nhiều dòng — secret-set chỉ nhận một dòng (file JSON/.p8: lưu file vào thư mục khoá rồi secret-set đường dẫn)"
+  [ -n "$val" ] || die "giá trị $key rỗng — không lưu"
+  case "$val" in
+    *[!A-Za-z0-9_./:@%+,=-]*) q="'\\''"; line="$key='${val//\'/$q}'" ;;
+    *) line="$key=$val" ;;
+  esac
+  s=$(secrets_path); d=$(dirname "$s")
+  [ -d "$d" ] || { mkdir -p "$d" && chmod 700 "$d"; } || die "không tạo được thư mục $d"
+  tmp="$d/.$(basename "$s").tmp.$$"
+  ( umask 077
+    { if [ -f "$s" ]; then
+        while IFS= read -r l || [ -n "$l" ]; do
+          case "$l" in
+            "$key="*|"export $key="*) [ "$hit" = 1 ] || printf '%s\n' "$line"; hit=1 ;;
+            *) printf '%s\n' "$l" ;;
+          esac
+        done < "$s"
+      fi
+      [ "$hit" = 1 ] || printf '%s\n' "$line"
+    } > "$tmp" ) || { rm -f "$tmp"; die "không ghi được file bí mật"; }
+  chmod 600 "$tmp" && mv -f "$tmp" "$s" || { rm -f "$tmp"; die "không ghi được file bí mật"; }
+  echo "ĐÃ LƯU $key"
+}
+
+# ---------- sổ chi (Finance) ----------
+# ledger [YYYY-MM] — company/LEDGER.md: `| ngày YYYY-MM-DD | G5-xxx | khoản | duyệt <USD> | đã chi <USD|—> | mốc dừng | app |`;
+# mỗi ô tiền lấy số đầu tiên (`50`, `50 USD`, `$12.5`, `duyệt 50` đều được; `—` = 0). Ngân sách = số đầu dòng
+# `NGÂN SÁCH UA` + `NGÂN SÁCH MARKETING` trong CONFIG. Còn lại = ngân sách − đã duyệt (khoản đã duyệt coi như đã giữ chỗ).
+ledger_num() { # chuỗi → số đầu tiên (bỏ dấu phẩy ngăn nghìn, phẩy thập phân thành chấm); không có thì 0
+  printf '%s' "$1" | grep -oE '[0-9][0-9.,]*' | head -1 | awk '{ v=$0; sub(/[.,]$/, "", v)
+    if (v ~ /,[0-9][0-9][0-9]$/ || (v ~ /,/ && v ~ /\./)) gsub(/,/, "", v); else gsub(/,/, ".", v)
+    printf "%s", v + 0 } END { if (NR == 0) printf "0" }'
+}
+cmd_ledger() {
+  local month="${1:-$(date +%Y-%m)}" f="$C/LEDGER.md" ua mk
+  printf '%s' "$month" | grep -qE '^[0-9]{4}-[0-9]{2}$' || die "tháng sai: $month (mẫu YYYY-MM)"
+  ua=$(ledger_num "$(cfg 'NGÂN SÁCH UA' 0)"); mk=$(ledger_num "$(cfg 'NGÂN SÁCH MARKETING' 0)")
+  echo "== SỔ CHI $month (company/LEDGER.md)"
+  if [ ! -f "$f" ]; then
+    echo "  (chưa có khoản chi)"
+    awk -v ua="$ua" -v mk="$mk" 'function n(x) { return (x == int(x)) ? sprintf("%d", x) : sprintf("%.2f", x) }
+      BEGIN { printf "  ngân sách tháng: %s USD (UA %s + marketing %s) · còn lại %s USD\n", n(ua + mk), n(ua), n(mk), n(ua + mk) }'
+    return 0
+  fi
+  awk -F'|' -v m="$month" -v ua="$ua" -v mk="$mk" '
+    function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+    function num(x,   v) { if (!match(x, /[0-9][0-9.,]*/)) return 0
+      v = substr(x, RSTART, RLENGTH); sub(/[.,]$/, "", v)
+      if (v ~ /,[0-9][0-9][0-9]$/ || (v ~ /,/ && v ~ /\./)) gsub(/,/, "", v); else gsub(/,/, ".", v)
+      return v + 0 }
+    function n(x) { return (x == int(x)) ? sprintf("%d", x) : sprintf("%.2f", x) }
+    /^\|/ && NF > 6 {
+      d = trim($2); if (d !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ || substr(d, 1, 7) != m) next
+      k++; ap += num($5); sp += num($6)
+    }
+    END {
+      b = ua + mk
+      if (!k) print "  (tháng này chưa có khoản chi)"
+      printf "  đã duyệt: %s USD · đã chi: %s USD · %d khoản\n", n(ap), n(sp), k
+      printf "  ngân sách tháng: %s USD (UA %s + marketing %s) · còn lại %s USD%s\n", n(b), n(ua), n(mk), n(b - ap), (b - ap < 0 ? " — VƯỢT NGÂN SÁCH" : "")
+    }' "$f"
+}
+
 cmd_notify() {
   local s url="" text="$*"
   [ -f "$text" ] && text=$(cut -c1-3500 < "$text")
@@ -925,6 +1059,7 @@ cmd_preflight() {
   chk ffmpeg ffmpeg "marketing không dựng được video — brew install ffmpeg"
   chk "edge-tts (giọng đọc video)" edge-tts "pip3 install edge-tts"
   chk firebase firebase "devops không tự tạo dự án Firebase — npm i -g firebase-tools && firebase login"
+  chk "wrangler (tuỳ chọn, Cloudflare Pages)" wrangler "dùng npx wrangler"
   [ -d "/Applications/Google Chrome.app" ] && echo "✓ Google Chrome" || echo "✗ Google Chrome — QA web và các việc cần đăng nhập web không chạy được"
   if [ -n "$(cfg CHROME_PROFILE_DIR "")" ]; then
     if [ -n "$(cfg CHROME_DEVICE_ID "")" ]; then echo "✓ profile Chrome riêng \"$(cfg CHROME_PROFILE_DIR)\" đã ghép"; else echo "✗ profile Chrome riêng \"$(cfg CHROME_PROFILE_DIR)\" chưa ghép với Claude — /company-setup accounts"; fi
@@ -944,9 +1079,9 @@ cmd_preflight() {
   sec COMPANY_GMAIL "hộp thư công ty để đăng ký dịch vụ" "không tự đăng ký tài khoản mới được"
   sec COMPANY_GMAIL_PASSWORD "đăng nhập lại khi phiên Chrome hết hạn" "phiên hết hạn thì phải chờ anh đăng nhập"
   sec LARK_WEBHOOK_URL "gửi báo cáo ngày và việc chờ duyệt" "báo cáo chỉ nằm trong company/reports/"
-  sec POST_FOR_ME_API_KEY "marketing tự đăng bài" "bài chỉ soạn, không tự đăng"
+  sec POST_FOR_ME_API_KEY "marketing tự đăng bài · Ops tự lấy được" "Ops lấy từ dashboard Post for Me đã đăng nhập; chưa có thì bài chỉ soạn"
   if [ -f "$HOME/.appstoreconnect/izi-software.env" ] || secret_has ASC_KEY_ID; then echo "✓ App Store Connect API key (nộp iOS)"; else echo "✗ App Store Connect API key — iOS chỉ build, không nộp"; fi
-  sec PLAY_SERVICE_ACCOUNT_JSON "nộp Google Play" "Android chỉ build, không nộp"
+  sec PLAY_SERVICE_ACCOUNT_JSON "nộp Google Play · Ops tự tạo được" "Ops tạo trên Google Cloud + Play Console đã đăng nhập; chưa có thì Android chỉ build"
   sec SUPPORT_EMAIL "email hỗ trợ trên listing store" "store-review sẽ báo thiếu"
   sec PRIVACY_BASE_URL "nơi đặt trang chính sách quyền riêng tư" "không nộp store được"
   sec REVENUECAT_API_KEY "track sub: đo trial/trả tiền" "phễu doanh thu ghi n/a"
@@ -954,7 +1089,26 @@ cmd_preflight() {
   sec SENSORTOWER_EMAIL "scout: số doanh thu đối thủ" "scout dùng nguồn miễn phí"
   sec APPMAGIC_EMAIL "scout: bảng xếp hạng AppMagic (đăng nhập lại khi phiên hết hạn)" "AppMagic chỉ dùng được khi phiên Chrome còn đăng nhập"
   sec ZALO_OA_ID "marketing Việt Nam" "bỏ kênh Zalo OA"
+  echo "## Hạ tầng"
+  sec SERVER_SSH_HOST "server chạy backend của app" "backend chờ anh cấp server; trang tĩnh vẫn chạy miễn phí"
+  sec CLOUDFLARE_API_TOKEN "DNS + Pages cho DEPLOY_DOMAIN" "trang tĩnh lên *.pages.dev/Firebase Hosting, không gắn tên miền"
+  sec CLOUDFLARE_ACCOUNT_ID "wrangler pages deploy" "thiếu thì trang tĩnh lên Firebase Hosting"
+  if secret_has SERVER_SSH_HOST; then
+    if ssh_check; then echo "✓ ssh tới server"; else echo "✗ ssh tới server không vào được — kiểm SERVER_SSH_HOST/USER/PORT/KEY_PATH và khoá"; fi
+  fi
   return 0
+}
+# ssh_check — thử ssh không hỏi mật khẩu tới server trong file bí mật; chỉ trả mã (không in host/user/lỗi).
+# IZI_SSH: test thay ssh thật bằng script giả.
+ssh_check() {
+  local s; s=$(secrets_path)
+  ( set -a; . "$s" >/dev/null 2>&1; set +a
+    set -- -o BatchMode=yes -o ConnectTimeout=5
+    [ -n "${SERVER_SSH_PORT:-}" ] && set -- "$@" -p "$SERVER_SSH_PORT"
+    k="${SERVER_SSH_KEY_PATH:-}"; case "$k" in "~/"*) k="$HOME/${k#\~/}" ;; esac
+    [ -n "$k" ] && set -- "$@" -i "$k"
+    t="$SERVER_SSH_HOST"; [ -n "${SERVER_SSH_USER:-}" ] && t="$SERVER_SSH_USER@$t"
+    "${IZI_SSH:-ssh}" "$@" "$t" true ) </dev/null >/dev/null 2>&1
 }
 
 cmd_init() {
@@ -975,6 +1129,9 @@ cmd_init() {
   [ -f "$C/PORTFOLIO.md" ] || printf '# Danh mục app\n\n| App | IDEA | Giai đoạn | Marketing | Thư mục | Phát hành | Việc kế tiếp | Cập nhật |\n|---|---|---|---|---|---|---|---|\n' > "$C/PORTFOLIO.md"
   [ -f "$C/INBOX.md" ] || printf '# Việc chờ anh quyết\n\nTrả lời bằng `/company approve <mã> …`, `/company reject <mã> "lý do"`, `/company done <mã>`, hoặc ghi thẳng dòng `→ Trả lời: …` dưới mục đó.\n\n' > "$C/INBOX.md"
   [ -f "$C/DECISIONS.md" ] || printf '# Nhật ký quyết định\n\n| Ngày | Ai | App | Quyết định | Lý do |\n|---|---|---|---|---|\n' > "$C/DECISIONS.md"
+  # sổ chi G5 (company.sh ledger đọc) và nhật ký thao tác trên nền tảng của Ops/Infra/Brand
+  [ -f "$C/LEDGER.md" ] || printf '# Sổ chi\n\nMỗi khoản G5 anh đã duyệt một dòng. `company.sh ledger` cộng theo tháng so với NGÂN SÁCH UA + NGÂN SÁCH MARKETING.\n\n| Ngày | Mã | Khoản | Duyệt (USD) | Đã chi (USD) | Mốc dừng | App |\n|---|---|---|---|---|---|---|\n' > "$C/LEDGER.md"
+  [ -f "$C/OPS_LOG.md" ] || printf '# Nhật ký thao tác trên nền tảng\n\nMỗi thao tác tạo/sửa trên console/dashboard một dòng (Ops, Infra, Brand, release, publisher).\n\n| Ngày | Ai | Nền tảng | Việc | Kết quả | Link |\n|---|---|---|---|---|---|\n' > "$C/OPS_LOG.md"
   s="$HOME/.izi-company/$(basename "$root")/secrets.env"
   if [ ! -f "$s" ]; then
     mkdir -p "$(dirname "$s")"; chmod 700 "$(dirname "$s")"
@@ -996,6 +1153,14 @@ SENSORTOWER_PASSWORD=
 APPMAGIC_EMAIL=
 APPMAGIC_PASSWORD=
 ZALO_OA_ID=
+# Hạ tầng (company-playbook/ACCOUNTS.md mục C2): server chạy backend, Cloudflare cho DNS + Pages
+SERVER_SSH_HOST=
+SERVER_SSH_USER=
+SERVER_SSH_KEY_PATH=
+SERVER_SSH_PORT=
+CLOUDFLARE_API_TOKEN=
+CLOUDFLARE_ACCOUNT_ID=
+REVENUECAT_SECRET_KEY=
 EOF
     chmod 600 "$s"
   fi
@@ -1035,6 +1200,8 @@ case "$CMD" in
   secret-keys) cmd_secret_keys ;;
   secret-has) secret_has "${1:-}" && echo yes || { echo no; exit 1; } ;;
   secret-get) cmd_secret_get "${1:-}" ;;
+  secret-set) cmd_secret_set "${1:-}" ;;
+  ledger) cmd_ledger "${1:-}" ;;
   secrets-path) secrets_path; echo ;;
   root) echo "$ROOT" ;;
   *) sed -n '2,/^set -u/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 1 ;;

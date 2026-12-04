@@ -99,6 +99,7 @@ a.chip:hover{border-color:#3A4152;color:var(--ink)}
 .linkbtn{background:none;border:0;padding:0;color:var(--blue);font-size:13px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px;min-height:24px}
 .linkbtn:hover{color:#C9D8FF}
 .ic-rec{font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;background:#141413;color:#F5C76A;margin-left:2px;white-space:nowrap}
+.ic-nb{font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;background:#132219;color:#B8F0CB;border:1px solid #2D5A3C;white-space:nowrap}
 
 /* ---------- bố cục ---------- */
 .wrap{max-width:1400px;margin:0 auto;padding:20px 24px 48px;display:flex;flex-direction:column;gap:20px}
@@ -479,6 +480,16 @@ function fmtK(n) {
 function cut(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; }
 function stripDash(s) { return String(s || '').replace(/^\s*-\s+/, ''); }
 const KIND = { G1: 'Cổng G1 · chọn ý tưởng', G4: 'Cổng G4 · nộp store', G5: 'Cổng G5 · chi tiền', G6: 'Cổng G6 · ngày 30', H: 'Việc chỉ người làm được' };
+/* vai của izi-company (việc <app>.ops|infra|brand): hq.py gửi role_label; tên team hiển thị kèm vai */
+const ROLE_LABEL = { ops: 'Platform Ops', infra: 'Hạ tầng', brand: 'Thương hiệu' };
+function teamLabel(j) {
+  const r = j && (j.role_label || ROLE_LABEL[j.role] || (j.team === 'izi-company' && ROLE_LABEL[j.kind]));
+  return r ? 'izi-company · ' + r : (j && j.team) || '';
+}
+/* mục TAY có `Trong lúc chờ:` = CEO đã cho phương án dự phòng chạy, công ty không đứng chờ */
+function nbChip(it) {
+  return it && it.meanwhile ? h('span', { class: 'ic-nb', title: 'Trong lúc chờ: ' + it.meanwhile, text: 'không chặn' }) : null;
+}
 const WHO_COLORS = ['#F5C76A', '#9DBBFF', '#86EFAC', '#F0ABFC', '#FDBA74', '#67E8F9'];
 function whoColor(who) {
   if (who === 'anh') return '#F5B544';
@@ -891,7 +902,7 @@ function renderInboxCard(x) {
   const short = lines.length > 3;
   add(card, [
     h('div', { class: 'irow' }, h('span', { class: 'code', text: id }), h('span', { class: 'ikind', text: KIND[it.kind] || it.kind }),
-      h('span', { class: 'age', text: 'chờ ' + dur(it.age_s) })),
+      nbChip(it), h('span', { class: 'age', text: 'chờ ' + dur(it.age_s) })),
     h('h3', { class: 'ititle', text: it.title }),
     h('div', { class: 'ibody md' }, md(u.expanded || !short ? it.body : lines.slice(0, 3).join('\n'))),
     short ? h('button', { class: 'linkbtn', type: 'button', 'aria-expanded': String(!!u.expanded),
@@ -1007,7 +1018,7 @@ function jobVM(j, f) {
   const fd = firstField(j.state);
   const agents = agentNames((f && f.agents) || j.agents);
   return {
-    name: j.name, team: j.team, tone: jobTone(j), alive: alive(j), dead: dead(j), office: !!j.office, app: j.app,
+    name: j.name, team: teamLabel(j), tone: jobTone(j), alive: alive(j), dead: dead(j), office: !!j.office, app: j.app,
     time: alive(j) ? 'đã chạy ' + dur(j.elapsed_s != null ? j.elapsed_s : now - j.start) : 'dừng lúc ' + whenS(j.end) + ' · chạy ' + dur((j.end || now) - (j.start || now)),
     prompt: j.prompt || '', step: fd ? (/^bước$/i.test(fd.k) ? '' : fd.k + ': ') + fd.v : (j.state && j.state.status) || '—',
     last: stripDash(j.state && (dead(j) && j.state.reason ? j.state.reason : j.state.last_log)),
@@ -1245,7 +1256,7 @@ function JobView(name) {
       tone, name, isTick, office: j && j.office, app: j && j.app, running: alive(j), dead: j && !alive(j), log: j && j.log,
       meta: !j ? '' : isTick
         ? (alive(j) ? 'đang chạy ' + dur(now - j.start) : 'lúc ' + whenS(j.start) + (j.end ? ' · ' + dur(j.end - j.start) : '')) + (j.reason ? ' · lý do: ' + j.reason : '') + (j.exit != null ? ' · mã ' + j.exit : '')
-        : j.team + (j.pid ? ' · pid ' + j.pid : '') + (alive(j) ? ' · đã chạy ' + dur(j.elapsed_s != null ? j.elapsed_s : now - j.start) + ' · hạn ' + ((S.state && S.state.company && S.state.company.max_job_hours) || 12) + ' giờ'
+        : teamLabel(j) + (j.pid ? ' · pid ' + j.pid : '') + (alive(j) ? ' · đã chạy ' + dur(j.elapsed_s != null ? j.elapsed_s : now - j.start) + ' · hạn ' + ((S.state && S.state.company && S.state.company.max_job_hours) || 12) + ' giờ'
           : ' · thoát lúc ' + whenS(j.end) + ' · chạy ' + dur((j.end || now) - (j.start || now))) + (j.resumed ? ' · đã chạy tiếp (--resume)' : ''),
       busy: [S.busy.has('office:' + (j && j.app)), S.busy.has('stop:' + name), S.busy.has('restart:' + name)],
     }, (v) => [
@@ -1401,11 +1412,12 @@ function InboxView(id) {
     const it = data && data.item;
     const u = uiI(id);
     const now = nowS();
-    patch(top, { it: it ? [it.id, it.kind, it.title, it.app, it.team, Math.floor((it.age_s || 0) / 60)] : null }, () => [
+    patch(top, { it: it ? [it.id, it.kind, it.title, it.app, it.team, it.meanwhile, Math.floor((it.age_s || 0) / 60)] : null }, () => [
       h('a', { class: 'crumb', href: '#/' }, '← Trụ sở'), h('span', { class: 'sep', 'aria-hidden': 'true', text: '/' }),
       h('span', { class: 'code', style: 'font-size:13px', text: id }),
       it ? h('h1', { style: 'font-size:16px;font-weight:700;overflow-wrap:anywhere', text: it.title }) : null,
       it ? h('span', { class: 'top-meta', text: (KIND[it.kind] || it.kind) + ' · App: ' + (it.app || '–') + ' · Team: ' + (it.team || '–') + ' · chờ ' + dur(it.age_s) }) : null,
+      nbChip(it),
     ]);
     if (!it) {
       if (gone) {

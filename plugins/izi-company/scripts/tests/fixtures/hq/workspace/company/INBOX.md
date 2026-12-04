@@ -26,4 +26,5 @@ Trả lời: /company approve G1-003 a|b|c   ·   /company reject G1-003 "lý do
 App: demo · Team: release
 Phiên Chrome hết hạn, cần anh đăng nhập lại.
 Em khuyên: IDEA-007 không liên quan; làm ngay.
+Trong lúc chờ: release chạy tới bước nộp iOS; Android đứng yên
 → Trả lời: đã đăng nhập
