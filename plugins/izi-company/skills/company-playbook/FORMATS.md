@@ -178,7 +178,7 @@ Chỉ `company.sh msg … next` thêm mục; chỉ điều phối đổi `[MỞ]
 | 2026-12-02 | anh | lab | G1-003 chọn IDEA-007 | | |
 | 2026-12-03 | CEO | sitestamp | team hỏi giữ lời hứa "biên tập viên người thật" → c) bỏ lời hứa, copy "nội dung được soát kỹ" | không tốn tiền, giữ ngày ra mắt | D-14 |
 ```
-`Ai`: `anh` · `anh (Trụ sở)` · `CEO` · `điều phối (tự chọn)` · `setup`. `Mã` ghi cho mọi dòng `Ai` = `CEO` hoặc `điều phối (tự chọn)`: `D-<n>`, n = mã D lớn nhất trong file + 1, không dùng lại; dòng khác để trống ô cuối (dòng 5 ô do `company.sh` tự ghi vẫn hợp lệ). Dòng của CEO ghi thẳng vào cuối bảng, đủ 6 ô. Anh đảo một quyết định bằng `/company reject D-<n> "…"`: CEO ghi một dòng mới (mã D mới) nêu `đảo D-<n>`. Workspace cũ có bảng 5 cột → `/company-setup check` thêm cột `Mã` vào cuối dòng tiêu đề và dòng kẻ, dòng cũ để nguyên.
+`Ai`: `anh` · `anh (Trụ sở)` · `CEO` · `điều phối (tự chọn)` · `setup`. `Mã` ghi cho mọi dòng `Ai` = `CEO` hoặc `điều phối (tự chọn)`: `D-<n>`, n = mã D lớn nhất trong file + 1, không dùng lại; dòng `Ai` = `anh`/`anh (Trụ sở)` trả lời một cổng G7 ghi mã mục đó (`G7-<nnn>`); dòng khác để trống ô cuối (dòng 5 ô do `company.sh` tự ghi vẫn hợp lệ). Dòng của CEO ghi thẳng vào cuối bảng, đủ 6 ô. Anh đảo một quyết định bằng `/company reject D-<n> "…"`: CEO ghi một dòng mới (mã D mới) nêu `đảo D-<n>`. Workspace cũ có bảng 5 cột → `/company-setup check` thêm cột `Mã` vào cuối dòng tiêu đề và dòng kẻ, dòng cũ để nguyên.
 
 ## company/LEDGER.md — sổ chi (CEO ghi khi một mục G5 được duyệt và khi biết số đã chi)
 ```

@@ -60,7 +60,7 @@ CEO lượt sau: STAFF có NV thử việc chưa có việc → run <app>.<vai> 
         trượt → staff result … trượt; trượt lần 2 khi thử việc → HR `revise` (REQ mới Loại: sửa) hoặc CEO cho nghỉ
 ```
 
-Trạng thái REQ (dòng `Trạng thái:`): `mở` → `phỏng vấn` → `chờ G7` → `duyệt` → `đã tuyển NV-nnn`; kết thúc khác: `dùng <plugin:agent>`, `không tuyển được`, `không tuyển`. Chỉ HR và `company.sh hire` đổi dòng này, trừ `chờ G7 → duyệt|không tuyển` do CEO đổi khi anh trả lời G7.
+Trạng thái REQ (dòng `Trạng thái:`): `mở` → `phỏng vấn` → `chờ G7` → `duyệt` → `đã tuyển NV-nnn`; kết thúc khác: `dùng <plugin:agent>`, `không tuyển được`, `không tuyển`. Chỉ HR và `company.sh hire` đổi dòng này, trừ `chờ G7 → duyệt|không tuyển` do CEO đổi khi anh trả lời G7. HR ghi `Nguồn: <nguồn> · App: <slug>` (không ghi `G7:`); CEO thêm `· G7: G7-<nnn>` khi mở mục G7 — `HR_TỐI_ĐA_TUẦN` đếm REQ có `G7:` trong 7 ngày. HR tự `revise` tối đa một lần mỗi NV mỗi tuần; quá thì CEO quyết.
 
 ## 4. Định dạng file (FORMATS.md chép nguyên)
 
@@ -186,7 +186,7 @@ Tham số:
 - `need "<nhu cầu>" [--app <slug>] [--from <nguồn>]`
 - `onboard REQ-<nnn> ["<ghi chú của anh>"]`
 - `review NV-<nnn> <tên việc>`
-- `revise NV-<nnn> "<lý do>"` (REQ mới `Loại: sửa NV-<nnn>`, đi lại luồng `need` từ bước JD)
+- `revise NV-<nnn> "<lý do>"` (REQ mới `Loại: sửa NV-<nnn>`, đi lại luồng `need` từ bước JD; bản sửa **luôn** qua G7 như tuyển mới)
 
 ### 5.1 `need`
 1. Skill: kiểm `HR_TỐI_ĐA_TUẦN` (đếm REQ có `G7:` trong 7 ngày); đủ → ghi REQ `Kết luận: KHÔNG TUYỂN ĐƯỢC — đủ hạn mức tuần` và thoát 0. `grep` REQ đang mở cùng nhu cầu → in `ĐÃ CÓ: REQ-xxx`, thoát.
