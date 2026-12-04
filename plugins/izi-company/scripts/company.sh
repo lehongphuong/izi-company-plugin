@@ -962,7 +962,10 @@ cloudflared_bin() {
   [ -n "$b" ] || for b in /opt/homebrew/bin/cloudflared /usr/local/bin/cloudflared; do [ -x "$b" ] && break; b=""; done
   [ -n "$b" ] && printf '%s' "$b"
 }
-tunnel_alive() { pgrep -f "cloudflared.*tunnel.*run" >/dev/null 2>&1; }
+tunnel_alive() { # chỉ đường hầm của workspace này (agent launchd theo nhãn riêng); máy khác macOS mới dò tiến trình
+  if [ "$(uname)" = Darwin ]; then "$LAUNCHCTL" print "gui/$(id -u)/$(tunnel_label)" 2>/dev/null | grep -q "state = running"
+  else pgrep -f "cloudflared.*tunnel.*run" >/dev/null 2>&1; fi
+}
 cf_key() { if secret_has CLOUDFLARE_HQ_API_TOKEN; then echo CLOUDFLARE_HQ_API_TOKEN; else echo CLOUDFLARE_API_TOKEN; fi; }
 cf_py() { # hq_tunnel.py với khoá Cloudflare trong môi trường (không qua đối số dòng lệnh); ưu tiên token riêng của Trụ sở
   [ -f "$C/bin/hq_tunnel.py" ] || { echo "thiếu company/bin/hq_tunnel.py — chạy /company-setup check"; return 2; }
@@ -1035,7 +1038,7 @@ cmd_hq_tunnel() {
       cf_py check --host "$host" ;;
     stop)
       if [ -f "$(tunnel_plist_path)" ]; then "$LAUNCHCTL" bootout "gui/$(id -u)/$(tunnel_label)" 2>/dev/null; rm -f "$(tunnel_plist_path)"; fi
-      pkill -f "cloudflared.*tunnel.*run" 2>/dev/null
+      [ "$(uname)" = Darwin ] || pkill -f "cloudflared.*tunnel.*run" 2>/dev/null
       echo "đã tắt đường hầm — Trụ sở chỉ còn xem trên máy (mở lại: hq tunnel setup)" ;;
     *) die "dùng: hq tunnel setup [tên miền] [email,…] | status | stop | run" ;;
   esac
