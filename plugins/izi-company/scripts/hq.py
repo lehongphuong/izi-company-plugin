@@ -276,6 +276,7 @@ class Registry:
       reg.get_prefix(prefix, fn)   GET bắt đầu bằng prefix (prefix dài được xét trước)
       reg.raw_prefix(prefix, fn)   GET trả file: fn(hq, q, path, headers) -> (code, bytes|đường dẫn, ctype, extra_headers)
       reg.action(name, validate, heavy=False)   validate(body) -> (args cho company.sh, tóm tắt); ném ValueError → 400
+                                                heavy: bool hoặc hàm heavy(body) -> bool (vd chỉ vài op là nặng)
       reg.summary(fn)              fn(hq, now) -> dict, gộp vào state["summary"][<tên mảng>]
       reg.tab(id, title, order)    tab cho state["tabs"]
     Thứ tự GET: route lõi → get → get_prefix → raw_prefix → 404. Hành động: bảng lõi trước, rồi reg.action."""
@@ -304,7 +305,7 @@ class Registry:
     def action(self, name, validate, heavy=False):
         if not isinstance(name, str) or not re.match(r"^[a-z][a-z0-9_-]*$", name) or name in CORE_ACTIONS:
             raise ValueError("tên hành động sai hoặc trùng hành động lõi: %r" % (name,))
-        self.actions[name] = (self.name, validate, bool(heavy))
+        self.actions[name] = (self.name, validate, heavy if callable(heavy) else bool(heavy))
 
     def summary(self, fn):
         self.summaries.append((self.name, fn))
@@ -349,18 +350,26 @@ class Registry:
             self.mods[short_name] = mod
 
     def find_get(self, path):
+        """Hàm JSON cho path: đúng đường dẫn; không thì get_prefix — trừ khi một raw_prefix dài hơn cũng khớp
+        (prefix dài nhất thắng giữa hai loại, để mảng dùng get_prefix cho chi tiết và raw_prefix cho …/media)."""
         if path in self.gets:
             return self.gets[path][1]
-        for prefix, _, fn in self.prefixes:
-            if path.startswith(prefix):
-                return fn
-        return None
+        kind, fn = self._longest(path)
+        return fn if kind == "get" else None
 
     def find_raw(self, path):
-        for prefix, _, fn in self.raws:
-            if path.startswith(prefix):
-                return fn
-        return None
+        if path in self.gets:
+            return None
+        kind, fn = self._longest(path)
+        return fn if kind == "raw" else None
+
+    def _longest(self, path):
+        best = (-1, None, None)
+        for kind, lst in (("get", self.prefixes), ("raw", self.raws)):
+            for prefix, _, fn in lst:
+                if path.startswith(prefix) and len(prefix) > best[0]:
+                    best = (len(prefix), kind, fn)
+        return best[1], best[2]
 
     def tab_list(self):
         tabs = [{"id": "home", "title": "Tổng quan", "order": 0}] + [t for t in self.tabs if t["id"] != "home"]
@@ -2193,6 +2202,11 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     _, validate, heavy = ext
                     res = validate(body)
+                    if callable(heavy):
+                        try:
+                            heavy = bool(heavy(body))
+                        except Exception:
+                            heavy = True
                     if not (isinstance(res, (tuple, list)) and len(res) == 2 and isinstance(res[0], (list, tuple))
                             and all(isinstance(x, str) for x in res[0]) and res[0]):
                         raise RuntimeError("validate của mảng trả sai kiểu")

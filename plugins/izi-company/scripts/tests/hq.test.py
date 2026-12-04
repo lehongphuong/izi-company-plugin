@@ -847,6 +847,8 @@ def register(reg):
     reg.get_prefix("/api/zz/long/", lambda hq, q, p: (200, {"long": p[len("/api/zz/long/"):]}))
     reg.get("/api/zz-missing", lambda hq, q, p: (404, "không có thẻ"))
     reg.raw_prefix("/api/zzraw/", zz_raw)
+    reg.raw_prefix("/api/zz/long/media", zz_raw)        # raw dài hơn get_prefix /api/zz/long/ → raw thắng
+    reg.action("zzmix", lambda b: (["zz", "mix"], "mix"), heavy=lambda b: b.get("big") is True)
     reg.action("zz", zz_validate, heavy=True)
     reg.action("zzlight", lambda b: (["zz", "nhẹ"], "nhẹ"))
     reg.summary(lambda hq, now: {"worth": 3, "total": 9})
@@ -962,6 +964,8 @@ class HQCoreTest(unittest.TestCase):
         self.assertIn("•••", d["leak"])
         self.assertEqual(self.get("/api/zz/abc")[1], {"tail": "abc"})
         self.assertEqual(self.get("/api/zz/long/x")[1], {"long": "x"})     # prefix dài được xét trước
+        st, raw, _ = self.req("GET", "/api/zz/long/media?path=sub/a.mp4")    # raw_prefix dài hơn thắng get_prefix
+        self.assertEqual((st, raw), (200, self.blob))
         st, d, _ = self.get("/api/zz-missing")
         self.assertEqual((st, d["ok"], d["error"]), (404, False, "không có thẻ"))
         self.assertEqual(self.get("/api/half")[0], 404)                    # register hỏng → không giữ gì của mảng đó
@@ -1016,6 +1020,11 @@ class HQCoreTest(unittest.TestCase):
         self.assertRegex(log[-2], r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d zz zz 5 rc=0 nặng$")
         self.assertRegex(log[-1], r" zzlight nhẹ rc=0$")
         self.assertEqual(self.post({"action": "zz", "n": "x"}), (400, {"ok": False, "error": "n sai"}))
+        self.post({"action": "zzmix", "big": True}); self.post({"action": "zzmix"})
+        with open(os.path.join(self.root, "company", "runs", "hq-actions.log")) as f:
+            log = f.read().splitlines()
+        self.assertRegex(log[-2], r" zzmix mix rc=0 nặng$")               # heavy là hàm theo thân
+        self.assertRegex(log[-1], r" zzmix mix rc=0$")
         self.assertEqual(self.post({"action": "lạ"})[0], 400)
         self.assertEqual(self.post({"action": "kick"})[0], 200)          # hành động lõi vẫn chạy
 

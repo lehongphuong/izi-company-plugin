@@ -449,5 +449,5 @@ def register(reg):
     reg.raw_prefix("/api/dev/", raw_dev)
     reg.summary(summary)
     reg.tab("dev", "Dev", 20)
-    reg.action("team", validate_team, heavy=True)
+    reg.action("team", validate_team, heavy=lambda b: b.get("op") != "storecheck")
     reg.action("devnote", validate_devnote)
