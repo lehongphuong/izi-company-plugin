@@ -8,7 +8,7 @@ mọi yêu cầu mang Host đó phải có JWT Cloudflare Access hợp lệ (RS2
   hq.py --root <workspace> [--port 7710] [--claude-dir ~/.claude]
   hq.py --root <workspace> --dump-state      in JSON của /api/state rồi thoát (chỉ đọc, không mở cổng)
 
-GET  /  /api/ping  /api/state  /api/feed  /api/log  /api/inbox/<id>  /api/file
+GET  /  /api/ping  /api/state  /api/feed  /api/log  /api/inbox/<id>  /api/file?name=|path=  (path: company/STAFF.md, company/hr/**)
 POST /api/action   → gọi `company.sh <lệnh>` (không bao giờ tự sửa file của công ty)
 
 Không bao giờ in hay trả giá trị bí mật: mọi chuỗi trả ra đi qua bộ che (Masker).
@@ -33,14 +33,22 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "0.1.6"
+VERSION = "0.1.7"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 STATE_FIELDS = ["BƯỚC", "Bước", "VÒNG", "Vòng", "Đợt", "GIAI ĐOẠN", "TUẦN", "CHUYẾN", "MỨC FIX", "PHÁT HÀNH", "NGÀY RA MẮT"]
-# ops/infra/brand: vai của izi-company (app `company` = việc cấp công ty ở gốc workspace) — khớp JOB_KINDS của company.sh
-JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand)$")
-COMPANY_ROLES = {"ops": "Platform Ops", "infra": "Hạ tầng", "brand": "Thương hiệu"}
-INBOX_ID_RE = re.compile(r"^(G1|G4|G5|G6|H)-[0-9]+$")
+# ops/infra/brand/hr: vai của izi-company (app `company` = việc cấp công ty ở gốc workspace) — khớp JOB_KINDS của company.sh
+JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand|hr)$")
+COMPANY_ROLES = {"ops": "Platform Ops", "infra": "Hạ tầng", "brand": "Thương hiệu", "hr": "Nhân sự"}
+# loại việc gốc (company.sh JOB_KINDS); loại khác = vai nhân viên izi-staff (docs/hr/SPEC.md §2, §7.1)
+BASE_KINDS = ("scout", "spec", "review", "setup", "build", "qa", "release", "feedback", "mkt", "mkttick", "ops", "infra", "brand", "hr")
+STAFF_ROLE_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+STAFF_JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.([a-z][a-z0-9-]{1,30})$")
+STAFF_STATUSES = ("thử việc", "chính thức", "tạm nghỉ", "nghỉ")
+REQ_ENDED_RE = re.compile(r"^(đã tuyển\b|dùng\b|không tuyển)")
+INBOX_ID_RE = re.compile(r"^(G1|G4|G5|G6|G7|H)-[0-9]+$")
+# /api/file?path=…: chỉ STAFF.md và hồ sơ tuyển trong company/hr/ (docs/hr/SPEC.md §9)
+FILE_PATH_RE = re.compile(r"^company/(STAFF\.md|hr/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*\.(?:md|json|csv|txt))$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MAX_BODY = 64 * 1024
@@ -307,6 +315,9 @@ class JobFeed:
         self.main_who = {"izi-team": "pm", "izi-scout": "scout", "izi-marketing": "mkt", "điều phối": "điều phối"}.get(team, "pm")
         if team == "izi-company":
             self.main_who = COMPANY_ROLES.get(str(name).rsplit(".", 1)[-1], "izi-company")
+        elif team == "izi-staff":
+            kind = str(name).rsplit(".", 1)[-1]
+            self.main_who = (safe(hq.staff_names, {}) or {}).get(kind) or kind
         self.lock = threading.Lock()
         self.base = os.path.join(hq.claude_dir, "projects", re.sub(r"[^A-Za-z0-9]", "-", wdir or ""))
         self.files = {}        # path -> {"off": int|None}
@@ -889,6 +900,7 @@ class HQ:
         app = team = None
         options, recommended, rec_text, hint, answer, body = [], None, None, None, None, []
         meanwhile = None   # `Trong lúc chờ: <dự phòng CEO đã cho chạy>` → mục TAY không chặn công ty
+        detail = None      # `Chi tiết: company/hr/REQ-nnn.md` (G7) → mở được qua /api/file?path=
         for ln in b["lines"]:
             s = ln.strip()
             m = re.match(r"^App:\s*(.*?)\s*(?:·\s*Team:\s*(.*))?$", s)
@@ -904,6 +916,12 @@ class HQ:
             body.append(ln)
             if meanwhile is None and s.startswith("Trong lúc chờ:"):
                 meanwhile = s.split(":", 1)[1].strip() or None
+            if detail is None and s.startswith("Chi tiết:"):
+                for tok in re.findall(r"company/[^\s`'\"),;·]+", s):
+                    tok = tok.rstrip(".")
+                    if FILE_PATH_RE.match(tok):
+                        detail = tok
+                        break
             m = re.match(r"^\s*([a-h])\)\s+(.+)", ln)
             if m:
                 options.append({"key": m.group(1), "label": m.group(2).strip()})
@@ -926,7 +944,7 @@ class HQ:
         return {"id": b["id"], "kind": b["id"].split("-")[0], "title": title, "date": date, "app": app, "team": team,
                 "body": "\n".join(body), "options": options, "recommended": recommended, "recommend_text": rec_text,
                 "reply_hint": hint, "answer": answer or None, "ideas": safe(lambda: self.resolve_refs(text, labs), []), "age_s": age,
-                "meanwhile": meanwhile, "nonblocking": bool(meanwhile)}
+                "meanwhile": meanwhile, "nonblocking": bool(meanwhile), "detail": detail}
 
     def inbox(self, now):
         labs = self.labs()
@@ -1036,17 +1054,93 @@ class HQ:
                         "ideas": cnt if ideas else {k: 0 for k in cnt}, "top": top})
         return out
 
+    # ----- nhân sự (company/STAFF.md, company/hr/REQ-*.md — docs/hr/SPEC.md §4.1, §4.2, §9)
+    def staff_members(self):
+        """Dòng NV-<nnn> của company/STAFF.md (cột như awk -F'|': $2 Mã … $11 Ghi chú)."""
+        out = []
+        for ln in read_lines(os.path.join(self.C, "STAFF.md"), 512 * 1024):
+            f = ln.split("|")
+            if len(f) < 4:
+                continue
+            f = [x.strip() for x in f]
+            if not re.match(r"^NV-\d+$", f[1]):
+                continue
+            g = lambda i: (f[i] if i < len(f) and f[i] else None)
+            pf = re.match(r"^(\d+)\s*/\s*(\d+)$", g(9) or "")
+            out.append({"id": f[1], "role": g(2), "name": g(3), "plugin": g(4), "hired": g(5), "req": g(6),
+                        "status": g(7), "jobs": to_int(g(8), 0), "pass": int(pf.group(1)) if pf else 0,
+                        "fail": int(pf.group(2)) if pf else 0, "note": g(10)})
+        return out
+
+    def staff_names(self):
+        """vai → Tên (mọi dòng của STAFF.md; dòng đang làm thắng dòng đã nghỉ cùng vai)."""
+        out = {}
+        for m in self.staff_members():
+            r = m["role"] or ""
+            if not STAFF_ROLE_RE.match(r) or r in BASE_KINDS:
+                continue
+            if r not in out or m["status"] in ("thử việc", "chính thức"):
+                out[r] = m["name"] or r
+        return out
+
+    def staff_reqs(self):
+        """REQ chưa kết thúc (mã tăng dần) + 5 REQ kết thúc gần nhất."""
+        opened, ended = [], []
+        for p in glob.glob(os.path.join(self.C, "hr", "REQ-*.md")):
+            m = re.match(r"^(REQ-(\d+))\.md$", os.path.basename(p))
+            if not m or not os.path.isfile(p):
+                continue
+            lines = read_lines(p, 256 * 1024)
+            title = None
+            for ln in lines[:5]:
+                if ln.startswith("# "):
+                    title = re.sub(r"^REQ-\d+\s*", "", ln[2:].strip())
+                    title = re.sub(r"\s+—\s+\d{4}-\d{2}-\d{2}.*$", "", title).strip() or None
+                    break
+
+            def field(k):
+                v = kv_lines(lines, k)
+                if not v:
+                    return None
+                return re.sub(r"\s+\(hoặc:.*$", "", v).strip() or None
+            src = field("Nguồn") or ""
+            app = re.search(r"(?:^|·)\s*App:\s*([^·]+?)\s*(?:·|$)", src)
+            g7 = re.search(r"\bG7:\s*(G7-\d+)", src)
+            st = field("Trạng thái")
+            item = {"id": m.group(1), "title": title, "status": st, "app": app.group(1).strip() if app else None,
+                    "g7": g7.group(1) if g7 else None, "conclusion": field("Kết luận")}
+            key = (mtime(p) or 0, int(m.group(2)))
+            (ended if st and REQ_ENDED_RE.match(st) else opened).append((key, item))
+        opened.sort(key=lambda x: x[0][1])
+        ended.sort(key=lambda x: x[0], reverse=True)
+        return [x[1] for x in opened] + [x[1] for x in ended[:5]]
+
+    def staff(self):
+        return {"members": safe(self.staff_members, []) or [], "reqs": safe(self.staff_reqs, []) or []}
+
+    def job_name_ok(self, j):
+        """Tên việc hợp lệ: loại gốc, hoặc <app>.<vai> với vai có trong company/STAFF.md."""
+        if not isinstance(j, str):
+            return False
+        if JOB_RE.match(j):
+            return True
+        m = STAFF_JOB_RE.match(j)
+        return bool(m and m.group(1) not in BASE_KINDS and m.group(1) in (safe(self.staff_names, {}) or {}))
+
     # ----- việc chạy nền
     @staticmethod
     def team_of(kind):
         """loại việc → (team, thư mục STATE con | vai). Vai izi-company không có STATE riêng: thư mục `.izi-company`
-        (không có STATE.md) để không hiện nhầm STATE của team code — khớp job_state_dir của company.sh."""
+        (không có STATE.md) để không hiện nhầm STATE của team code — khớp job_state_dir của company.sh.
+        Loại ngoài danh sách gốc = vai nhân viên do HR tuyển (company/STAFF.md) → ("izi-staff", vai)."""
         if kind in ("scout", "spec", "review"):
             return "izi-scout", "scout"
         if kind in ("mkt", "mkttick"):
             return "izi-marketing", "mkt"
         if kind in COMPANY_ROLES:
             return "izi-company", kind
+        if kind not in BASE_KINDS and STAFF_ROLE_RE.match(str(kind or "")):
+            return "izi-staff", kind
         return "izi-team", "qa"
 
     def job_file(self, name):
@@ -1066,9 +1160,13 @@ class HQ:
         kind = name.rsplit(".", 1)[-1]
         app = name.rsplit(".", 1)[0]
         team, sub = self.team_of(kind)
-        role = sub if team == "izi-company" else None
+        role = sub if team in ("izi-company", "izi-staff") else None
         if role:
             sub = ".izi-company"
+        if team == "izi-staff":
+            role_label = (safe(self.staff_names, {}) or {}).get(kind) or kind
+        else:
+            role_label = COMPANY_ROLES.get(role) if role else None
         wdir = d.get("dir") or ""
         exit_code = end = None
         if pid and pid_alive(pid):
@@ -1082,7 +1180,7 @@ class HQ:
         return {"name": name, "app": app, "kind": kind, "team": team, "status": status, "exit": exit_code,
                 "start": start, "end": end, "elapsed_s": elapsed, "pid": pid, "dir": self.rel(wdir) or None,
                 "log": d.get("log") or None, "prompt": d.get("prompt") or None, "sid": d.get("sid") or None,
-                "resumed": d.get("resumed") == "1", "role": role, "role_label": COMPANY_ROLES.get(role) if role else None,
+                "resumed": d.get("resumed") == "1", "role": role, "role_label": role_label,
                 "_absdir": wdir, "_statedir": os.path.join(wdir, sub) if wdir else None,
                 "office": bool(app in slugs and wdir and os.path.isdir(os.path.join(wdir, "qa")))}
 
@@ -1284,6 +1382,7 @@ class HQ:
             "log": safe(self.state_log, []),
             "decisions": safe(self.decisions, []),
             "report": safe(self.report),
+            "staff": safe(self.staff, {"members": [], "reqs": []}),
         }
 
     def state(self):
@@ -1393,6 +1492,19 @@ class HQ:
         rr = os.path.realpath(self.root)
         return p if p.startswith(rr + os.sep) else None
 
+    def safe_file(self, rel):
+        """Đường dẫn tương đối được phép (FILE_PATH_RE) → đường dẫn thật nằm trong company/ (không theo symlink ra ngoài), hoặc None."""
+        if not isinstance(rel, str) or not FILE_PATH_RE.match(rel) or "/../" in "/" + rel + "/" or "/./" in "/" + rel + "/":
+            return None
+        p = os.path.realpath(os.path.join(self.root, rel))
+        cr = os.path.realpath(self.C)
+        hr = os.path.join(cr, "hr")
+        if not (p == os.path.join(cr, "STAFF.md") or p.startswith(hr + os.sep)):
+            return None
+        if not FILE_PATH_RE.match(os.path.relpath(p, os.path.realpath(self.root)).replace(os.sep, "/")):
+            return None
+        return p if os.path.isfile(p) else None
+
     def file_path(self, name, date=None):
         m = {"inbox": "INBOX.md", "decisions": "DECISIONS.md", "state": "STATE.md", "orders": "ORDERS.md"}
         if name == "report":
@@ -1432,15 +1544,16 @@ def clean_ctrl(s, keep_newline):
     return "".join(ch for ch in s if ch == "\n" or not (ord(ch) < 32 or 127 <= ord(ch) < 160))
 
 
-def validate_action(body):
-    """Thân POST → (action, args cho company.sh, tóm tắt) hoặc ném ValueError(lý do)."""
+def validate_action(body, job_ok=None):
+    """Thân POST → (action, args cho company.sh, tóm tắt) hoặc ném ValueError(lý do).
+    job_ok: hàm kiểm tên việc (mặc định chỉ loại gốc; HQ.job_name_ok nhận thêm vai nhân viên trong STAFF.md)."""
     if not isinstance(body, dict):
         raise ValueError("thân phải là JSON object")
     a = body.get("action")
 
     def job():
         j = body.get("job")
-        if not isinstance(j, str) or not JOB_RE.match(j):
+        if not isinstance(j, str) or not (job_ok(j) if job_ok else JOB_RE.match(j)):
             raise ValueError("job sai")
         return j
 
@@ -1594,7 +1707,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _job_param(self, q):
         j = q.get("job", "")
-        if j == "tick" or JOB_RE.match(j):
+        if j == "tick" or self.hq.job_name_ok(j):
             return j
         return None
 
@@ -1629,6 +1742,12 @@ class Handler(BaseHTTPRequestHandler):
         return self.json({"job": j, "path": self.hq.rel(p) if p else None, "text": tail_text(p, n) if p else None})
 
     def file(self, q):
+        if "path" in q:
+            rel = q.get("path", "")
+            p = self.hq.safe_file(rel)
+            if not p:
+                return self.err(404, "không có file")
+            return self.json({"name": None, "path": rel, "text": read_text(p)})
         name, date = q.get("name", ""), q.get("date")
         if name not in ("report", "inbox", "decisions", "state", "orders"):
             return self.err(404, "không có file")
@@ -1658,7 +1777,7 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(n)
             try:
                 body = json.loads(raw.decode("utf-8"))
-                action, args, summary = validate_action(body)
+                action, args, summary = validate_action(body, self.hq.job_name_ok)
             except ValueError as e:
                 return self.err(400, str(e))
             except Exception:

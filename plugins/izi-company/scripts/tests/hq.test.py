@@ -202,7 +202,7 @@ class HQTest(unittest.TestCase):
     def test_ping_and_page(self):
         st, d, h = self.get("/api/ping")
         self.assertEqual(st, 200)
-        self.assertEqual(d, {"ok": True, "version": "0.1.6", "name": "Công ty Thử"})
+        self.assertEqual(d, {"ok": True, "version": "0.1.7", "name": "Công ty Thử"})
         self.assertNotIn("access-control-allow-origin", h)
         st, raw, h = self.req("GET", "/")
         self.assertEqual(st, 200)
@@ -217,7 +217,7 @@ class HQTest(unittest.TestCase):
     def test_state(self):
         st, s, _ = self.get("/api/state")
         self.assertEqual(st, 200)
-        self.assertEqual(s["version"], "0.1.6")
+        self.assertEqual(s["version"], "0.1.7")
         c = s["company"]
         self.assertEqual((c["name"], c["status"], c["workspace"], c["last_report"]), ("Công ty Thử", "RUNNING", "ws", "2026-12-02"))
         self.assertTrue(c["last_turn"].startswith("2026-12-02 23:14"))
@@ -234,7 +234,7 @@ class HQTest(unittest.TestCase):
 
         # inbox
         ids = [i["id"] for i in s["inbox"]]
-        self.assertEqual(ids, ["G1-003", "H-004"])
+        self.assertEqual(ids, ["G1-003", "H-004", "G7-001"])
         g = s["inbox"][0]
         self.assertEqual((g["kind"], g["title"], g["date"], g["app"]), ("G1", "Chọn ý tưởng ads sau kiểm chứng", "2026-12-02", "(chưa có)"))
         self.assertEqual(g["team"], "scout (lab-ads/, track ads)")
@@ -560,6 +560,7 @@ class HQTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         s = json.loads(r.stdout.decode("utf-8"))
         self.assertEqual((s["inbox"], s["jobs"], s["labs"], s["portfolio"], s["report"]), ([], [], [], [], None))
+        self.assertEqual(s["staff"], {"members": [], "reqs": []})   # chưa có STAFF.md / company/hr: không lỗi
         self.assertEqual(s["company"]["name"], "Trống")
         self.assertEqual(os.listdir(os.path.join(bare, "company")), ["CONFIG.md"])
 
@@ -644,6 +645,159 @@ class HQTest(unittest.TestCase):
         os.utime(sec, (st.st_atime, st.st_mtime + 7))
         self.assertEqual(m.text("x it's-a-$ecret v y"), "x ••• y")
         self.assertEqual(m.text("dq-secret-123"), "•••")
+
+    # ----- Bộ phận Nhân sự (docs/hr/SPEC.md §9)
+    def test_g7_inbox(self):
+        st, s, _ = self.get("/api/state")
+        g = {i["id"]: i for i in s["inbox"]}["G7-001"]
+        self.assertEqual((g["kind"], g["title"], g["date"], g["app"], g["team"]),
+                         ("G7", "Tuyển Soát tiếng Hàn (ko-proofreader)", "2026-12-03", "demo", "hr"))
+        self.assertEqual([o["key"] for o in g["options"]], ["a", "b", "c"])
+        self.assertEqual(g["options"][1]["label"], "tuyển nhưng sửa — ghi điều cần sửa trong trả lời")
+        self.assertEqual(g["recommended"], "a")
+        self.assertEqual(g["detail"], "company/hr/REQ-001.md")
+        self.assertTrue(g["reply_hint"].startswith("/company approve G7-001 a"))
+        self.assertIn("Phỏng vấn: 20 mục", g["body"])
+        self.assertIsNone({i["id"]: i for i in s["inbox"]}["G1-003"]["detail"])   # Chi tiết ngoài company/hr: không gắn link
+        self.assertTrue(hq.INBOX_ID_RE.match("G7-001"))
+        st, d, _ = self.get("/api/inbox/G7-001")
+        self.assertEqual((st, d["item"]["id"], d["ideas"]), (200, "G7-001", []))
+        # trả lời G7 (b kèm ghi chú) đi qua company.sh answer như mọi cổng
+        n = len(self.calls_log())
+        st, d = self.post({"action": "answer", "id": "G7-001", "answer": "b — chỉ nhận lô ≤ 50 mục"})
+        self.assertEqual((st, d["ok"]), (200, True))
+        self.assertEqual([c["args"] for c in self.calls_log()[n:]], [["answer", "G7-001", "b — chỉ nhận lô ≤ 50 mục"], ["kick"]])
+        st, d = self.post({"action": "answer", "id": "G8-001", "answer": "a"})
+        self.assertEqual(st, 400)
+
+    def test_staff_state(self):
+        st, s, _ = self.get("/api/state")
+        sf = s["staff"]
+        self.assertEqual(sf["members"], [
+            {"id": "NV-001", "role": "content-editor", "name": "Biên tập nội dung", "plugin": "izi-staff", "hired": "2026-12-01",
+             "req": "trực tiếp", "status": "thử việc", "jobs": 0, "pass": 0, "fail": 0, "note": "N3 demo"},
+            {"id": "NV-002", "role": "data-entry", "name": "Nhập liệu", "plugin": "izi-staff", "hired": "2026-11-20",
+             "req": "REQ-002", "status": "chính thức", "jobs": 3, "pass": 3, "fail": 0, "note": None}])
+        self.assertEqual(sf["reqs"], [
+            {"id": "REQ-001", "title": "Soát tiếng Hàn (ko-proofreader)", "status": "chờ G7", "app": "demo", "g7": "G7-001", "conclusion": "ĐỀ XUẤT TUYỂN"},
+            {"id": "REQ-002", "title": "Nhập liệu (data-entry)", "status": "đã tuyển NV-002", "app": "demo", "g7": "G7-000", "conclusion": "ĐỀ XUẤT TUYỂN"}])
+        self.assertEqual(self.srv.hq.staff_names(), {"content-editor": "Biên tập nội dung", "data-entry": "Nhập liệu"})
+
+    def test_staff_reqs_limit_and_broken(self):
+        # 7 REQ kết thúc + 1 đang mở → đang mở trước, rồi 5 REQ kết thúc gần nhất; file hỏng không làm hỏng state
+        tmp = os.path.join(self.tmp, "ws-reqs")
+        os.makedirs(os.path.join(tmp, "company", "hr"))
+        with open(os.path.join(tmp, "company", "CONFIG.md"), "w") as f:
+            f.write("TÊN: R\n")
+        for i in range(1, 8):
+            p = os.path.join(tmp, "company", "hr", "REQ-%03d.md" % i)
+            with open(p, "w") as f:
+                f.write("# REQ-%03d Vai %d (vai-%d) — 2026-12-01\nTrạng thái: không tuyển\nNguồn: H-1 · App: x\n" % (i, i, i))
+            os.utime(p, (1000 + i, 1000 + i))
+        with open(os.path.join(tmp, "company", "hr", "REQ-010.md"), "w") as f:
+            f.write("# REQ-010 Mới (moi) — 2026-12-05\nTrạng thái: phỏng vấn\n")
+        with open(os.path.join(tmp, "company", "hr", "REQ-011.md"), "wb") as f:
+            f.write(b"\xff\xfe\x00garbage")
+        with open(os.path.join(tmp, "company", "STAFF.md"), "wb") as f:
+            f.write(b"| NV-x | \xff |\n| NV-009 | ok-role |\n")
+        h = hq.HQ(tmp, port=1, claude_dir=self.claude, readonly=True)
+        sf = h.build_state()["staff"]
+        self.assertEqual([r["id"] for r in sf["reqs"]], ["REQ-010", "REQ-011", "REQ-007", "REQ-006", "REQ-005", "REQ-004", "REQ-003"])
+        self.assertEqual((sf["reqs"][0]["status"], sf["reqs"][0]["app"], sf["reqs"][0]["g7"]), ("phỏng vấn", None, None))
+        self.assertIsNone(sf["reqs"][1]["status"])
+        self.assertEqual([(m["id"], m["role"], m["name"], m["jobs"]) for m in sf["members"]], [("NV-009", "ok-role", None, 0)])
+
+    def test_file_path(self):
+        st, d, _ = self.get("/api/file?path=company/hr/REQ-001.md")
+        self.assertEqual((st, d["path"]), (200, "company/hr/REQ-001.md"))
+        self.assertIn("Trạng thái: chờ G7", d["text"])
+        st, d, _ = self.get("/api/file?path=company/STAFF.md")
+        self.assertEqual(st, 200)
+        self.assertIn("| NV-001 | content-editor |", d["text"])
+        st, d, _ = self.get("/api/file?path=company/hr/REQ-001/trial/sample.json")
+        self.assertEqual((st, json.loads(d["text"])["ok"]), (200, 19))
+        hrd = os.path.join(self.root, "company", "hr")
+        outside = os.path.join(self.tmp, "outside.md")
+        with open(outside, "w") as f:
+            f.write("PRIVATE-FILE-CONTENT-XYZ\n")
+        os.symlink(outside, os.path.join(hrd, "leak.md"))
+        os.symlink(os.path.join(self.root, "company", "CONFIG.md"), os.path.join(hrd, "cfg.md"))
+        os.symlink(self.tmp, os.path.join(hrd, "dirlink"))
+        try:
+            for bad in ("company/CONFIG.md", "company/INBOX.md", "company/hr/REQ-001/trial/run.sh", "company/hr/../CONFIG.md",
+                        "company/hr/%2e%2e/CONFIG.md", "company/hr/./REQ-001.md", "../outside.md", "/etc/passwd", "company/hr/nope.md",
+                        "company/hr/leak.md", "company/hr/cfg.md", "company/hr/dirlink/outside.md", "company/hr", "company/STAFF.md/",
+                        "company//STAFF.md", "Company/STAFF.md", "company/hr/.hidden.md", ""):
+                st, d, _ = self.get("/api/file?path=" + bad)
+                self.assertEqual(st, 404, bad)
+            for b in self.bodies[-18:]:
+                self.assertNotIn("PRIVATE-FILE-CONTENT-XYZ", b)
+                self.assertNotIn("__SECRETS__", b)
+        finally:
+            for n in ("leak.md", "cfg.md", "dirlink"):
+                os.remove(os.path.join(hrd, n))
+            os.remove(outside)
+        # name= cũ vẫn như trước
+        st, d, _ = self.get("/api/file?name=inbox")
+        self.assertIn("### G7-001 [MỞ]", d["text"])
+
+    def test_staff_jobs(self):
+        self.assertEqual(hq.HQ.team_of("content-editor"), ("izi-staff", "content-editor"))
+        self.assertEqual(hq.HQ.team_of("hr"), ("izi-company", "hr"))
+        self.assertTrue(hq.JOB_RE.match("company.hr"))
+        self.assertEqual(hq.COMPANY_ROLES["hr"], "Nhân sự")
+        h = self.srv.hq
+        self.assertTrue(h.job_name_ok("demo.content-editor"))
+        for bad in ("demo.ko-proofreader", "demo.ceo", "demo", "demo.content-editor; rm", "../x.content-editor"):
+            self.assertFalse(h.job_name_ok(bad), bad)
+        J = h.jobs_dir
+        demo = os.path.join(self.root, "apps", "demo")
+        try:
+            for name, d in (("demo.content-editor", demo), ("company.hr", self.root)):
+                with open(os.path.join(J, name + ".job"), "w") as f:
+                    f.write("pid=%d\nstart=%d\ndir=%s\nlog=x\nprompt=/izi-staff:%s\n" % (dead_pid(), self.now - 60, d, name.split(".")[1]))
+            i = h.job_info("demo.content-editor", self.now, 12, {"demo"})
+            self.assertEqual((i["team"], i["role"], i["role_label"], i["app"], i["kind"]),
+                             ("izi-staff", "content-editor", "Biên tập nội dung", "demo", "content-editor"))
+            self.assertEqual(i["_statedir"], os.path.join(demo, ".izi-company"))
+            c = h.job_info("company.hr", self.now, 12, {"demo"})
+            self.assertEqual((c["team"], c["role"], c["role_label"], c["office"]), ("izi-company", "hr", "Nhân sự", False))
+            h.invalidate()
+            st, s, _ = self.get("/api/state")
+            jb = {j["name"]: j for j in s["jobs"]}
+            self.assertEqual((jb["demo.content-editor"]["team"], jb["demo.content-editor"]["role_label"]), ("izi-staff", "Biên tập nội dung"))
+            self.assertIsNone(jb["demo.content-editor"]["state"])
+            self.assertEqual(hq.JobFeed(h, "demo.content-editor", "izi-staff", demo, None, self.now).main_who, "Biên tập nội dung")
+            self.assertEqual(hq.JobFeed(h, "company.hr", "izi-company", self.root, None, self.now).main_who, "Nhân sự")
+            n = len(self.calls_log())
+            st, d = self.post({"action": "restart", "job": "demo.content-editor"})
+            self.assertEqual((st, d["ok"]), (200, True))
+            st, d = self.post({"action": "msg", "job": "demo.content-editor", "mode": "next", "text": "lô sau 50 mục"})
+            self.assertEqual((st, d["ok"]), (200, True))
+            self.assertEqual([c["args"] for c in self.calls_log()[n:]],
+                             [["restart", "demo.content-editor"], ["msg", "demo.content-editor", "next", "lô sau 50 mục"]])
+            st, _ = self.post({"action": "restart", "job": "demo.ko-proofreader"})   # vai không có trong STAFF.md
+            self.assertEqual(st, 400)
+            for path in ("/api/feed?job=demo.content-editor", "/api/feed?job=company.hr", "/api/log?job=demo.content-editor"):
+                st, _, _ = self.get(path)
+                self.assertEqual(st, 200, path)
+            st, _, _ = self.get("/api/feed?job=demo.ko-proofreader")
+            self.assertEqual(st, 400)
+        finally:
+            for name in ("demo.content-editor", "company.hr"):
+                try:
+                    os.remove(os.path.join(J, name + ".job"))
+                except FileNotFoundError:
+                    pass
+                h.feeds.pop(name, None)
+
+    def test_page_knows_staff(self):
+        with open(os.path.join(SCRIPTS, "hq.html"), encoding="utf-8") as f:
+            page = f.read()
+        for s in ("G7: 'Cổng G7 · Tuyển nhân sự'", "hr: 'Nhân sự'", "izi-staff", "needsNote(it, o.key)", "noteBox(id, u.note)",
+                  "'/api/file?path=' + encodeURIComponent(path)", "staffVM(st)", "renderStaff", "'Chưa có nhân viên.'",
+                  "fileHref(it.detail)", "'Mở ' + r.g7", "'chính thức' ? 't-run'", "'thử việc' ? 't-human'"):
+            self.assertIn(s, page)
 
     def test_token_created(self):
         bare = os.path.join(self.tmp, "bare2")

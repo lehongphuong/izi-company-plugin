@@ -6,7 +6,8 @@ Mở:    http://127.0.0.1:7799/
 
 - Phục vụ ../hq.html (thay __HQ_TOKEN__ bằng "mock"; đọc lại file mỗi lần tải nên sửa trang là thấy ngay).
 - Trả JSON trong fixtures/hq_api/ theo đúng đường dẫn của SPEC mục 3:
-  /api/ping, /api/state, /api/feed?job=&after=&limit=, /api/log?job=&lines=, /api/inbox/<mã>, /api/file?name=.
+  /api/ping, /api/state, /api/feed?job=&after=&limit=, /api/log?job=&lines=, /api/inbox/<mã>, /api/file?name=,
+  /api/file?path=company/STAFF.md|company/hr/… (fixture file-path-<đường dẫn, / → __>.json).
 - Mọi mốc thời gian trong fixture được dời cho khớp giờ máy lúc khởi động.
 - /api/feed thêm 1 sự kiện giả mỗi lần gọi cho việc đang chạy (để thấy dòng chảy).
 - POST /api/action trả {"ok":true,"rc":0,"output":"(mock) …"} và đổi trạng thái trong bộ nhớ:
@@ -31,8 +32,10 @@ FIX = os.path.join(HERE, "fixtures", "hq_api")
 HTML = os.path.normpath(os.path.join(HERE, "..", "hq.html"))
 TOKEN = "mock"
 
-JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick)$")
-ID_RE = re.compile(r"^(G1|G4|G5|G6|H)-[0-9]+$")
+# loại gốc + vai nhân viên izi-staff (docs/hr/SPEC.md §2): mock nhận mọi <app>.<vai> có việc trong state
+JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand|hr|[a-z][a-z0-9-]{1,30})$")
+ID_RE = re.compile(r"^(G1|G4|G5|G6|G7|H)-[0-9]+$")
+FILE_PATH_RE = re.compile(r"^company/(STAFF\.md|hr/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*\.(?:md|json|csv|txt))$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 TIME_KEYS = {"now", "last_seen", "next_eta", "start", "end", "since", "ts", "delivered_ts"}
 
@@ -271,7 +274,7 @@ class World:
                 return res(0, "ĐÃ DỪNG: %s" % name)
             j.update(status="RUNNING", exit=None, end=None, start=now, elapsed_s=0, pid=random.randint(40000, 60000))
             self.add_log("anh mở lại %s (Trụ sở)" % name)
-            self.push_event(name, "pm" if j["team"] == "izi-team" else "scout", "text", "Mở lại phiên, đọc STATE của team rồi làm tiếp việc đang dở.")
+            self.push_event(name, {"izi-team": "pm", "izi-scout": "scout"}.get(j["team"]) or j.get("role_label") or j["team"], "text", "Mở lại phiên, đọc STATE của team rồi làm tiếp việc đang dở.")
             return res(0, "ĐÃ MỞ: %s (pid %d)" % (name, j["pid"]))
 
         if a == "msg":
@@ -428,6 +431,14 @@ class Handler(BaseHTTPRequestHandler):
                 snap.pop("_born", None)
                 d["item"] = snap
                 return self.send_json(200, d)
+            if p == "/api/file" and "path" in q:
+                rel = (q.get("path") or [""])[0]
+                if not FILE_PATH_RE.match(rel):
+                    return self.send_json(404, {"ok": False, "error": "không có file"})
+                try:
+                    return self.send_json(200, load("file-path-%s.json" % rel.replace("/", "__")))
+                except FileNotFoundError:
+                    return self.send_json(404, {"ok": False, "error": "không có file"})
             if p == "/api/file":
                 name = (q.get("name") or [""])[0]
                 if name not in ("report", "inbox", "decisions", "state", "orders"):
