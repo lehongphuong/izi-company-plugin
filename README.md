@@ -130,7 +130,7 @@ bash company/bin/company.sh hq tunnel setup hq.izisoft.io anh@example.com   # m�
 bash company/bin/company.sh hq tunnel status | stop
 ```
 
-- Cần `CLOUDFLARE_API_TOKEN` (quyền: Account › Cloudflare Tunnel Edit, Access: Apps and Policies Edit, Access: Organizations, Identity Providers, and Groups Edit; Zone › DNS Edit) và `CLOUDFLARE_ACCOUNT_ID` trong file bí mật, tên miền đã nằm trên Cloudflare, và Zero Trust đã bật (gói Free, đặt team name một lần ở one.dash.cloudflare.com).
+- Cần `CLOUDFLARE_HQ_API_TOKEN` (hoặc `CLOUDFLARE_API_TOKEN` nếu đủ quyền) (quyền: Account › Cloudflare Tunnel Edit, Access: Apps and Policies Edit, Access: Organizations, Identity Providers, and Groups Edit; Zone › DNS Edit) và `CLOUDFLARE_ACCOUNT_ID` trong file bí mật, tên miền đã nằm trên Cloudflare, và Zero Trust đã bật (gói Free, đặt team name một lần ở one.dash.cloudflare.com).
 - `setup` dựng bằng API theo thứ tự **đóng trước, mở sau**: đăng nhập bằng mã email (One-time PIN) → ứng dụng Access chỉ cho các email đã ghi → ghi `HQ_PUBLIC_HOST`, `HQ_ALLOW_EMAIL`, `HQ_ACCESS_AUD`, `HQ_ACCESS_TEAM` vào CONFIG → đường hầm trỏ `127.0.0.1:<HQ_PORT>` → DNS. Token đường hầm lưu `HQ_TUNNEL_TOKEN` trong file bí mật; launchd giữ `cloudflared` luôn chạy (`<label>.tunnel`, log `company/runs/tunnel.log`). Cuối lệnh tự kiểm người lạ vào bị chặn.
 - Hai lớp: Cloudflare chặn ở biên; `hq.py` tự xác minh JWT Access (RS256, đúng `aud`/`iss`, email trong danh sách) cho mọi yêu cầu mang tên miền công khai, thiếu cấu hình thì chặn hết. Nút bấm từ xa ghi `anh (từ xa)` và email vào `company/runs/hq-actions.log`.
 - Đã mở ra mạng thì Trụ sở luôn nghe đúng `HQ_PORT` (không nhảy cổng). Văn phòng pixel chỉ mở được trên máy. Máy Mac ngủ thì cả công ty lẫn đường hầm cùng dừng.

@@ -885,9 +885,10 @@ cloudflared_bin() {
   [ -n "$b" ] && printf '%s' "$b"
 }
 tunnel_alive() { pgrep -f "cloudflared.*tunnel.*run" >/dev/null 2>&1; }
-cf_py() { # hq_tunnel.py với khoá Cloudflare trong môi trường (không qua đối số dòng lệnh)
+cf_key() { if secret_has CLOUDFLARE_HQ_API_TOKEN; then echo CLOUDFLARE_HQ_API_TOKEN; else echo CLOUDFLARE_API_TOKEN; fi; }
+cf_py() { # hq_tunnel.py với khoá Cloudflare trong môi trường (không qua đối số dòng lệnh); ưu tiên token riêng của Trụ sở
   [ -f "$C/bin/hq_tunnel.py" ] || { echo "thiếu company/bin/hq_tunnel.py — chạy /company-setup check"; return 2; }
-  CF_API_TOKEN=$(cmd_secret_get CLOUDFLARE_API_TOKEN) CF_ACCOUNT_ID=$(cmd_secret_get CLOUDFLARE_ACCOUNT_ID) \
+  CF_API_TOKEN=$(cmd_secret_get "$(cf_key)") CF_ACCOUNT_ID=$(cmd_secret_get CLOUDFLARE_ACCOUNT_ID) \
     python3 "$C/bin/hq_tunnel.py" "$@"
 }
 tunnel_plist() { # LABEL SELF — cloudflared luôn bật như Trụ sở
@@ -921,7 +922,7 @@ cmd_hq_tunnel() {
       host="${2:-$(hq_public)}"; emails="${3:-$(cfg HQ_ALLOW_EMAIL "")}"
       [ -n "$host" ] || die "dùng: hq tunnel setup <tên miền, vd hq.izisoft.io> <email,…>"
       [ -n "$emails" ] || die "cần email được vào Trụ sở: hq tunnel setup $host <email,…>"
-      secret_has CLOUDFLARE_API_TOKEN || { echo "thiếu CLOUDFLARE_API_TOKEN — lưu: pbpaste | bash company/bin/company.sh secret-set CLOUDFLARE_API_TOKEN (quyền: Account › Cloudflare Tunnel Edit, Access: Apps and Policies Edit, Access: Organizations… Read; Zone › DNS Edit)"; exit 2; }
+      secret_has "$(cf_key)" || { echo "thiếu CLOUDFLARE_API_TOKEN (hoặc CLOUDFLARE_HQ_API_TOKEN riêng cho Trụ sở) — lưu: pbpaste | bash company/bin/company.sh secret-set CLOUDFLARE_API_TOKEN (quyền: Account › Cloudflare Tunnel Edit, Access: Apps and Policies Edit, Access: Organizations… Read; Zone › DNS Edit)"; exit 2; }
       secret_has CLOUDFLARE_ACCOUNT_ID || { echo "thiếu CLOUDFLARE_ACCOUNT_ID — lưu bằng secret-set"; exit 2; }
       b=$(cloudflared_bin) || b=""
       if [ -z "$b" ]; then
