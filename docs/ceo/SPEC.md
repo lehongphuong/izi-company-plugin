@@ -228,3 +228,25 @@ HẠ TẦNG: (trống)                   (tóm tắt setup tự ghi: "server có
 2. Đọc chéo: mọi tên file, tên việc, tên mục CLAUDE.md, tên biến trong skill/agent khớp SPEC này (một reviewer agent soát).
 3. Chạy giả trên fixture: `company.sh status` của một app có STATE `NEED_HUMAN` + `Loại: QUYẾT` in đủ khối; `run x.ops` được chấp nhận.
 4. Ba PR mở trên GitHub, mô tả liệt kê thay đổi và cách nâng cấp workspace (`/plugin update` → `/company-setup check`).
+
+## 12. Chốt sau soát chéo (ưu tiên hơn các mục trên khi lệch)
+
+1. **Không đưa quyết định vào prompt.** CEO mở lại team bằng `company.sh restart <việc>` hoặc `run` với **đúng lệnh gốc** (không thêm "CEO đã quyết…"). Quyết định chỉ nằm trong `## Quyết định của CEO (izi-company)` của CLAUDE.md.
+2. **Mốc thời gian.** Khối §2 có thêm dòng `Lúc: <YYYY-MM-DD HH:MM>` (giờ ghi NEED_HUMAN). Dòng quyết định của CEO bắt đầu bằng `- <YYYY-MM-DD HH:MM>`. Team chỉ coi câu hỏi đã được trả lời khi có dòng quyết định mới hơn hoặc bằng `Lúc`, khi đó đổi RUNNING và làm theo.
+3. **Hỏi lại cùng một câu.** Trước khi quyết, CEO tìm cùng lý do trong mục Quyết định. Lần thứ 2: chọn phương án khác hoặc `Dự phòng`. Lần thứ 3: không mở lại; ghi vào báo cáo ngày mục "Kẹt", việc đó đứng yên.
+4. **Tiền luôn qua G5.** Team con ghi chi tiền là `Loại: QUYẾT` với phương án đánh dấu `(G5)` và `Dự phòng` không tốn tiền. Ở phía CEO: mọi `TAY`, `vướng TAY` hay phương án có lý do là tiền thì mở **mục G5** (ghi LEDGER khi được duyệt), đồng thời chạy dự phòng. Không bao giờ thành mục H.
+5. **Ops/Infra xong thì mở lại team đang chờ.** Team `NEED_HUMAN` vì một việc trong Quyền tự làm → CEO mở `<app>.ops <mã>` hoặc `<app>.infra`. Việc đó thoát → `restart` team đang chờ. Cùng lý do mà đã giao ops/infra một lần rồi vẫn `NEED_HUMAN` → coi là TAY (mục H), không mở ops/infra lần nữa.
+6. **Infra hỏi CEO.** `handoff/INFRA.md` có mục `## Cần CEO quyết` chứa khối §2. `company.sh` in dòng `infra QUYẾT: <Lý do>`. CEO trả lời như một QUYẾT, ghi vào CLAUDE.md app, rồi mở lại `<app>.infra`.
+7. **Infra coi là xong** khi `INFRA.md` có dòng `Kiểm lần cuối: <ngày>` (chỉ Infra ghi dòng này). Ops chỉ được tạo/sửa mục `## Khoá public (không bí mật)`.
+8. **Khoá RevenueCat.** Mỗi app (mỗi project) có một secret key riêng: `REVENUECAT_SECRET_KEY_<SLUG_HOA>` (slug viết hoa, `-` đổi thành `_`). `REVENUECAT_API_KEY` (đã có từ setup) giữ cho analyst/scout-review đọc số. Khoá public SDK nằm trong INFRA.md.
+9. **Cột `Ai` của OPS_LOG** = tên việc `<slug>.<vai>` (`geomsu-jlpt.ops`, `company.brand`, `geomsu-jlpt.release`, `geomsu-jlpt.mkt`).
+10. **Trạng thái kênh trong BRAND.md**: `khớp · đã sửa · lệch (<ô>) · đề xuất handle · chưa kiểm · chưa rõ · thiếu (TAY) · bỏ`.
+11. **Post for Me dùng một key cấp công ty** (`izi-<workspace>`). mkt-setup kiểm `secret-has POST_FOR_ME_API_KEY` trước, có thì dùng. Chỉ tạo key khi công ty chưa có.
+12. **Thiếu `SUPPORT_EMAIL`** thì dùng `COMPANY_GMAIL`, không ghi vướng TAY.
+13. **Ngoại lệ của Infra trên server**, chỉ khi server chưa có thứ đó:
+    - được dựng một reverse proxy chung dưới `/srv/izi/_proxy/`;
+    - được cài PostgreSQL. Server đã có thì dùng cái đang có, chỉ tạo DB và user mới cho app.
+    - Chấp nhận điều khoản ACME của Let's Encrypt (`certbot --agree-tos`) là được phép (không phải hợp đồng cấp tài khoản).
+14. **t0**: ý tưởng đã qua G1, nên kết quả t0 do CEO quyết theo PIPELINE (đạt → `setup`, không đạt → `parked`). Không có G1 lần hai.
+15. **`inbox_overdue`** bỏ qua mục có dòng `Trong lúc chờ:`.
+16. **Dưới izi-company, các câu cũ "người dùng điền trên Console" hết hiệu lực** với mọi việc có trong Quyền tự làm (Content rating, Data safety, tạo app Play, khoá…): release hoặc ops tự làm. Release làm việc nào thì cập nhật đúng dòng của việc đó trong `handoff/OPS.md`.
