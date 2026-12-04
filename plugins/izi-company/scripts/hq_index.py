@@ -217,10 +217,17 @@ def company_metrics(hq, st, now, today):
     out[("jobs.failed24h", "all")] = failed
     ceo = anh = 0
     ds = today.isoformat()
-    for r in _rows(hq, os.path.join(hq.C, "DECISIONS.md")):
-        if str(r.get("Ngày") or "").strip() != ds:
+    # đọc từng dòng `| ngày | ai | …` (bảng DECISIONS hay bị chen dòng lạ ở giữa → md_table chỉ thấy khúc đầu)
+    try:
+        with open(os.path.join(hq.C, "DECISIONS.md"), encoding="utf-8", errors="replace") as f:
+            lines = f.read(8 * 1024 * 1024).splitlines()
+    except OSError:
+        lines = []
+    for ln in lines:
+        m = re.match(r"^\|\s*(\d{4}-\d{2}-\d{2})\s*\|([^|]*)\|", ln)
+        if not m or m.group(1) != ds:
             continue
-        who = str(r.get("Ai") or "").strip().lower()
+        who = m.group(2).strip().lower()
         if who.startswith("anh"):
             anh += 1
         elif who.startswith("ceo") or who.startswith("điều phối"):

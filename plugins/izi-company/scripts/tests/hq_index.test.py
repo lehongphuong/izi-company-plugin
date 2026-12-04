@@ -77,7 +77,7 @@ class IndexTest(unittest.TestCase):
           "| W1 | fb | bài | 2 | 100 | 1 | 0 |\n| W2 | fb | bài | 3 | 1.200 | 4 | 2 |\n| W2 | tiktok | video | 1 | 1,5k | 6 | 3 |\n")
         w(os.path.join(root, "company", "DECISIONS.md"),
           "# DECISIONS\n\n| Ngày | Ai | App | Quyết định | Lý do | Mã |\n|---|---|---|---|---|---|\n"
-          "| %s | anh | demo | x | y | |\n| %s | anh (Trụ sở) | demo | x | y | |\n| %s | điều phối | - | x | y | D-1 |\n"
+          "| %s | anh | demo | x | y | |\n- dòng lạ chen giữa bảng\n| %s | anh (Trụ sở) | demo | x | y | |\n| %s | điều phối | - | x | y | D-1 |\n"
           "| %s | CEO | - | x | y | D-2 |\n| 2020-01-01 | anh | - | cũ | y | |\n" % ((cls.today,) * 4))
         J = os.path.join(root, "company", ".jobs")
         os.makedirs(J, exist_ok=True)
