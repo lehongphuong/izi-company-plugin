@@ -715,6 +715,18 @@ hasnt "tabsweep: việc không dùng Chrome thì im" "$(bash "$SH" tabsweep evt.
 [ "$(IZI_TABSWEEP=0 bash "$SH" tabsweep tab.ops)" = "" ] && ok || no "tabsweep: IZI_TABSWEEP=0 tắt"
 has "help có tabsweep" "$(sed -n 1,40p "$SH")" "company.sh tabsweep"
 
+# --- quyền macOS: preflight + tabsweep dừng khi chưa có quyền ---
+if [ "$(uname)" = Darwin ]; then
+  rm -f company/.jobs/.ae-blocked company/.jobs/.ae-granted
+  has "preflight: chưa xin quyền" "$(bash "$SH" preflight)" "chưa xin quyền một lượt"
+  echo "2026-12-05 01:00" > company/.jobs/.ae-blocked
+  has "preflight: bị chặn" "$(bash "$SH" preflight)" "✗ claude chưa được điều khiển Chrome"
+  has "tabsweep: bị chặn thì chỉ liệt kê" "$(IZI_TABSWEEP_DRY=0 bash "$SH" tabsweep tab.ops)" "tab.ops: tab còn sót 1000001 1000003"
+  rm -f company/.jobs/.ae-blocked; echo "2026-12-05 01:05" > company/.jobs/.ae-granted
+  has "preflight: đã xin" "$(bash "$SH" preflight)" "✓ đã xin quyền lúc 2026-12-05 01:05"
+fi
+has "dặn phiên con không dùng osascript" "$(grep -c 'KHÔNG dùng osascript' "$SH")" "1"
+
 # --- secret-guard: secret-set qua clipboard/heredoc không bị chặn; Write/Edit vẫn chặn giá trị ---
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"pbpaste | bash company/bin/company.sh secret-set POST_FOR_ME_API_KEY; pbcopy </dev/null"}}')" ] && ok || no "guard: cho pbpaste | secret-set"
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"bash company/bin/company.sh secret-set CLOUDFLARE_API_TOKEN <<'"'"'EOF'"'"'\nabcdEFGH12345678\nEOF"}}')" ] && ok || no "guard: cho heredoc vào secret-set"
