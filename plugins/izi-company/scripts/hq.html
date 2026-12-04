@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="hq-token" content="__HQ_TOKEN__">
+<meta name="hq-remote" content="__HQ_REMOTE__">
 <meta name="color-scheme" content="dark">
 <title>Trụ sở</title>
 <link id="favicon" rel="icon" href="data:,">
@@ -324,6 +325,7 @@ dialog::backdrop{background:rgba(5,7,10,.65)}
 .report .md-h:first-child{font-size:20px;margin-top:0}
 
 /* ---------- hẹp ---------- */
+.remote{padding:6px 16px;font-size:12px;font-weight:600;text-align:center;background:#132219;color:#86EFAC;border-bottom:1px solid #2D5A3C}
 @media (max-width:720px){
   .top{padding:12px 16px;gap:10px 12px}
   .wrap{padding:16px 16px 40px;gap:16px}
@@ -342,6 +344,7 @@ dialog::backdrop{background:rgba(5,7,10,.65)}
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="10"/></svg>
   <span>Mất kết nối với Trụ sở — kiểm <code>company.sh hq status</code> · đang thử lại…</span>
 </div>
+<div id="remote" class="remote" hidden>Từ xa · <span id="remote-who"></span> · nút bấm chạy thật trên máy Mac</div>
 <div id="app"><div class="wrap"><p class="empty">Đang tải Trụ sở…</p></div></div>
 <div id="toasts" aria-live="polite" aria-atomic="false"></div>
 <dialog id="dlg" class="dlg" aria-labelledby="dlg-title" aria-describedby="dlg-text">
@@ -372,6 +375,9 @@ dialog::backdrop{background:rgba(5,7,10,.65)}
    (hàm h(), add(), md()). Không dùng innerHTML với dữ liệu.
    ===================================================================== */
 const TOKEN = (document.querySelector('meta[name="hq-token"]') || {}).content || '';
+/* email đã đăng nhập Cloudflare Access khi mở từ xa (rỗng = trên máy) */
+const REMOTE = (function () { const c = ((document.querySelector('meta[name="hq-remote"]') || {}).content) || ''; return /^__HQ_/.test(c) ? '' : c; })();
+if (REMOTE) { document.getElementById('remote').hidden = false; document.getElementById('remote-who').textContent = REMOTE; }
 const $ = (sel, root) => (root || document).querySelector(sel);
 
 /* ---------- tạo phần tử an toàn ---------- */
@@ -710,6 +716,7 @@ async function doRestart(name) {
   if (r.ok) localLog('Anh mở lại ' + name);
 }
 async function openOffice(slug) {
+  if (REMOTE) { toast(false, 'Văn phòng pixel chỉ mở được trên máy Mac', 'Nó chạy ở localhost của máy — từ xa hãy xem thẻ việc ở Trụ sở.'); return; }
   let w = null;
   try { w = window.open('about:blank', '_blank'); } catch (e) { w = null; }
   const r = await act({ action: 'office', slug }, { key: 'office:' + slug, okMsg: 'Đã mở văn phòng pixel' });

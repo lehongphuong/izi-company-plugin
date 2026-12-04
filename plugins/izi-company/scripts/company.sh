@@ -19,6 +19,7 @@
 #   company.sh pause [ai] | resume [ai] tạm dừng / cho công ty chạy tiếp
 #   company.sh answer <mã> <trả lời…>   ghi dòng `→ Trả lời:` dưới mục INBOX
 #   company.sh hq start|stop|status|open|url|serve   Trụ sở: trang web theo dõi và điều khiển công ty
+#   company.sh hq tunnel setup [host] [email,…] | status | stop | run   mở Trụ sở ra mạng qua Cloudflare Tunnel + Access
 #   company.sh office <slug>            mở văn phòng pixel của izi-team cho một app
 #   company.sh install-cron [phút] | uninstall-cron
 #   company.sh notify "<nội dung>"      gửi Lark (LARK_WEBHOOK_URL trong file bí mật); không có thì bỏ qua
@@ -821,9 +822,11 @@ hq_pid() {
   kill -0 "$pid" 2>/dev/null && ps -p "$pid" -o command= 2>/dev/null | grep -qE 'hq\.py|hq serve' && printf '%s' "$pid"
 }
 hq_running() { hq_pid >/dev/null && hq_ping "$(hq_port)"; }
-hq_free_port() { # cổng trống đầu tiên từ $1 (thử tối đa +20)
-  local p="$1" i=0
-  while [ $i -le 20 ]; do
+hq_public() { cfg HQ_PUBLIC_HOST "" | tr 'A-Z' 'a-z'; }
+hq_free_port() { # cổng trống đầu tiên từ $1 (thử tối đa +20); đã mở ra mạng thì đường hầm trỏ cố định → chỉ thử đúng $1
+  local p="$1" i=0 max=20
+  [ -n "$(hq_public)" ] && max=0
+  while [ $i -le $max ]; do
     python3 -c 'import socket,sys
 s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 s.bind(("127.0.0.1", int(sys.argv[1])))' "$((p+i))" 2>/dev/null && { printf '%s' "$((p+i))"; return 0; }
@@ -872,6 +875,96 @@ hq_start() { # in dòng `TRỤ SỞ: …` (hợp đồng với skill) hoặc bá
   echo "TRỤ SỞ KHÔNG LÊN — xem company/runs/hq.log"; exit 1
 }
 
+# ---------- Trụ sở từ xa: Cloudflare Tunnel (cloudflared) + Access; dựng bằng hq_tunnel.py qua API ----------
+tunnel_name() { printf 'izi-hq-%s' "$(basename "$ROOT" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-' | cut -c1-50)"; }
+tunnel_label() { printf '%s.tunnel' "$(cron_label)"; }
+tunnel_plist_path() { printf '%s/Library/LaunchAgents/%s.plist' "$HOME" "$(tunnel_label)"; }
+cloudflared_bin() {
+  local b; b=$(command -v cloudflared 2>/dev/null) || b=""
+  [ -n "$b" ] || for b in /opt/homebrew/bin/cloudflared /usr/local/bin/cloudflared; do [ -x "$b" ] && break; b=""; done
+  [ -n "$b" ] && printf '%s' "$b"
+}
+tunnel_alive() { pgrep -f "cloudflared.*tunnel.*run" >/dev/null 2>&1; }
+cf_py() { # hq_tunnel.py với khoá Cloudflare trong môi trường (không qua đối số dòng lệnh)
+  [ -f "$C/bin/hq_tunnel.py" ] || { echo "thiếu company/bin/hq_tunnel.py — chạy /company-setup check"; return 2; }
+  CF_API_TOKEN=$(cmd_secret_get CLOUDFLARE_API_TOKEN) CF_ACCOUNT_ID=$(cmd_secret_get CLOUDFLARE_ACCOUNT_ID) \
+    python3 "$C/bin/hq_tunnel.py" "$@"
+}
+tunnel_plist() { # LABEL SELF — cloudflared luôn bật như Trụ sở
+  cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$1</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$2</string><string>hq</string><string>tunnel</string><string>run</string></array>
+  <key>WorkingDirectory</key><string>$ROOT</string>
+  <key>KeepAlive</key><true/>
+  <key>RunAtLoad</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+$(plist_env)
+  <key>StandardOutPath</key><string>$C/runs/tunnel.log</string>
+  <key>StandardErrorPath</key><string>$C/runs/tunnel.log</string>
+</dict></plist>
+EOF
+}
+tunnel_install() { # cài/khởi động lại agent launchd của đường hầm (macOS)
+  local pl; pl=$(tunnel_plist_path)
+  [ "$(uname)" = Darwin ] || { echo "đường hầm: chạy tay bằng bash company/bin/company.sh hq tunnel run (không phải macOS)"; return 0; }
+  mkdir -p "$(dirname "$pl")" "$C/runs"
+  tunnel_plist "$(tunnel_label)" "$C/bin/company.sh" > "$pl"
+  la_load "$(tunnel_label)" "$pl"
+}
+cmd_hq_tunnel() {
+  local sub="${1:-status}" host emails port rc i=0 b
+  case "$sub" in
+    setup)
+      host="${2:-$(hq_public)}"; emails="${3:-$(cfg HQ_ALLOW_EMAIL "")}"
+      [ -n "$host" ] || die "dùng: hq tunnel setup <tên miền, vd hq.izisoft.io> <email,…>"
+      [ -n "$emails" ] || die "cần email được vào Trụ sở: hq tunnel setup $host <email,…>"
+      secret_has CLOUDFLARE_API_TOKEN || { echo "thiếu CLOUDFLARE_API_TOKEN — lưu: pbpaste | bash company/bin/company.sh secret-set CLOUDFLARE_API_TOKEN (quyền: Account › Cloudflare Tunnel Edit, Access: Apps and Policies Edit, Access: Organizations… Read; Zone › DNS Edit)"; exit 2; }
+      secret_has CLOUDFLARE_ACCOUNT_ID || { echo "thiếu CLOUDFLARE_ACCOUNT_ID — lưu bằng secret-set"; exit 2; }
+      b=$(cloudflared_bin) || b=""
+      if [ -z "$b" ]; then
+        command -v brew >/dev/null 2>&1 || { echo "thiếu cloudflared — cài: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"; exit 2; }
+        echo "cài cloudflared (brew)…"; brew install cloudflared >/dev/null 2>&1 || { echo "brew install cloudflared lỗi"; exit 2; }
+      fi
+      port=$(hq_port_cfg)
+      cf_py setup --config "$C/CONFIG.md" --host "$host" --emails "$emails" --port "$port" --name "$(tunnel_name)"; rc=$?
+      [ $rc = 0 ] || exit $rc
+      cf_py token --name "$(tunnel_name)" | cmd_secret_set HQ_TUNNEL_TOKEN >/dev/null || { echo "không lấy được token đường hầm"; exit 4; }
+      decide "anh" "-" "mở Trụ sở ra mạng: https://$host/ (Cloudflare Access: $emails)" "hq tunnel setup"
+      # Trụ sở phải nghe đúng cổng đường hầm trỏ tới
+      if hq_running && [ "$(hq_port)" != "$port" ]; then
+        echo "Trụ sở đang ở cổng $(hq_port), đường hầm trỏ $port — khởi động lại Trụ sở"
+        hq_kill >/dev/null
+      fi
+      if [ -f "$HOME/Library/LaunchAgents/$(cron_label).hq.plist" ]; then
+        while [ $i -lt 40 ] && ! hq_running; do sleep 0.5; i=$((i+1)); done   # launchd tự bật lại
+      fi
+      hq_running || hq_start >/dev/null
+      tunnel_install
+      i=0; while [ $i -lt 30 ] && ! tunnel_alive; do sleep 0.5; i=$((i+1)); done
+      tunnel_alive && echo "đường hầm: đang chạy (log company/runs/tunnel.log)" || echo "đường hầm: CHƯA CHẠY — xem company/runs/tunnel.log"
+      i=0; while [ $i -lt 12 ]; do cf_py check --host "$host" >/dev/null 2>&1 && break; sleep 5; i=$((i+1)); done
+      cf_py check --host "$host"
+      echo "TRỤ SỞ TỪ XA: https://$host/" ;;
+    run) # launchd gọi; chạy tiền cảnh
+      b=$(cloudflared_bin) || die "thiếu cloudflared (brew install cloudflared)"
+      secret_has HQ_TUNNEL_TOKEN || die "thiếu HQ_TUNNEL_TOKEN — chạy hq tunnel setup"
+      TUNNEL_TOKEN=$(cmd_secret_get HQ_TUNNEL_TOKEN) exec "$b" tunnel --no-autoupdate run ;;
+    status)
+      host=$(hq_public)
+      [ -n "$host" ] || { echo "từ xa: chưa mở (hq tunnel setup <tên miền> <email>)"; return 0; }
+      if tunnel_alive; then echo "đường hầm: đang chạy · https://$host/"; else echo "đường hầm: tắt · https://$host/"; fi
+      cf_py check --host "$host" ;;
+    stop)
+      if [ -f "$(tunnel_plist_path)" ]; then "$LAUNCHCTL" bootout "gui/$(id -u)/$(tunnel_label)" 2>/dev/null; rm -f "$(tunnel_plist_path)"; fi
+      pkill -f "cloudflared.*tunnel.*run" 2>/dev/null
+      echo "đã tắt đường hầm — Trụ sở chỉ còn xem trên máy (mở lại: hq tunnel setup)" ;;
+    *) die "dùng: hq tunnel setup [tên miền] [email,…] | status | stop | run" ;;
+  esac
+}
+
 cmd_hq() {
   local sub="${1:-status}" p url
   case "$sub" in
@@ -893,9 +986,13 @@ cmd_hq() {
       if hq_kill; then echo "đã tắt Trụ sở"; else echo "Trụ sở vốn đang tắt"; fi
       [ -f "$HOME/Library/LaunchAgents/$(cron_label).hq.plist" ] && echo "launchd sẽ bật lại; gỡ hẳn: company.sh uninstall-cron"
       return 0 ;;
-    status) if hq_running; then echo "đang chạy · http://127.0.0.1:$(hq_port)/"; else echo "tắt"; fi ;;
+    status)
+      if hq_running; then echo "đang chạy · http://127.0.0.1:$(hq_port)/"; else echo "tắt"; fi
+      [ -n "$(hq_public)" ] && { if tunnel_alive; then echo "từ xa: https://$(hq_public)/"; else echo "từ xa: đường hầm tắt (https://$(hq_public)/)"; fi; }
+      return 0 ;;
     url) echo "http://127.0.0.1:$(hq_port)/" ;;
-    *) die "dùng: hq start|stop|status|open|url|serve" ;;
+    tunnel) shift; cmd_hq_tunnel "$@" ;;
+    *) die "dùng: hq start|stop|status|open|url|serve|tunnel" ;;
   esac
 }
 
@@ -985,6 +1082,9 @@ cmd_install_cron() {
       while [ $i -lt 15 ] && ! hq_running; do sleep 0.2; i=$((i+1)); done
       if hq_running; then p=$(hq_port); else p=$(hq_port_cfg); fi
       echo "Trụ sở: http://127.0.0.1:$p/ (luôn bật)"
+      if [ -n "$(hq_public)" ] && secret_has HQ_TUNNEL_TOKEN; then
+        tunnel_install; echo "Trụ sở từ xa: https://$(hq_public)/ (đường hầm luôn bật)"
+      fi
     fi
     echo "gỡ: bash company/bin/company.sh uninstall-cron"
   else
@@ -1003,6 +1103,10 @@ cmd_uninstall_cron() {
   if [ -f "$hqplist" ]; then
     "$LAUNCHCTL" bootout "gui/$(id -u)/$label.hq" 2>/dev/null
     rm -f "$hqplist"; echo "đã gỡ $label.hq (Trụ sở tắt; bật tay: bash company/bin/company.sh hq start)"
+  fi
+  if [ -f "$(tunnel_plist_path)" ]; then
+    "$LAUNCHCTL" bootout "gui/$(id -u)/$(tunnel_label)" 2>/dev/null
+    rm -f "$(tunnel_plist_path)"; echo "đã gỡ $(tunnel_label) (đường hầm Trụ sở từ xa)"
   fi
   return 0
 }
@@ -1184,7 +1288,7 @@ cmd_init() {
   if [ "$0" -ef "$C/bin/company.sh" ]; then :; else cp "$0" "$C/bin/.company.sh.new" 2>/dev/null && chmod +x "$C/bin/.company.sh.new" && mv -f "$C/bin/.company.sh.new" "$C/bin/company.sh"; fi
   # Trụ sở: hq.py + hq.html nằm cạnh script nguồn (thư mục plugin); boss-msg.sh không chép (hook chạy từ plugin)
   local src f; src=$(dirname "$SELF")
-  for f in hq.py hq.html; do
+  for f in hq.py hq.html hq_tunnel.py; do
     [ -f "$src/$f" ] || continue
     [ "$src/$f" -ef "$C/bin/$f" ] && continue
     cp "$src/$f" "$C/bin/.$f.new" 2>/dev/null && mv -f "$C/bin/.$f.new" "$C/bin/$f"

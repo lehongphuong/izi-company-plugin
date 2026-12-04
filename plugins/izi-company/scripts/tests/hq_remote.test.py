@@ -148,6 +148,10 @@ class RemoteTest(unittest.TestCase):
     def test_remote_page_and_action(self):
         st, raw = self.req("GET", "/", jwt=self.jwt())
         self.assertEqual(st, 200)
+        self.assertIn('<meta name="hq-remote" content="%s">' % EMAIL, raw)
+        self.assertNotIn("__HQ_REMOTE__", raw)
+        st, raw = self.req("GET", "/", host="127.0.0.1:%d" % self.port)
+        self.assertIn('<meta name="hq-remote" content="">', raw)
         open(self.calls, "w").close()
         ok = {"action": "pause"}
         st, raw = self.req("POST", "/api/action", jwt=self.jwt(), body=ok)                     # thiếu Origin
