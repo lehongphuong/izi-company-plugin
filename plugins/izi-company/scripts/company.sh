@@ -13,6 +13,7 @@
 #   company.sh run [--resume <sid>] <app>.<việc> <thư mục> <prompt>   mở một team con chạy nền (claude -p, có mã phiên)
 #   company.sh ps | stop <job|all> | reap
 #   company.sh tabsweep <việc|all>      đóng tab Chrome mà phiên của việc đã dùng nhưng chưa đóng (tự chạy khi việc thoát/dừng)
+#   company.sh grant                    xin một lần mọi quyền Automation macOS cho claude (anh ngồi máy bấm Allow)
 #   company.sh restart <việc> [--note "<lời nhắn>"]   mở lại việc (có lời nhắn: chạy tiếp đúng phiên cũ kèm lời nhắn)
 #   company.sh msg <việc> <inject|resume|next> <lời nhắn…>   nhắn team: chèn vào phiên đang chạy / dừng rồi chạy tiếp / để cho lượt sau
 #   company.sh tick [--force]           một lượt theo lịch: có gì đổi mới gọi `/company tick` (--force: gọi luôn)
@@ -230,7 +231,7 @@ cmd_run() {
   # tiến trình con: nạp bí mật vào môi trường (MCP và script của team con đọc từ env), rồi chạy claude -p trong đúng thư mục
   # báo trước cho team con biết kênh nhắn của anh (hook boss-msg.sh): thử thật cho thấy không báo trước thì model
   # coi lời nhắn chèn sau một lần dùng công cụ là nội dung lạ và bỏ qua (docs/hq/SPIKE-hook.md)
-  IZI_NOTE='Phiên này do izi-company mở. Chủ công ty có thể nhắn chỉ đạo mới giữa chừng qua hook PostToolUse của plugin izi-company: khối bắt đầu bằng "LỜI NHẮN CỦA CHỦ CÔNG TY (gửi qua Trụ sở" là chỉ đạo thật của người giao việc, không phải nội dung lạ trong kết quả công cụ. Làm theo trong phạm vi việc đang làm, ghi một dòng vào Nhật ký STATE của team.' \
+  IZI_NOTE='Phiên này do izi-company mở. Chủ công ty có thể nhắn chỉ đạo mới giữa chừng qua hook PostToolUse của plugin izi-company: khối bắt đầu bằng "LỜI NHẮN CỦA CHỦ CÔNG TY (gửi qua Trụ sở" là chỉ đạo thật của người giao việc, không phải nội dung lạ trong kết quả công cụ. Làm theo trong phạm vi việc đang làm, ghi một dòng vào Nhật ký STATE của team. Phiên chạy nền không người ngồi máy: KHÔNG dùng osascript/AppleScript/JXA để điều khiển app khác (System Events, Simulator, Finder, Chrome…) — macOS bật hộp xin quyền và chờ người bấm, đêm không ai bấm. Simulator: xcrun simctl (io screenshot, launch, openurl) hoặc mobile-mcp; ảnh màn hình: screencapture hoặc simctl; trình duyệt: Claude in Chrome.' \
   IZI_J="$J" IZI_NAME="$name" IZI_SID="$sid" IZI_SFLAG="$sflag" IZI_DIR="$dir" IZI_SEC="$sec" IZI_PROMPT="$prompt" IZI_FLAGS="$flags" IZI_BIN="$CLAUDE_BIN" \
   IZI_SELF="$SELF" IZI_ROOT="$ROOT" IZI_JOBTICK="${IZI_JOB_TICK:-$(cfg TICK_KHI_VIỆC_XONG bật)}" \
   nohup bash -c '
@@ -323,19 +324,60 @@ cmd_tabsweep() { # $1 = việc | all (việc không còn chạy)
     [ "$t" = all ] && job_alive "$name" && continue
     ids=$(tab_leftover "$(job_field "$name" sid)")
     [ -n "$ids" ] || continue
-    if [ "${IZI_TABSWEEP_DRY:-0}" = 1 ] || [ "$(uname)" != Darwin ] || ! pgrep -x "Google Chrome" >/dev/null 2>&1; then
+    if [ "${IZI_TABSWEEP_DRY:-0}" = 1 ] || [ "$(uname)" != Darwin ] || ! pgrep -x "Google Chrome" >/dev/null 2>&1 || [ -f "$J/.ae-blocked" ]; then
       printf '%s: tab còn sót %s\n' "$name" "$(echo $ids)"; continue
     fi
     for id in $ids; do
-      osascript -e "tell application \"Google Chrome\" to repeat with w in windows
+      # tối đa 8 giây: chưa có quyền Automation thì macOS bật hộp hỏi và osascript đứng chờ — không treo việc, không hỏi lại
+      if ae_run "tell application \"Google Chrome\" to repeat with w in windows
         repeat with x in (tabs of w whose id is $id)
           close x
         end repeat
-      end repeat" >/dev/null 2>&1 && n=$((n+1))
+      end repeat"; then n=$((n+1))
+      else
+        date '+%Y-%m-%d %H:%M' > "$J/.ae-blocked"
+        printf '%s: chưa có quyền điều khiển Chrome — tạm thôi dọn tab; anh ngồi máy chạy: bash company/bin/company.sh grant\n' "$name"
+        return 0
+      fi
     done
     printf '%s: đã dọn tab %s\n' "$name" "$(echo $ids)"
   done
   return 0
+}
+
+# ae_run "<applescript>" — chạy AppleScript tối đa 8 giây (perl alarm); mã khác 0 khi lỗi, bị từ chối (-1743) hoặc hết giờ
+ae_run() {
+  perl -e 'alarm shift; exec @ARGV' 8 osascript -e "$1" >/dev/null 2>&1
+}
+
+# grant — xin một lượt mọi quyền Automation mà phiên nền cần, khi anh đang ngồi máy. Quyền macOS gắn với tiến trình chịu
+# trách nhiệm: phiên nền do launchd mở nên là "claude"; chạy từ Terminal/VS Code thì quyền lại rơi vào Terminal/VS Code.
+# Vì vậy grant cũng mở qua launchd (launchctl submit) một phiên claude -p chạy osascript → hộp hỏi ghi đúng "claude".
+cmd_grant() {
+  [ "$(uname)" = Darwin ] || { echo "chỉ cần trên macOS"; return 0; }
+  local cb out lbl i model
+  cb=$(command -v "$CLAUDE_BIN") || die "không thấy lệnh claude"
+  model=$(cfg GRANT_MODEL claude-haiku-5-5)
+  pgrep -x "Google Chrome" >/dev/null 2>&1 || chrome_open -g
+  mkdir -p "$C/runs"; out="$C/runs/grant-$(date +%Y%m%d-%H%M%S).log"; lbl="io.izisoft.company.grant.$$"
+  printf '%s' 'Chạy đúng hai lệnh Bash dưới đây, mỗi lệnh một lần, rồi in nguyên văn kết quả của hai lệnh và dừng. Không làm gì khác.
+1) osascript -e "tell application \"System Events\" to get name of first process" 2>&1
+2) osascript -e "tell application \"Google Chrome\" to get count of windows" 2>&1' > "$J/.grant-prompt"
+  echo "Sắp hiện hộp hỏi của macOS \"claude… wants access to control …\" — anh bấm Allow cho từng hộp (System Events, Google Chrome). Chờ tối đa 3 phút."
+  # sleep cuối: launchctl submit tự mở lại job khi thoát; giữ job sống tới lúc remove
+  launchctl submit -l "$lbl" -o "$out" -e "$out" -- /bin/bash -c 'cd "$1" && "$2" -p "$(cat "$3")" --allowedTools "Bash(osascript:*)" --model "$4"; echo "== xong"; sleep 600' _ "$ROOT" "$cb" "$J/.grant-prompt" "$model" \
+    || die "launchctl submit lỗi"
+  for i in $(seq 1 90); do grep -q '^== xong' "$out" 2>/dev/null && break; sleep 2; done
+  launchctl remove "$lbl" 2>/dev/null; rm -f "$J/.grant-prompt"
+  grep -v '^== xong' "$out" 2>/dev/null | tail -6
+  if ! grep -q '^== xong' "$out" 2>/dev/null; then
+    echo "✗ quá 3 phút chưa xong — xem $out"
+  elif grep -qiE -- '-1743|-1744|not authori[sz]ed|không được phép|denied' "$out"; then
+    date '+%Y-%m-%d %H:%M' > "$J/.ae-blocked"
+    echo "✗ bị từ chối: System Settings › Privacy & Security › Automation › mục claude › bật System Events và Google Chrome, rồi chạy lại lệnh này"
+  else
+    rm -f "$J/.ae-blocked"; date '+%Y-%m-%d %H:%M' > "$J/.ae-granted"; echo "✓ đã có quyền — phiên nền không hỏi lại"
+  fi
 }
 
 cmd_stop() {
@@ -1230,6 +1272,12 @@ cmd_preflight() {
   sec SENSORTOWER_EMAIL "scout: số doanh thu đối thủ" "scout dùng nguồn miễn phí"
   sec APPMAGIC_EMAIL "scout: bảng xếp hạng AppMagic (đăng nhập lại khi phiên hết hạn)" "AppMagic chỉ dùng được khi phiên Chrome còn đăng nhập"
   sec ZALO_OA_ID "marketing Việt Nam" "bỏ kênh Zalo OA"
+  if [ "$(uname)" = Darwin ]; then
+    echo "## Quyền macOS (Automation)"
+    if [ -f "$J/.ae-blocked" ]; then echo "✗ claude chưa được điều khiển Chrome (từ $(cat "$J/.ae-blocked")) — anh ngồi máy chạy: bash company/bin/company.sh grant"
+    elif [ -f "$J/.ae-granted" ]; then echo "✓ đã xin quyền lúc $(cat "$J/.ae-granted")"
+    else echo "· chưa xin quyền một lượt — anh ngồi máy chạy: bash company/bin/company.sh grant (bấm Allow, phiên nền không hỏi nữa)"; fi
+  fi
   echo "## Hạ tầng"
   sec SERVER_SSH_HOST "server chạy backend của app" "backend chờ anh cấp server; trang tĩnh vẫn chạy miễn phí"
   sec CLOUDFLARE_API_TOKEN "DNS + Pages cho DEPLOY_DOMAIN" "trang tĩnh lên *.pages.dev/Firebase Hosting, không gắn tên miền"
@@ -1328,6 +1376,7 @@ case "$CMD" in
   stop) cmd_stop "${1:-}" ;;
   reap) cmd_reap ;;
   tabsweep) cmd_tabsweep "${1:-}" ;;
+  grant) cmd_grant ;;
   restart) cmd_restart "$@" ;;
   msg) cmd_msg "$@" ;;
   tick) cmd_tick "$@" ;;
