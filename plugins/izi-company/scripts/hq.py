@@ -2,18 +2,22 @@
 """izi-company — Trụ sở (HQ): server cục bộ cho chủ công ty xem và điều khiển công ty.
 
 Python 3 stdlib, một file, chạy được bằng `python3 -I`. Chỉ nghe 127.0.0.1.
-Hợp đồng: docs/hq/SPEC.md mục 3.
+Hợp đồng: docs/hq/SPEC.md mục 3. Truy cập từ xa (mục 8): Cloudflare Tunnel nối HQ_PUBLIC_HOST về đây;
+mọi yêu cầu mang Host đó phải có JWT Cloudflare Access hợp lệ (RS256, đúng aud/iss) của email trong HQ_ALLOW_EMAIL.
 
   hq.py --root <workspace> [--port 7710] [--claude-dir ~/.claude]
   hq.py --root <workspace> --dump-state      in JSON của /api/state rồi thoát (chỉ đọc, không mở cổng)
 
-GET  /  /api/ping  /api/state  /api/feed  /api/log  /api/inbox/<id>  /api/file
+GET  /  /api/ping  /api/state  /api/feed  /api/log  /api/inbox/<id>  /api/file?name=|path=  (path: company/STAFF.md, company/hr/**)
 POST /api/action   → gọi `company.sh <lệnh>` (không bao giờ tự sửa file của công ty)
 
 Không bao giờ in hay trả giá trị bí mật: mọi chuỗi trả ra đi qua bộ che (Masker).
 """
 import argparse
+import base64
 import glob
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -23,19 +27,28 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from collections import deque
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "0.1.5"
+VERSION = "0.1.7"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 STATE_FIELDS = ["BƯỚC", "Bước", "VÒNG", "Vòng", "Đợt", "GIAI ĐOẠN", "TUẦN", "CHUYẾN", "MỨC FIX", "PHÁT HÀNH", "NGÀY RA MẮT"]
-# ops/infra/brand: vai của izi-company (app `company` = việc cấp công ty ở gốc workspace) — khớp JOB_KINDS của company.sh
-JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand)$")
-COMPANY_ROLES = {"ops": "Platform Ops", "infra": "Hạ tầng", "brand": "Thương hiệu"}
-INBOX_ID_RE = re.compile(r"^(G1|G4|G5|G6|H)-[0-9]+$")
+# ops/infra/brand/hr: vai của izi-company (app `company` = việc cấp công ty ở gốc workspace) — khớp JOB_KINDS của company.sh
+JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand|hr)$")
+COMPANY_ROLES = {"ops": "Platform Ops", "infra": "Hạ tầng", "brand": "Thương hiệu", "hr": "Nhân sự"}
+# loại việc gốc (company.sh JOB_KINDS); loại khác = vai nhân viên izi-staff (docs/hr/SPEC.md §2, §7.1)
+BASE_KINDS = ("scout", "spec", "review", "setup", "build", "qa", "release", "feedback", "mkt", "mkttick", "ops", "infra", "brand", "hr")
+STAFF_ROLE_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+STAFF_JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.([a-z][a-z0-9-]{1,30})$")
+STAFF_STATUSES = ("thử việc", "chính thức", "tạm nghỉ", "nghỉ")
+REQ_ENDED_RE = re.compile(r"^(đã tuyển\b|dùng\b|không tuyển)")
+INBOX_ID_RE = re.compile(r"^(G1|G4|G5|G6|G7|H)-[0-9]+$")
+# /api/file?path=…: chỉ STAFF.md và hồ sơ tuyển trong company/hr/ (docs/hr/SPEC.md §9)
+FILE_PATH_RE = re.compile(r"^company/(STAFF\.md|hr/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*\.(?:md|json|csv|txt))$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MAX_BODY = 64 * 1024
@@ -302,6 +315,9 @@ class JobFeed:
         self.main_who = {"izi-team": "pm", "izi-scout": "scout", "izi-marketing": "mkt", "điều phối": "điều phối"}.get(team, "pm")
         if team == "izi-company":
             self.main_who = COMPANY_ROLES.get(str(name).rsplit(".", 1)[-1], "izi-company")
+        elif team == "izi-staff":
+            kind = str(name).rsplit(".", 1)[-1]
+            self.main_who = (safe(hq.staff_names, {}) or {}).get(kind) or kind
         self.lock = threading.Lock()
         self.base = os.path.join(hq.claude_dir, "projects", re.sub(r"[^A-Za-z0-9]", "-", wdir or ""))
         self.files = {}        # path -> {"off": int|None}
@@ -615,6 +631,97 @@ class JobFeed:
         return sel, seq
 
 
+# ---------------------------------------------------------------- truy cập từ xa (Cloudflare Access)
+_SHA256_PREFIX = bytes.fromhex("3031300d060960864801650304020105000420")
+
+
+def b64url(s):
+    s = s.encode("ascii") if isinstance(s, str) else s
+    return base64.urlsafe_b64decode(s + b"=" * (-len(s) % 4))
+
+
+def rsa_verify_sha256(n, e, sig, data):
+    """RSASSA-PKCS1-v1_5 + SHA-256 (RS256) thuần Python: so khối giải mã với khối mong đợi."""
+    k = (n.bit_length() + 7) // 8
+    if k < 256 or len(sig) != k:     # khoá dưới 2048 bit hoặc chữ ký sai độ dài → không nhận
+        return False
+    s = int.from_bytes(sig, "big")
+    if s >= n:
+        return False
+    em = pow(s, e, n).to_bytes(k, "big")
+    want = b"\x00\x01" + b"\xff" * (k - 3 - len(_SHA256_PREFIX) - 32) + b"\x00" + _SHA256_PREFIX + hashlib.sha256(data).digest()
+    return hmac.compare_digest(em, want)
+
+
+class AccessVerifier:
+    """Xác minh JWT `Cf-Access-Jwt-Assertion` theo khoá công khai của đội Access (có cache)."""
+    TTL = 3600
+    MIN_REFETCH = 60
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.keys = {}          # team → {kid: (n, e)}
+        self.fetched = {}       # team → epoch lần lấy gần nhất
+
+    def certs_url(self, team):
+        return os.environ.get("IZI_HQ_CERTS_URL") or "https://%s/cdn-cgi/access/certs" % team
+
+    def _fetch(self, team):
+        with urllib.request.urlopen(self.certs_url(team), timeout=5) as r:
+            d = json.loads(r.read(256 * 1024).decode("utf-8"))
+        keys = {}
+        for k in d.get("keys") or []:
+            if k.get("kty") == "RSA" and k.get("kid") and k.get("n") and k.get("e"):
+                keys[k["kid"]] = (int.from_bytes(b64url(k["n"]), "big"), int.from_bytes(b64url(k["e"]), "big"))
+        return keys
+
+    def key(self, team, kid):
+        with self.lock:
+            now = time.time()
+            got = self.keys.get(team) or {}
+            age = now - self.fetched.get(team, 0)
+            if (kid not in got and age > self.MIN_REFETCH) or age > self.TTL:
+                try:
+                    got = self._fetch(team)
+                    self.keys[team] = got
+                    self.fetched[team] = now
+                except Exception:
+                    self.fetched[team] = now - self.TTL + self.MIN_REFETCH   # lỗi mạng: thử lại sau 1 phút, giữ khoá cũ
+            return got.get(kid)
+
+    def verify(self, token, team, aud, allow):
+        """→ email (chữ thường) nếu hợp lệ, không thì ném ValueError(lý do)."""
+        parts = (token or "").split(".")
+        if len(parts) != 3:
+            raise ValueError("thiếu JWT Access")
+        try:
+            head = json.loads(b64url(parts[0]))
+            body = json.loads(b64url(parts[1]))
+            sig = b64url(parts[2])
+        except Exception:
+            raise ValueError("JWT hỏng")
+        if head.get("alg") != "RS256":
+            raise ValueError("JWT sai thuật toán")
+        k = self.key(team, head.get("kid"))
+        if not k or not rsa_verify_sha256(k[0], k[1], sig, (parts[0] + "." + parts[1]).encode("ascii")):
+            raise ValueError("chữ ký JWT không hợp lệ")
+        now = time.time()
+        if to_int(body.get("exp"), 0) < now - 30 or to_int(body.get("nbf"), 0) > now + 30:
+            raise ValueError("JWT hết hạn")
+        if body.get("iss") != "https://" + team:
+            raise ValueError("JWT sai iss")
+        auds = body.get("aud") if isinstance(body.get("aud"), list) else [body.get("aud")]
+        if aud not in auds:
+            raise ValueError("JWT sai aud")
+        email = str(body.get("email") or "").strip().lower()
+        if not email or email not in allow:
+            raise ValueError("email không được phép")
+        return email
+
+
+ACCESS = AccessVerifier()
+
+
 # ---------------------------------------------------------------- đọc workspace
 class HQ:
     def __init__(self, root, port=None, claude_dir=None, readonly=False):
@@ -661,6 +768,15 @@ class HQ:
             v = re.sub(r"\s+\(.*$", "", v).rstrip()
             return v if v else default
         return default
+
+    def remote_cfg(self):
+        """(host công khai, [email được phép], aud, đội Access) — thiếu gì thì truy cập từ xa bị chặn."""
+        host = (self.cfg("HQ_PUBLIC_HOST", "") or "").strip().lower()
+        allow = [e for e in re.split(r"[,;\s]+", (self.cfg("HQ_ALLOW_EMAIL", "") or "").lower()) if "@" in e]
+        aud = (self.cfg("HQ_ACCESS_AUD", "") or "").strip()
+        team = (self.cfg("HQ_ACCESS_TEAM", "") or "").strip().lower()
+        team = re.sub(r"^https?://", "", team).rstrip("/")
+        return host, allow, aud, team
 
     def secrets_path(self):
         s = self.cfg("SECRETS", "") or os.path.join(os.path.expanduser("~"), ".izi-company", os.path.basename(self.root), "secrets.env")
@@ -784,6 +900,7 @@ class HQ:
         app = team = None
         options, recommended, rec_text, hint, answer, body = [], None, None, None, None, []
         meanwhile = None   # `Trong lúc chờ: <dự phòng CEO đã cho chạy>` → mục TAY không chặn công ty
+        detail = None      # `Chi tiết: company/hr/REQ-nnn.md` (G7) → mở được qua /api/file?path=
         for ln in b["lines"]:
             s = ln.strip()
             m = re.match(r"^App:\s*(.*?)\s*(?:·\s*Team:\s*(.*))?$", s)
@@ -799,6 +916,12 @@ class HQ:
             body.append(ln)
             if meanwhile is None and s.startswith("Trong lúc chờ:"):
                 meanwhile = s.split(":", 1)[1].strip() or None
+            if detail is None and s.startswith("Chi tiết:"):
+                for tok in re.findall(r"company/[^\s`'\"),;·]+", s):
+                    tok = tok.rstrip(".")
+                    if FILE_PATH_RE.match(tok):
+                        detail = tok
+                        break
             m = re.match(r"^\s*([a-h])\)\s+(.+)", ln)
             if m:
                 options.append({"key": m.group(1), "label": m.group(2).strip()})
@@ -821,7 +944,7 @@ class HQ:
         return {"id": b["id"], "kind": b["id"].split("-")[0], "title": title, "date": date, "app": app, "team": team,
                 "body": "\n".join(body), "options": options, "recommended": recommended, "recommend_text": rec_text,
                 "reply_hint": hint, "answer": answer or None, "ideas": safe(lambda: self.resolve_refs(text, labs), []), "age_s": age,
-                "meanwhile": meanwhile, "nonblocking": bool(meanwhile)}
+                "meanwhile": meanwhile, "nonblocking": bool(meanwhile), "detail": detail}
 
     def inbox(self, now):
         labs = self.labs()
@@ -931,17 +1054,93 @@ class HQ:
                         "ideas": cnt if ideas else {k: 0 for k in cnt}, "top": top})
         return out
 
+    # ----- nhân sự (company/STAFF.md, company/hr/REQ-*.md — docs/hr/SPEC.md §4.1, §4.2, §9)
+    def staff_members(self):
+        """Dòng NV-<nnn> của company/STAFF.md (cột như awk -F'|': $2 Mã … $11 Ghi chú)."""
+        out = []
+        for ln in read_lines(os.path.join(self.C, "STAFF.md"), 512 * 1024):
+            f = ln.split("|")
+            if len(f) < 4:
+                continue
+            f = [x.strip() for x in f]
+            if not re.match(r"^NV-\d+$", f[1]):
+                continue
+            g = lambda i: (f[i] if i < len(f) and f[i] else None)
+            pf = re.match(r"^(\d+)\s*/\s*(\d+)$", g(9) or "")
+            out.append({"id": f[1], "role": g(2), "name": g(3), "plugin": g(4), "hired": g(5), "req": g(6),
+                        "status": g(7), "jobs": to_int(g(8), 0), "pass": int(pf.group(1)) if pf else 0,
+                        "fail": int(pf.group(2)) if pf else 0, "note": g(10)})
+        return out
+
+    def staff_names(self):
+        """vai → Tên (mọi dòng của STAFF.md; dòng đang làm thắng dòng đã nghỉ cùng vai)."""
+        out = {}
+        for m in self.staff_members():
+            r = m["role"] or ""
+            if not STAFF_ROLE_RE.match(r) or r in BASE_KINDS:
+                continue
+            if r not in out or m["status"] in ("thử việc", "chính thức"):
+                out[r] = m["name"] or r
+        return out
+
+    def staff_reqs(self):
+        """REQ chưa kết thúc (mã tăng dần) + 5 REQ kết thúc gần nhất."""
+        opened, ended = [], []
+        for p in glob.glob(os.path.join(self.C, "hr", "REQ-*.md")):
+            m = re.match(r"^(REQ-(\d+))\.md$", os.path.basename(p))
+            if not m or not os.path.isfile(p):
+                continue
+            lines = read_lines(p, 256 * 1024)
+            title = None
+            for ln in lines[:5]:
+                if ln.startswith("# "):
+                    title = re.sub(r"^REQ-\d+\s*", "", ln[2:].strip())
+                    title = re.sub(r"\s+—\s+\d{4}-\d{2}-\d{2}.*$", "", title).strip() or None
+                    break
+
+            def field(k):
+                v = kv_lines(lines, k)
+                if not v:
+                    return None
+                return re.sub(r"\s+\(hoặc:.*$", "", v).strip() or None
+            src = field("Nguồn") or ""
+            app = re.search(r"(?:^|·)\s*App:\s*([^·]+?)\s*(?:·|$)", src)
+            g7 = re.search(r"\bG7:\s*(G7-\d+)", src)
+            st = field("Trạng thái")
+            item = {"id": m.group(1), "title": title, "status": st, "app": app.group(1).strip() if app else None,
+                    "g7": g7.group(1) if g7 else None, "conclusion": field("Kết luận")}
+            key = (mtime(p) or 0, int(m.group(2)))
+            (ended if st and REQ_ENDED_RE.match(st) else opened).append((key, item))
+        opened.sort(key=lambda x: x[0][1])
+        ended.sort(key=lambda x: x[0], reverse=True)
+        return [x[1] for x in opened] + [x[1] for x in ended[:5]]
+
+    def staff(self):
+        return {"members": safe(self.staff_members, []) or [], "reqs": safe(self.staff_reqs, []) or []}
+
+    def job_name_ok(self, j):
+        """Tên việc hợp lệ: loại gốc, hoặc <app>.<vai> với vai có trong company/STAFF.md."""
+        if not isinstance(j, str):
+            return False
+        if JOB_RE.match(j):
+            return True
+        m = STAFF_JOB_RE.match(j)
+        return bool(m and m.group(1) not in BASE_KINDS and m.group(1) in (safe(self.staff_names, {}) or {}))
+
     # ----- việc chạy nền
     @staticmethod
     def team_of(kind):
         """loại việc → (team, thư mục STATE con | vai). Vai izi-company không có STATE riêng: thư mục `.izi-company`
-        (không có STATE.md) để không hiện nhầm STATE của team code — khớp job_state_dir của company.sh."""
+        (không có STATE.md) để không hiện nhầm STATE của team code — khớp job_state_dir của company.sh.
+        Loại ngoài danh sách gốc = vai nhân viên do HR tuyển (company/STAFF.md) → ("izi-staff", vai)."""
         if kind in ("scout", "spec", "review"):
             return "izi-scout", "scout"
         if kind in ("mkt", "mkttick"):
             return "izi-marketing", "mkt"
         if kind in COMPANY_ROLES:
             return "izi-company", kind
+        if kind not in BASE_KINDS and STAFF_ROLE_RE.match(str(kind or "")):
+            return "izi-staff", kind
         return "izi-team", "qa"
 
     def job_file(self, name):
@@ -961,9 +1160,13 @@ class HQ:
         kind = name.rsplit(".", 1)[-1]
         app = name.rsplit(".", 1)[0]
         team, sub = self.team_of(kind)
-        role = sub if team == "izi-company" else None
+        role = sub if team in ("izi-company", "izi-staff") else None
         if role:
             sub = ".izi-company"
+        if team == "izi-staff":
+            role_label = (safe(self.staff_names, {}) or {}).get(kind) or kind
+        else:
+            role_label = COMPANY_ROLES.get(role) if role else None
         wdir = d.get("dir") or ""
         exit_code = end = None
         if pid and pid_alive(pid):
@@ -977,7 +1180,7 @@ class HQ:
         return {"name": name, "app": app, "kind": kind, "team": team, "status": status, "exit": exit_code,
                 "start": start, "end": end, "elapsed_s": elapsed, "pid": pid, "dir": self.rel(wdir) or None,
                 "log": d.get("log") or None, "prompt": d.get("prompt") or None, "sid": d.get("sid") or None,
-                "resumed": d.get("resumed") == "1", "role": role, "role_label": COMPANY_ROLES.get(role) if role else None,
+                "resumed": d.get("resumed") == "1", "role": role, "role_label": role_label,
                 "_absdir": wdir, "_statedir": os.path.join(wdir, sub) if wdir else None,
                 "office": bool(app in slugs and wdir and os.path.isdir(os.path.join(wdir, "qa")))}
 
@@ -1179,6 +1382,7 @@ class HQ:
             "log": safe(self.state_log, []),
             "decisions": safe(self.decisions, []),
             "report": safe(self.report),
+            "staff": safe(self.staff, {"members": [], "reqs": []}),
         }
 
     def state(self):
@@ -1288,6 +1492,19 @@ class HQ:
         rr = os.path.realpath(self.root)
         return p if p.startswith(rr + os.sep) else None
 
+    def safe_file(self, rel):
+        """Đường dẫn tương đối được phép (FILE_PATH_RE) → đường dẫn thật nằm trong company/ (không theo symlink ra ngoài), hoặc None."""
+        if not isinstance(rel, str) or not FILE_PATH_RE.match(rel) or "/../" in "/" + rel + "/" or "/./" in "/" + rel + "/":
+            return None
+        p = os.path.realpath(os.path.join(self.root, rel))
+        cr = os.path.realpath(self.C)
+        hr = os.path.join(cr, "hr")
+        if not (p == os.path.join(cr, "STAFF.md") or p.startswith(hr + os.sep)):
+            return None
+        if not FILE_PATH_RE.match(os.path.relpath(p, os.path.realpath(self.root)).replace(os.sep, "/")):
+            return None
+        return p if os.path.isfile(p) else None
+
     def file_path(self, name, date=None):
         m = {"inbox": "INBOX.md", "decisions": "DECISIONS.md", "state": "STATE.md", "orders": "ORDERS.md"}
         if name == "report":
@@ -1308,11 +1525,12 @@ class HQ:
         except Exception as e:
             return 127, "không chạy được company.sh: %s" % e.__class__.__name__
 
-    def log_action(self, action, summary, rc):
+    def log_action(self, action, summary, rc, who=None):
         try:
             d = os.path.join(self.C, "runs")
             os.makedirs(d, exist_ok=True)
-            line = "%s %s %s rc=%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), action, self.masker.text(short(summary, 120)), rc)
+            line = "%s %s %s rc=%s%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), action, self.masker.text(short(summary, 120)), rc,
+                                          " từ xa: %s" % who if who else "")
             with open(os.path.join(d, "hq-actions.log"), "a", encoding="utf-8") as f:
                 f.write(line)
         except Exception:
@@ -1326,15 +1544,16 @@ def clean_ctrl(s, keep_newline):
     return "".join(ch for ch in s if ch == "\n" or not (ord(ch) < 32 or 127 <= ord(ch) < 160))
 
 
-def validate_action(body):
-    """Thân POST → (action, args cho company.sh, tóm tắt) hoặc ném ValueError(lý do)."""
+def validate_action(body, job_ok=None):
+    """Thân POST → (action, args cho company.sh, tóm tắt) hoặc ném ValueError(lý do).
+    job_ok: hàm kiểm tên việc (mặc định chỉ loại gốc; HQ.job_name_ok nhận thêm vai nhân viên trong STAFF.md)."""
     if not isinstance(body, dict):
         raise ValueError("thân phải là JSON object")
     a = body.get("action")
 
     def job():
         j = body.get("job")
-        if not isinstance(j, str) or not JOB_RE.match(j):
+        if not isinstance(j, str) or not (job_ok(j) if job_ok else JOB_RE.match(j)):
             raise ValueError("job sai")
         return j
 
@@ -1397,9 +1616,36 @@ class Handler(BaseHTTPRequestHandler):
         return self.server.server_address[1]
 
     def _host_ok(self):
-        h = self.headers.get("Host", "")
+        """Cục bộ (127.0.0.1/localhost đúng cổng) → True; Host công khai có JWT Access hợp lệ → True (ghi self.remote).
+        Còn lại → False, lý do ở self.deny_reason."""
+        self.remote = None
+        self.deny_reason = "Host không hợp lệ"
+        h = (self.headers.get("Host", "") or "").strip().lower()
         p = self._port()
-        return h in ("127.0.0.1:%d" % p, "localhost:%d" % p)
+        if h in ("127.0.0.1:%d" % p, "localhost:%d" % p):
+            return True
+        host, allow, aud, team = self.hq.remote_cfg()
+        if not host or h not in (host, host + ":443"):
+            return False
+        if not (allow and aud and team):
+            self.deny_reason = "chưa cấu hình truy cập từ xa (HQ_ALLOW_EMAIL, HQ_ACCESS_AUD, HQ_ACCESS_TEAM)"
+            return False
+        tok = self.headers.get("Cf-Access-Jwt-Assertion", "")
+        if not tok:
+            m = re.search(r"(?:^|;\s*)CF_Authorization=([^;\s]+)", self.headers.get("Cookie", "") or "")
+            tok = m.group(1) if m else ""
+        try:
+            self.remote = ACCESS.verify(tok, team, aud, allow)
+        except ValueError as e:
+            self.deny_reason = "từ xa: %s" % e
+            return False
+        return True
+
+    def _origins(self):
+        p = self._port()
+        if self.remote:
+            return ("https://%s" % self.hq.remote_cfg()[0],)
+        return ("http://127.0.0.1:%d" % p, "http://localhost:%d" % p)
 
     def _send(self, code, body, ctype):
         self.send_response(code)
@@ -1423,16 +1669,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             if not self._host_ok():
-                return self.err(403, "Host không hợp lệ")
+                return self.err(403, self.deny_reason)
             u = urlparse(self.path)
             q = {k: v[-1] for k, v in parse_qs(u.query).items()}
             path = u.path
             if path in ("/", "/index.html"):
                 html = read_text(self.hq.html_path, 8 * 1024 * 1024)
-                html = html.replace("__HQ_TOKEN__", self.hq.token or "") if html is not None else MISSING_HTML
+                html = html.replace("__HQ_TOKEN__", self.hq.token or "").replace("__HQ_REMOTE__", self.remote or "") if html is not None else MISSING_HTML
                 return self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
             if path == "/api/ping":
-                return self.json({"ok": True, "version": VERSION, "name": self.hq.cfg("TÊN", os.path.basename(self.hq.root))})
+                d = {"ok": True, "version": VERSION, "name": self.hq.cfg("TÊN", os.path.basename(self.hq.root))}
+                if self.remote:
+                    d["remote"] = self.remote
+                return self.json(d)
             if path == "/api/state":
                 return self.json(self.hq.state())
             if path == "/api/feed":
@@ -1458,7 +1707,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _job_param(self, q):
         j = q.get("job", "")
-        if j == "tick" or JOB_RE.match(j):
+        if j == "tick" or self.hq.job_name_ok(j):
             return j
         return None
 
@@ -1493,6 +1742,12 @@ class Handler(BaseHTTPRequestHandler):
         return self.json({"job": j, "path": self.hq.rel(p) if p else None, "text": tail_text(p, n) if p else None})
 
     def file(self, q):
+        if "path" in q:
+            rel = q.get("path", "")
+            p = self.hq.safe_file(rel)
+            if not p:
+                return self.err(404, "không có file")
+            return self.json({"name": None, "path": rel, "text": read_text(p)})
         name, date = q.get("name", ""), q.get("date")
         if name not in ("report", "inbox", "decisions", "state", "orders"):
             return self.err(404, "không có file")
@@ -1505,13 +1760,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             if not self._host_ok():
-                return self.err(403, "Host không hợp lệ")
-            p = self._port()
+                return self.err(403, self.deny_reason)
             tok = self.headers.get("X-HQ-Token", "")
             if not self.hq.token or not _secrets.compare_digest(tok.encode("utf-8", "replace"), self.hq.token.encode()):
                 return self.err(403, "thiếu hoặc sai token")
             origin = self.headers.get("Origin")
-            if origin is not None and origin not in ("http://127.0.0.1:%d" % p, "http://localhost:%d" % p):
+            if (origin is not None or self.remote) and origin not in self._origins():
                 return self.err(403, "Origin không hợp lệ")
             if "application/json" not in (self.headers.get("Content-Type") or "").lower():
                 return self.err(403, "Content-Type phải là application/json")
@@ -1523,7 +1777,7 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(n)
             try:
                 body = json.loads(raw.decode("utf-8"))
-                action, args, summary = validate_action(body)
+                action, args, summary = validate_action(body, self.hq.job_name_ok)
             except ValueError as e:
                 return self.err(400, str(e))
             except Exception:
@@ -1537,17 +1791,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def action(self, action, args, summary):
         hq = self.hq
+        if self.remote and action in ("pause", "resume"):
+            args = [args[0], "anh (từ xa)"]
         rc, out = hq.run_cs(args)
         res = {"rc": rc}
         if action == "answer" and rc == 0:
             krc, kout = hq.run_cs(["kick"])
             out = out.rstrip("\n") + "\n" + kout
             res["kick_rc"] = krc
-            hq.log_action("kick", "sau answer " + args[1], krc)
+            hq.log_action("kick", "sau answer " + args[1], krc, self.remote)
         if action == "office":
             m = re.search(r"VĂN PHÒNG:\s*(\S+)", out)
             res["url"] = m.group(1) if m and re.match(r"^https?://", m.group(1)) else None
-        hq.log_action(action, summary, rc)
+        hq.log_action(action, summary, rc, self.remote)
         hq.invalidate()
         res["ok"] = rc == 0
         res["output"] = hq.masker.text(out)[-4000:]

@@ -16,7 +16,19 @@ has() { case "$2" in *"$3"*) ok ;; *) no "$1 — thiếu '$3' trong: $(printf '%
 hasnt() { case "$2" in *"$3"*) no "$1 — không được có '$3'" ;; *) ok ;; esac; }
 
 mkdir -p "$T/home" "$T/bin" "$T/ws"; export HOME="$T/home"
-printf '#!/bin/bash\necho "Permission allow rule (x): y"\necho "fake: $* cwd=$PWD co=$IZI_COMPANY key=${POST_FOR_ME_API_KEY:+set}"\necho "env: j=${IZI_J:-} n=${IZI_NAME:-} s=${IZI_SID:-}"\nsleep "${FAKE_SLEEP:-0}"\nexit "${FAKE_EXIT:-0}"\n' > "$T/bin/claude"; chmod +x "$T/bin/claude"
+# `claude plugin …` (hire, preflight): ghi lệnh vào $FAKE_PLUGIN_LOG, `plugin list` in $FAKE_PLUGIN_LIST,
+# FAKE_PLUGIN_FAIL=<validate|marketplace|list|install|update> làm lệnh đó lỗi — không bao giờ đụng plugin thật của máy
+cat > "$T/bin/claude" <<'FAKE'
+#!/bin/bash
+if [ "$1" = plugin ]; then
+  echo "$* cwd=$PWD" >> "${FAKE_PLUGIN_LOG:-/dev/null}"
+  [ "$2" = list ] && printf '%s\n' "${FAKE_PLUGIN_LIST:-}"
+  [ -n "${FAKE_PLUGIN_FAIL:-}" ] && [ "$2" = "$FAKE_PLUGIN_FAIL" ] && exit 1
+  exit 0
+fi
+FAKE
+printf 'echo "Permission allow rule (x): y"\necho "fake: $* cwd=$PWD co=$IZI_COMPANY key=${POST_FOR_ME_API_KEY:+set}"\necho "env: j=${IZI_J:-} n=${IZI_NAME:-} s=${IZI_SID:-}"\nsleep "${FAKE_SLEEP:-0}"\nexit "${FAKE_EXIT:-0}"\n' >> "$T/bin/claude"; chmod +x "$T/bin/claude"
+export FAKE_PLUGIN_LOG="$T/claude-plugin.log"
 export CLAUDE_BIN="$T/bin/claude"
 # việc xong không tự gọi lượt trong các test khác (test riêng ở mục "lượt do việc xong")
 export IZI_JOB_TICK=0
@@ -438,6 +450,23 @@ has "hq status sau stop" "$(bash "$SH" hq status)" "tắt"
 sleep 30 & other=$!; echo "$other" > "$JJ/hq.pid"
 out=$(bash "$SH" hq stop); has "hq stop: pid lạ" "$out" "Trụ sở vốn đang tắt"
 kill -0 "$other" 2>/dev/null && ok || no "hq stop không được giết tiến trình lạ"; { kill "$other"; wait "$other"; } 2>/dev/null
+# --- Trụ sở từ xa: chưa mở / thiếu tham số / đã mở thì cổng cố định ---
+has "hq tunnel status: chưa mở" "$(bash "$SH" hq tunnel status)" "từ xa: chưa mở"
+out=$(bash "$SH" hq tunnel setup 2>&1); rc=$?; [ $rc = 1 ] && ok || no "hq tunnel setup thiếu host trả 1"; has "hq tunnel setup: dùng" "$out" "dùng: hq tunnel setup"
+out=$(bash "$SH" hq tunnel setup hq.example.test 2>&1); has "hq tunnel setup: cần email" "$out" "cần email được vào Trụ sở"
+printf 'HQ_PUBLIC_HOST: hq.example.test\n' >> company/CONFIG.md
+python3 company/bin/hq.py --port "$HQP" >/dev/null 2>&1 & OCC=$!
+wait_for 5 curl -s -m 1 "http://127.0.0.1:$HQP/api/ping" >/dev/null
+out=$(bash "$SH" hq start); rc=$?; [ $rc = 1 ] && ok || no "đã mở ra mạng: cổng bận thì không nhảy cổng (đang $rc: $out)"
+has "hq status: dòng từ xa" "$(bash "$SH" hq status)" "từ xa: đường hầm"
+{ kill "$OCC"; wait "$OCC"; } 2>/dev/null; OCC=""
+out=$(bash "$SH" hq start); has "đã mở ra mạng: đúng cổng cấu hình" "$out" "TRỤ SỞ: http://127.0.0.1:$HQP/"
+bash "$SH" hq stop >/dev/null
+sed -i.bak '/^HQ_PUBLIC_HOST:/d' company/CONFIG.md
+out=$(bash "$SH" hq tunnel setup hq.example.test a@b.co 2>&1); rc=$?
+case "$(bash "$SH" secret-has CLOUDFLARE_API_TOKEN >/dev/null 2>&1; echo $?)" in *) ;; esac
+has "hq tunnel setup: thiếu khoá Cloudflare" "$out" "thiếu CLOUDFLARE_API_TOKEN"
+[ $rc = 2 ] && ok || no "hq tunnel setup thiếu khoá trả 2 (đang $rc)"
 
 # --- install-cron / uninstall-cron với launchctl giả (không đụng launchd thật) ---
 if [ "$(uname)" = Darwin ]; then
@@ -460,6 +489,9 @@ if [ "$(uname)" = Darwin ]; then
   has "hq stop khi có agent launchd" "$(bash "$SH" hq stop)" "launchd sẽ bật lại; gỡ hẳn: company.sh uninstall-cron"
   out=$(IZI_LAUNCHCTL="$T/bin/launchctl" bash "$SH" uninstall-cron); has "uninstall-cron" "$out" "đã gỡ $label"; has "uninstall-cron: gỡ hq" "$out" "đã gỡ $label.hq"
   [ ! -f "$LA/$label.plist" ] && [ ! -f "$LA/$label.hq.plist" ] && ok || no "uninstall-cron xoá cả hai plist"
+  printf '<plist/>\n' > "$LA/$label.tunnel.plist"
+  out=$(IZI_LAUNCHCTL="$T/bin/launchctl" bash "$SH" uninstall-cron); has "uninstall-cron: gỡ đường hầm" "$out" "đã gỡ $label.tunnel"
+  [ ! -f "$LA/$label.tunnel.plist" ] && ok || no "uninstall-cron xoá plist đường hầm"
   has "uninstall-cron: bootout hq" "$(cat "$T/launchctl.log")" "bootout gui/$(id -u)/$label.hq"
   printf 'HQ: tắt\n' >> company/CONFIG.md
   out=$(IZI_LAUNCHCTL="$T/bin/launchctl" bash "$SH" install-cron 30); has "install-cron: HQ tắt" "$out" "Trụ sở: không cài"
@@ -702,5 +734,257 @@ has "dặn phiên con không dùng osascript" "$(grep -c 'KHÔNG dùng osascript
 has "guard: vẫn chặn Write giá trị khoá vào CLAUDE.md" "$(g '{"tool_name":"Write","tool_input":{"file_path":"/w/apps/x/CLAUDE.md","content":"CLOUDFLARE_API_TOKEN=abcd1234efgh5678"}}')" '"deny"'
 has "guard: vẫn chặn Edit giá trị khoá vào company/" "$(g '{"tool_name":"Edit","tool_input":{"file_path":"/w/company/OPS_LOG.md","old_string":"x","new_string":"REVENUECAT_SECRET_KEY: sk_live_abcdefgh"}}')" '"deny"'
 [ -z "$(g '{"tool_name":"Write","tool_input":{"file_path":"/w/company/OPS_LOG.md","content":"| 2026-12-04 | ops | Post for Me | tạo POST_FOR_ME_API_KEY, lưu bằng secret-set | xong | - |"}}')" ] && ok || no "guard: cho ghi OPS_LOG chỉ có tên biến"
+
+# ================= Nhân sự (HR): docs/hr/SPEC.md §7 =================
+# --- init: company/hr/, STAFF.md, khoá CONFIG §4.6 (thêm khi thiếu, không đụng giá trị đã có) ---
+[ -d company/hr ] && ok || no "init tạo company/hr/"
+has "init: STAFF.md đầu bảng" "$(cat company/STAFF.md)" "| Mã | Vai | Tên | Plugin | Tuyển | REQ | Trạng thái | Việc | Đạt/Trượt | Ghi chú |"
+printf 'STAFF_REPO_URL: https://example.invalid/giu-nguyen.git\n' > "$T/ws2/company/CONFIG.md"
+( cd "$T/ws2" && bash "$T/plug/company.sh" init >/dev/null )
+( cd "$T/ws2" && bash "$T/plug/company.sh" init >/dev/null )
+c2=$(cat "$T/ws2/company/CONFIG.md")
+has "init: giữ STAFF_REPO_URL đã có" "$c2" "STAFF_REPO_URL: https://example.invalid/giu-nguyen.git"
+has "init: thêm HR_TỐI_ĐA_TUẦN" "$c2" "HR_TỐI_ĐA_TUẦN: 2  (số REQ tối đa được đưa lên G7 mỗi tuần)"
+[ "$(grep -c '^STAFF_REPO_URL:' "$T/ws2/company/CONFIG.md")" = 1 ] && [ "$(grep -c '^HR_TỐI_ĐA_TUẦN:' "$T/ws2/company/CONFIG.md")" = 1 ] && ok || no "init lần hai không thêm khoá trùng"
+rm -f "$T/ws2/company/CONFIG.md"; ( cd "$T/ws2" && bash "$T/plug/company.sh" init >/dev/null )
+[ -f "$T/ws2/company/CONFIG.md" ] && no "init không tự tạo CONFIG.md" || ok
+echo '| NV-009 | giu | x | izi-staff | 2026-12-01 | trực tiếp | nghỉ | 0 | 0/0 | |' >> "$T/ws2/company/STAFF.md"
+( cd "$T/ws2" && bash "$T/plug/company.sh" init >/dev/null ); has "init không ghi đè STAFF.md" "$(cat "$T/ws2/company/STAFF.md")" "NV-009 | giu"
+
+# --- staff add/list/kinds/set/result ---
+has "staff list: chưa có" "$(bash "$SH" staff)" "(chưa có nhân viên"
+[ -z "$(bash "$SH" staff kinds)" ] && ok || no "staff kinds rỗng khi chưa có nhân viên"
+out=$(bash "$SH" staff add content-editor "Biên tập nội dung" trực tiếp "N3 geomsu-jlpt"); has "staff add: in" "$out" "ĐÃ THÊM: NV-001 content-editor"
+grep -qF "| NV-001 | content-editor | Biên tập nội dung | izi-staff | $(date +%Y-%m-%d) | trực tiếp | thử việc | 0 | 0/0 | N3 geomsu-jlpt |" company/STAFF.md && ok || no "staff add: dòng đúng §4.1 ($(grep NV-001 company/STAFF.md))"
+out=$(bash "$SH" staff add content-editor "Khác" 2>&1); rc=$?; [ $rc = 1 ] && ok || no "staff add vai đang làm trả 1 (đang $rc)"; has "staff add: trùng vai" "$out" "đã có NV-001"
+out=$(bash "$SH" staff add qa "QA" 2>&1); rc=$?; [ $rc = 1 ] && ok || no "staff add vai trùng loại gốc trả 1"; has "staff add: trùng loại gốc" "$out" "trùng loại việc gốc"
+out=$(bash "$SH" staff add company "x" 2>&1); has "staff add: company bị từ chối" "$out" "trùng loại việc gốc"
+out=$(bash "$SH" staff add Bad_Vai "x" 2>&1); rc=$?; [ $rc = 1 ] && ok || no "staff add vai sai trả 1"; has "staff add: vai sai" "$out" "vai sai"
+out=$(bash "$SH" staff add a "x" 2>&1); has "staff add: vai một ký tự sai" "$out" "vai sai"
+out=$(bash "$SH" staff add translator "Dịch thuật" REQ-002 "ghi | chú"); has "staff add: NV-002" "$out" "ĐÃ THÊM: NV-002 translator"
+grep -qF '| REQ-002 | thử việc | 0 | 0/0 | ghi / chú |' company/STAFF.md && ok || no "staff add: | trong ô thành /"
+out=$(bash "$SH" staff list)
+has "staff list: dòng gọn" "$out" "NV-001 content-editor (Biên tập nội dung) · thử việc · 0 việc · 0/0"
+has "staff list: NV-002" "$out" "NV-002 translator (Dịch thuật) · thử việc · 0 việc · 0/0"
+[ "$(bash "$SH" staff kinds | tr '\n' ' ')" = "content-editor translator " ] && ok || no "staff kinds: mỗi vai một dòng ($(bash "$SH" staff kinds | tr '\n' ' '))"
+out=$(bash "$SH" staff result NV-002 đạt "làm tốt"); has "staff result đạt: chuyển chính thức" "$out" "CHÍNH THỨC: NV-002"
+grep -qF '| NV-002 | translator | Dịch thuật | izi-staff |' company/STAFF.md && grep -qF '| chính thức | 1 | 1/0 | làm tốt |' company/STAFF.md && ok || no "staff result: cột 8–11 ($(grep NV-002 company/STAFF.md))"
+out=$(bash "$SH" staff result NV-001 trượt); hasnt "staff result trượt lần 1: chưa đề xuất" "$out" "ĐỀ XUẤT"
+has "staff result trượt lần 1: dòng mới" "$out" "NV-001 content-editor (Biên tập nội dung) · thử việc · 1 việc · 0/1"
+out=$(bash "$SH" staff result NV-001 trượt); has "staff result trượt lần 2: ĐỀ XUẤT" "$out" "ĐỀ XUẤT: sửa JD hoặc cho nghỉ NV-001"
+has "staff result: ghi chú giữ nguyên khi không truyền" "$(grep NV-001 company/STAFF.md)" "| 2 | 0/2 | N3 geomsu-jlpt |"
+out=$(bash "$SH" staff result NV-002 trượt); hasnt "staff result: chính thức trượt không đề xuất" "$out" "ĐỀ XUẤT"
+out=$(bash "$SH" staff result NV-001 xấu 2>&1); rc=$?; [ $rc = 1 ] && ok || no "staff result kết quả sai trả 1"
+out=$(bash "$SH" staff result NV-099 đạt 2>&1); rc=$?; [ $rc = 1 ] && ok || no "staff result NV lạ trả 1"; has "staff result: NV lạ" "$out" "không có NV-099"
+out=$(bash "$SH" staff set NV-002 tạm nghỉ); has "staff set: in dòng mới" "$out" "NV-002 translator (Dịch thuật) · tạm nghỉ · 2 việc · 1/1"
+out=$(bash "$SH" staff set NV-002 nghỉ việc 2>&1); rc=$?; [ $rc = 1 ] && ok || no "staff set trạng thái sai trả 1"
+[ "$(bash "$SH" staff kinds)" = "content-editor" ] && ok || no "staff kinds: chỉ vai đang làm"
+ls company/.STAFF.md.tmp.* >/dev/null 2>&1 && no "staff không để lại file tạm" || ok
+has "usage: staff, hire" "$(bash "$SH" nope 2>&1)" "company.sh hire REQ-<nnn> [--dry-run]"
+has "usage: staff" "$(bash "$SH" nope 2>&1)" "company.sh staff [list|kinds]"
+
+# --- loại việc động: hr + vai nhân viên đang làm ---
+out=$(FAKE_SLEEP=3 bash "$SH" run demo.content-editor apps/demo "/izi-staff:content-editor thử"); has "run: vai nhân viên đang làm" "$out" "ĐÃ MỞ: demo.content-editor"
+out=$(bash "$SH" live); has "live: việc nhân viên" "$out" "demo.content-editor · đã chạy"
+hasnt "live: việc nhân viên không lấy STATE qa/" "$out" "trạng thái: STATUS"
+out=$(bash "$SH" msg demo.content-editor next "làm 20 mục"); has "msg: việc nhân viên hợp lệ" "$out" "ĐÃ GHI LỜI DẶN"
+wait_for 6 not_alive demo.content-editor
+has "việc nhân viên chạy đúng prompt" "$(cat company/runs/*/demo.content-editor-*.log)" "-p /izi-staff:content-editor thử"
+out=$(bash "$SH" run demo.translator apps/demo x 2>&1); rc=$?; [ $rc = 1 ] && ok || no "run: vai tạm nghỉ trả 1"
+has "run: lỗi liệt kê cả vai nhân viên" "$out" "|brand|hr> hoặc vai nhân viên <app>.<content-editor>"
+bash "$SH" staff set NV-001 nghỉ >/dev/null
+out=$(bash "$SH" run demo.content-editor apps/demo x 2>&1); rc=$?; [ $rc = 1 ] && ok || no "run: vai nghỉ bị từ chối (đang $rc)"; has "run: vai nghỉ" "$out" "tên việc sai"
+out=$(bash "$SH" run company.hr . "/izi-company:hr need \"biên tập N3\" --app demo"); has "run: company.hr" "$out" "ĐÃ MỞ: company.hr"
+[ "$(jf company.hr dir)" = "$T/ws" ] && ok || no "company.hr chạy ở gốc workspace"
+FAKE_SLEEP=3 bash "$SH" run demo.build apps/demo "/izi-team:team" >/dev/null
+out=$(bash "$SH" run demo.hr apps/demo x); has "run: hr không tính việc nặng" "$out" "ĐÃ MỞ: demo.hr"
+wait_for 6 not_alive demo.build; wait_for 5 not_alive company.hr; wait_for 5 not_alive demo.hr
+
+# --- status: khối NHÂN SỰ, REQ mở, handoff STAFF-<vai>.md ---
+bash "$SH" staff set NV-001 thử việc >/dev/null
+mkdir -p company/hr
+printf '# REQ-004 Biên tập nội dung (content-editor) — 2026-12-05\nTrạng thái: chờ G7\nLoại: tuyển mới            (hoặc: sửa NV-001)\nNguồn: H-014 mục 2 · App: need · G7: G7-003\nVai: content-editor\n\n## Lịch sử\n- x\n' > company/hr/REQ-004.md
+printf '# REQ-003 x\nTrạng thái: đã tuyển NV-001\nVai: content-editor\n' > company/hr/REQ-003.md
+printf '# REQ-001 x\nTrạng thái: phỏng vấn\nVai: researcher\nNguồn: H-1\n' > company/hr/REQ-001.md
+out=$(bash "$SH" status)
+has "status: khối NHÂN SỰ" "$out" "== NHÂN SỰ company/STAFF.md"
+has "status: đếm người" "$out" "    1 người: 1 thử việc · 0 chính thức · 1 tạm nghỉ"
+has "status: NV đang làm" "$out" "    NV-001 content-editor (Biên tập nội dung) · thử việc · 2 việc · 0/2"
+hasnt "status: NV tạm nghỉ không liệt kê" "$out" "    NV-002"
+has "status: REQ chờ G7" "$out" "    REQ mở: REQ-004 content-editor chờ G7 (G7-003)"
+has "status: REQ đang phỏng vấn" "$out" "    REQ mở: REQ-001 researcher phỏng vấn"
+hasnt "status: REQ đã kết thúc không in" "$out" "REQ-003"
+st=$(bash "$SH" status --stable)
+has "stable: REQ chờ G7 vẫn in" "$st" "REQ mở: REQ-004 content-editor chờ G7 (G7-003)"
+hasnt "stable: REQ trong tay HR không in" "$st" "REQ-001"
+hasnt "stable: không in số việc" "$st" "2 việc"
+s1=$(bash "$SH" status --stable); bash "$SH" staff result NV-001 trượt >/dev/null; s2=$(bash "$SH" status --stable)
+[ "$s1" = "$s2" ] && ok || no "stable: đổi số việc không làm đổi ảnh chụp"
+printf '# Biên tập nội dung (content-editor) — need\nTrạng thái: vướng QUYẾT\nKết quả: 18/20 mục, 2 mục chờ quyết\nLần cuối: 2026-12-05 10:00 · việc need.content-editor · thử\n\n## Chi tiết\n- Lý do: không phải câu hỏi\n\n## Cần CEO quyết\nLý do: app chưa có đường nhập lô — chọn cách nhập\nPhương án: a) dev thêm script · b) web admin\n' > apps/need/handoff/STAFF-content-editor.md
+out=$(bash "$SH" status)
+has "app_brief: dòng nhân viên" "$out" "    content-editor: vướng QUYẾT · 18/20 mục, 2 mục chờ quyết"
+has "app_brief: nhân viên QUYẾT" "$out" "    content-editor QUYẾT: app chưa có đường nhập lô — chọn cách nhập"
+st=$(bash "$SH" status --stable)
+has "stable: vẫn in nhân viên QUYẾT" "$st" "    content-editor QUYẾT: app chưa có đường nhập lô"
+hasnt "stable: không in Kết quả" "$st" "18/20"
+has "digest: nhân viên QUYẾT" "$(bash "$SH" digest need)" "content-editor QUYẾT: app chưa có đường nhập lô"
+printf '# x\nTrạng thái: xong\nKết quả: 20 mục\n' > apps/need/handoff/STAFF-content-editor.md
+hasnt "nhân viên xong: không QUYẾT" "$(bash "$SH" status)" "content-editor QUYẾT"
+mkdir -p company/hr/out; printf '# x\nTrạng thái: vướng TAY\nKết quả: chờ đăng nhập\n' > company/hr/out/STAFF-translator.md
+has "status: handoff cấp công ty" "$(bash "$SH" status)" "    translator: vướng TAY · chờ đăng nhập"
+rm -rf company/hr/out apps/need/handoff/STAFF-content-editor.md company/hr/REQ-001.md company/hr/REQ-003.md company/hr/REQ-004.md
+
+# --- preflight: izi-staff không chặn ---
+has "preflight: thiếu izi-staff" "$(bash "$SH" preflight)" "thiếu plugin izi-staff: /plugin install izi-staff@izi-company"
+has "preflight: có izi-staff" "$(FAKE_PLUGIN_LIST='izi-staff@izi-company 0.1.0' bash "$SH" preflight)" "✓ izi-staff"
+
+# --- hire: repo bare cục bộ, gh giả, claude giả (không mạng, không GitHub, không plugin thật) ---
+export GIT_CONFIG_NOSYSTEM=1
+SR="$T/staff-origin.git"; git init -q --bare --initial-branch=main "$SR"
+git clone -q "$SR" "$T/seed" 2>/dev/null
+mkdir -p "$T/seed/.claude-plugin" "$T/seed/plugins/izi-staff/.claude-plugin"
+cat > "$T/seed/.claude-plugin/marketplace.json" <<'EOF'
+{
+  "name": "izi-company",
+  "plugins": [
+    {
+      "name": "izi-company",
+      "source": "./plugins/izi-company",
+      "version": "0.3.0",
+      "category": "productivity"
+    },
+    {
+      "name": "izi-staff",
+      "source": "./plugins/izi-staff",
+      "description": "Nhân viên agent",
+      "version": "0.1.0",
+      "category": "productivity"
+    }
+  ]
+}
+EOF
+printf '{\n  "name": "izi-staff",\n  "version": "0.1.0",\n  "description": "Nhân viên agent"\n}\n' > "$T/seed/plugins/izi-staff/.claude-plugin/plugin.json"
+printf '# Nhân viên izi-staff\n\n| Vai | Tên | Tuyển | REQ | Workspace | Mô tả ngắn |\n|---|---|---|---|---|---|\n| content-editor | Biên tập nội dung | 2026-12-05 | trực tiếp | company1 | Biên tập nội dung |\n\nKhông sửa tay.\n' > "$T/seed/plugins/izi-staff/ROSTER.md"
+( cd "$T/seed" && git add -A && git -c user.name=t -c user.email=t@t.invalid commit -qm seed && git push -q origin main ) 2>/dev/null
+# gh giả: pr create in URL; pr merge = đẩy nhánh lên main (fast-forward) để lần chạy sau thấy code đã ở main; nhánh vẫn còn
+cat > "$T/bin/gh" <<'EOF'
+#!/bin/bash
+echo "$*" >> "$FAKE_GH_LOG"
+[ -n "${FAKE_GH_FAIL:-}" ] && [ "$2" = "$FAKE_GH_FAIL" ] && exit 1
+case "$1 $2" in
+  "pr create") echo "https://github.example/o/r/pull/$(( $(grep -c '^pr create' "$FAKE_GH_LOG") + 11 ))" ;;
+  "pr merge") git push -q origin HEAD:main ;;
+  "pr view") exit 1 ;;
+esac
+EOF
+chmod +x "$T/bin/gh"
+export IZI_GH="$T/bin/gh" FAKE_GH_LOG="$T/gh.log" IZI_STAFF_REPO="$T/hr-repo"
+printf 'STAFF_REPO_URL: %s  (repo chứa plugins/izi-staff)\n' "$SR" >> company/CONFIG.md
+# mkreq <nnn> <vai> <trạng thái> <loại> <tools>
+mkreq() {
+  mkdir -p "company/hr/REQ-$1"
+  printf '# REQ-%s Soát chính tả (%s) — 2026-12-05\nTrạng thái: %s\nLoại: %s            (hoặc: sửa NV-001)\nNguồn: H-014 mục 2 · App: demo · G7: G7-%s\nVai: %s\nTên: Soát chính tả\nModel: claude-opus-5-5\nKết luận: ĐỀ XUẤT TUYỂN\n\n## Nhu cầu\nSoát chính tả lô nội dung của demo.\n\n## Lịch sử\n- 2026-12-05 10:20 HR mở REQ\n\n' "$1" "$2" "$3" "$4" "$1" "$2" > "company/hr/REQ-$1.md"
+  printf -- '---\nname: %s\ndescription: Soát chính tả của izi-company — đọc lô nội dung, ghi cờ lỗi. Do skill /izi-staff:%s giao.\ntools: %s\nmodel: claude-opus-5-5\neffort: high\n---\n\n1. Bạn là Soát chính tả của izi-company. KHÔNG hỏi ai.\n' "$2" "$2" "$5" > "company/hr/REQ-$1/agent.md"
+  printf -- '---\nname: %s\ndescription: Soát chính tả — giao agent izi-staff:%s.\n---\n\nIn KẾT QUẢ: …\n' "$2" "$2" > "company/hr/REQ-$1/SKILL.md"
+}
+remote_has() { git --git-dir="$SR" rev-parse -q --verify "refs/heads/$1" >/dev/null; }
+main_ver() { git --git-dir="$SR" show "main:$1" | python3 -c 'import json,sys
+d=json.load(sys.stdin); print(d["version"] if "version" in d else [p["version"] for p in d["plugins"] if p["name"]=="izi-staff"][0])'; }
+mkreq 005 proof-reader "chờ G7" "tuyển mới" "Read, Grep"
+out=$(bash "$SH" hire REQ-005); rc=$?; [ $rc = 3 ] && ok || no "hire REQ chưa duyệt trả 3 (đang $rc)"; has "hire: chưa duyệt" "$out" "CHƯA DUYỆT: REQ-005"
+out=$(bash "$SH" hire REQ-999 2>&1); rc=$?; [ $rc = 1 ] && ok || no "hire REQ không có trả 1"
+mkreq 006 proof-reader duyệt "tuyển mới" "Read, Grep, Agent"
+out=$(bash "$SH" hire REQ-006); rc=$?; [ $rc = 5 ] && ok || no "hire tools có Agent trả 5 (đang $rc: $out)"; has "hire: Agent bị từ chối" "$out" "tools có Agent"
+mkreq 006 proof-reader duyệt "tuyển mới" "Read, mcp__plane__create_issue"
+out=$(bash "$SH" hire REQ-006); rc=$?; [ $rc = 5 ] && ok || no "hire tool ngoài tập trả 5"; has "hire: tool ngoài tập" "$out" "mcp__plane__create_issue"
+mkreq 006 proof-reader duyệt "tuyển mới" "Read"; sed -i.bak 's/^name: .*/name: khac/' company/hr/REQ-006/agent.md
+out=$(bash "$SH" hire REQ-006); rc=$?; [ $rc = 5 ] && ok || no "hire name khác vai trả 5"; has "hire: name khác vai" "$out" "name 'khac' khác vai 'proof-reader'"
+mkreq 006 qa duyệt "tuyển mới" "Read"
+out=$(bash "$SH" hire REQ-006); rc=$?; [ $rc = 5 ] && ok || no "hire vai trùng loại gốc trả 5"
+mkreq 006 content-editor duyệt "tuyển mới" "Read"
+out=$(bash "$SH" hire REQ-006); rc=$?; [ $rc = 5 ] && ok || no "hire tuyển mới vai đã có trả 5 (đang $rc: $out)"
+rm -rf company/hr/REQ-006 company/hr/REQ-006.md
+[ -e "$SR/refs/heads/hr" ] && no "hire bị từ chối không được push" || ok
+[ ! -s "$T/gh.log" ] && ok || no "hire bị từ chối không gọi gh"
+# --dry-run: chuẩn bị nhánh, tăng version, không commit/push/cài
+mkreq 007 proof-reader duyệt "tuyển mới" "Read, Glob, Grep, Bash, Write, mcp__claude-in-chrome__navigate"
+: > "$FAKE_PLUGIN_LOG"
+out=$(bash "$SH" hire REQ-007 --dry-run); rc=$?; [ $rc = 0 ] && ok || no "hire --dry-run trả 0 (đang $rc: $out)"
+has "dry-run: version mới" "$out" "izi-staff 0.1.1"
+has "dry-run: liệt kê file" "$out" "plugins/izi-staff/"
+remote_has hr/REQ-007 && no "dry-run không push" || ok
+[ "$(git -C "$T/hr-repo" rev-parse HEAD)" = "$(git --git-dir="$SR" rev-parse main)" ] && ok || no "dry-run không commit"
+[ ! -s "$T/gh.log" ] && ok || no "dry-run không gọi gh"
+has "dry-run: chạy plugin validate" "$(cat "$FAKE_PLUGIN_LOG")" "plugin validate plugins/izi-staff cwd=$T/hr-repo"
+hasnt "dry-run: không cài" "$(cat "$FAKE_PLUGIN_LOG")" "install"
+has "dry-run: REQ vẫn duyệt" "$(cat company/hr/REQ-007.md)" "Trạng thái: duyệt"
+hasnt "dry-run: chưa ghi STAFF" "$(cat company/STAFF.md)" "proof-reader"
+out=$(FAKE_PLUGIN_FAIL=validate bash "$SH" hire REQ-007); rc=$?; [ $rc = 5 ] && ok || no "hire plugin validate lỗi trả 5 (đang $rc)"
+remote_has hr/REQ-007 && no "validate lỗi không push" || ok
+# trọn vòng
+: > "$FAKE_PLUGIN_LOG"
+out=$(bash "$SH" hire REQ-007); rc=$?; [ $rc = 0 ] && ok || no "hire trọn vòng trả 0 (đang $rc: $out)"
+has "hire: dòng cuối" "$(printf '%s' "$out" | tail -1)" "ĐÃ TUYỂN: NV-003 proof-reader · izi-staff 0.1.1 · PR #12"
+remote_has hr/REQ-007 && ok || no "hire: nhánh hr/REQ-007 có trên remote"
+[ "$(main_ver plugins/izi-staff/.claude-plugin/plugin.json)" = 0.1.1 ] && ok || no "hire: plugin.json lên 0.1.1"
+[ "$(main_ver .claude-plugin/marketplace.json)" = 0.1.1 ] && ok || no "hire: marketplace.json lên 0.1.1"
+has "hire: marketplace giữ thụt lề 2" "$(git --git-dir="$SR" show main:.claude-plugin/marketplace.json)" $'\n      "version": "0.1.1",'
+has "hire: marketplace giữ mục izi-company" "$(git --git-dir="$SR" show main:.claude-plugin/marketplace.json)" '"version": "0.3.0"'
+has "hire: chép agent" "$(git --git-dir="$SR" show main:plugins/izi-staff/agents/proof-reader.md)" "name: proof-reader"
+has "hire: chép skill" "$(git --git-dir="$SR" show main:plugins/izi-staff/skills/proof-reader/SKILL.md)" "name: proof-reader"
+ro=$(git --git-dir="$SR" show main:plugins/izi-staff/ROSTER.md)
+has "hire: ROSTER thêm dòng" "$ro" "| proof-reader | Soát chính tả | $(date +%Y-%m-%d) | REQ-007 | ws | Soát chính tả của izi-company |"
+has "hire: ROSTER giữ dòng cũ" "$ro" "| content-editor | Biên tập nội dung |"
+has "hire: ROSTER giữ chữ sau bảng" "$ro" "Không sửa tay."
+cm=$(git --git-dir="$SR" log -1 --format=%B hr/REQ-007)
+has "hire: commit message" "$cm" "izi-staff 0.1.1: tuyển proof-reader (REQ-007, G7-007)"
+has "hire: commit Co-Authored-By" "$cm" "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+gl=$(cat "$T/gh.log")
+has "hire: gh pr create" "$gl" "pr create --base main --head hr/REQ-007 --title izi-staff 0.1.1: tuyển proof-reader (REQ-007, G7-007) --body"
+has "hire: gh pr merge" "$gl" "pr merge --squash --delete-branch 12"
+pl=$(cat "$FAKE_PLUGIN_LOG")
+has "hire: marketplace update" "$pl" "plugin marketplace update izi-company"
+has "hire: plugin list" "$pl" "plugin list"
+has "hire: chưa có izi-staff thì install" "$pl" "plugin install izi-staff@izi-company"
+has "hire: STAFF có NV mới" "$(grep NV-003 company/STAFF.md)" "| NV-003 | proof-reader | Soát chính tả | izi-staff | $(date +%Y-%m-%d) | REQ-007 | thử việc | 0 | 0/0 | G7-007 · demo |"
+has "hire: REQ đã tuyển" "$(cat company/hr/REQ-007.md)" "Trạng thái: đã tuyển NV-003"
+has "hire: REQ Lịch sử" "$(sed -n '/^## Lịch sử/,$p' company/hr/REQ-007.md)" "hire: izi-staff 0.1.1 · PR #12 · NV-003 proof-reader"
+has "hire: vai mới thành loại việc" "$(bash "$SH" staff kinds)" "proof-reader"
+out=$(bash "$SH" hire REQ-007); rc=$?; [ $rc = 3 ] && ok || no "hire REQ đã tuyển trả 3 (đang $rc)"
+# lỗi cài → 6, code đã trên main; chạy lại không push/PR lại, dùng update khi plugin đã có
+mkreq 008 spell-checker duyệt "tuyển mới" "Read, Grep"
+out=$(FAKE_PLUGIN_FAIL=install bash "$SH" hire REQ-008); rc=$?; [ $rc = 6 ] && ok || no "hire lỗi cài trả 6 (đang $rc: $out)"
+has "hire: LỖI CÀI" "$(printf '%s' "$out" | tail -1)" "LỖI CÀI: claude plugin install izi-staff@izi-company"
+[ "$(main_ver plugins/izi-staff/.claude-plugin/plugin.json)" = 0.1.2 ] && ok || no "hire lỗi cài: code đã trên main 0.1.2"
+has "hire lỗi cài: REQ giữ duyệt" "$(cat company/hr/REQ-008.md)" "Trạng thái: duyệt"
+hasnt "hire lỗi cài: chưa ghi STAFF" "$(cat company/STAFF.md)" "spell-checker"
+n1=$(grep -c '^pr create' "$T/gh.log"); h1=$(git --git-dir="$SR" rev-parse main)
+: > "$FAKE_PLUGIN_LOG"
+out=$(FAKE_PLUGIN_LIST='izi-staff@izi-company 0.1.1' bash "$SH" hire REQ-008 2>&1); rc=$?; [ $rc = 0 ] && ok || no "hire chạy lại sau lỗi cài trả 0 (đang $rc: $out)"
+has "hire chạy lại: báo bỏ qua bước 3–7" "$out" "đã có trên main: spell-checker (REQ-008) izi-staff 0.1.2"
+has "hire chạy lại: dòng cuối" "$(printf '%s' "$out" | tail -1)" "ĐÃ TUYỂN: NV-004 spell-checker · izi-staff 0.1.2 · PR #13"
+[ "$(grep -c '^pr create' "$T/gh.log")" = "$n1" ] && ok || no "hire chạy lại: không mở PR lại"
+[ "$(git --git-dir="$SR" rev-parse main)" = "$h1" ] && ok || no "hire chạy lại: không push lên main lại"
+has "hire chạy lại: plugin đã có thì update" "$(cat "$FAKE_PLUGIN_LOG")" "plugin update izi-staff@izi-company"
+hasnt "hire chạy lại: không install" "$(cat "$FAKE_PLUGIN_LOG")" "plugin install"
+[ "$(grep -c 'spell-checker' company/STAFF.md)" = 1 ] && ok || no "hire chạy lại: STAFF một dòng"
+# lỗi git (merge) → 4, REQ giữ duyệt
+mkreq 009 fact-checker duyệt "tuyển mới" "Read"
+out=$(FAKE_GH_FAIL=merge bash "$SH" hire REQ-009); rc=$?; [ $rc = 4 ] && ok || no "hire lỗi merge trả 4 (đang $rc: $out)"
+has "hire: LỖI GIT" "$(printf '%s' "$out" | tail -1)" "LỖI GIT: gh pr merge"
+has "hire lỗi git: REQ giữ duyệt" "$(cat company/hr/REQ-009.md)" "Trạng thái: duyệt"
+# sửa NV: ghi đè agent, không thêm dòng STAFF
+mkreq 010 proof-reader duyệt "sửa NV-003" "Read, Grep, WebFetch"
+out=$(bash "$SH" hire REQ-010); rc=$?; [ $rc = 0 ] && ok || no "hire sửa trả 0 (đang $rc: $out)"
+has "hire sửa: dòng cuối" "$(printf '%s' "$out" | tail -1)" "ĐÃ SỬA: NV-003 proof-reader · izi-staff "
+has "hire sửa: commit" "$(git --git-dir="$SR" log -1 --format=%B hr/REQ-010)" ": sửa proof-reader (REQ-010, G7-010)"
+has "hire sửa: agent mới trên main" "$(git --git-dir="$SR" show main:plugins/izi-staff/agents/proof-reader.md)" "WebFetch"
+[ "$(grep -c '| proof-reader |' company/STAFF.md)" = 1 ] && ok || no "hire sửa: không thêm dòng STAFF"
+has "hire sửa: ghi chú NV" "$(grep NV-003 company/STAFF.md)" "sửa theo REQ-010"
+[ "$(git --git-dir="$SR" show main:plugins/izi-staff/ROSTER.md | grep -c '| proof-reader |')" = 1 ] && ok || no "hire sửa: ROSTER cập nhật đúng một dòng"
+mkreq 011 proof-reader duyệt "sửa NV-001" "Read"
+out=$(bash "$SH" hire REQ-011); rc=$?; [ $rc = 5 ] && ok || no "hire sửa NV khác vai trả 5 (đang $rc)"
+unset IZI_GH FAKE_GH_LOG IZI_STAFF_REPO GIT_CONFIG_NOSYSTEM
+sed -i.bak '/^STAFF_REPO_URL:/d' company/CONFIG.md
 
 printf 'PASS %d/%d\n' "$PASS" "$((PASS+FAIL))"; [ "$FAIL" = 0 ]

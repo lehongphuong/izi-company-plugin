@@ -21,10 +21,15 @@
 #   company.sh pause [ai] | resume [ai] tạm dừng / cho công ty chạy tiếp
 #   company.sh answer <mã> <trả lời…>   ghi dòng `→ Trả lời:` dưới mục INBOX
 #   company.sh hq start|stop|status|open|url|serve   Trụ sở: trang web theo dõi và điều khiển công ty
+#   company.sh hq tunnel setup [host] [email,…] | status | stop | run   mở Trụ sở ra mạng qua Cloudflare Tunnel + Access
 #   company.sh office <slug>            mở văn phòng pixel của izi-team cho một app
 #   company.sh install-cron [phút] | uninstall-cron
 #   company.sh notify "<nội dung>"      gửi Lark (LARK_WEBHOOK_URL trong file bí mật); không có thì bỏ qua
 #   company.sh ledger [YYYY-MM]         sổ chi tháng (company/LEDGER.md): đã duyệt / đã chi / còn lại so với ngân sách CONFIG
+#   company.sh staff [list|kinds]       nhân sự (company/STAFF.md): danh sách nhân viên / vai đang làm (loại việc <app>.<vai>)
+#   company.sh staff add <vai> "<Tên>" [REQ-nnn|trực tiếp] ["ghi chú"] · staff set NV-nnn <thử việc|chính thức|tạm nghỉ|nghỉ>
+#   company.sh staff result NV-nnn đạt|trượt ["ghi chú"]   ghi kết quả một việc của nhân viên (thử việc đạt → chính thức)
+#   company.sh hire REQ-<nnn> [--dry-run]   HR đưa nhân viên đã duyệt (G7) vào plugin izi-staff: PR + merge, cài lên máy, ghi STAFF.md
 #   company.sh secret-keys | secret-has KEY | secret-get KEY
 #   … | company.sh secret-set KEY       lưu một dòng stdin vào file bí mật (không in giá trị), vd:
 #                                       pbpaste | bash company/bin/company.sh secret-set POST_FOR_ME_API_KEY; pbcopy </dev/null
@@ -134,9 +139,39 @@ new_sid() {
   [ -n "$s" ] || s=$(python3 -c 'import uuid;print(uuid.uuid4())' 2>/dev/null)
   printf '%s' "$s"
 }
-# ops/infra/brand: vai của izi-company (không phải việc nặng); app `company` = việc cấp công ty, chạy ở gốc workspace
-JOB_KINDS='scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand'
+# ops/infra/brand/hr: vai của izi-company (không phải việc nặng); app `company` = việc cấp công ty, chạy ở gốc workspace.
+# Ngoài loại gốc, mỗi vai nhân viên đang làm trong company/STAFF.md (staff_kinds) cũng là một loại việc (không nặng).
+JOB_KINDS='scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand|hr'
 JOB_RE="^[a-z0-9][a-z0-9-]*\\.($JOB_KINDS)\$"
+# tên không được dùng làm vai nhân viên (SPEC HR §2): loại việc gốc + `company`
+STAFF_RESERVED=" scout spec review setup build qa release feedback mkt mkttick ops infra brand hr company "
+STAFF_ACTIVE_RE='^(thử việc|chính thức)$'
+
+# staff_kinds — mỗi Vai có Trạng thái `thử việc|chính thức` trong company/STAFF.md một dòng (cột theo awk -F'|': $2 Mã, $3 Vai, $8 Trạng thái)
+staff_kinds() {
+  [ -f "$C/STAFF.md" ] || return 0
+  awk -F'|' -v re="$STAFF_ACTIVE_RE" '
+    function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+    /^\|/ && NF > 10 { id = trim($2); v = trim($3); s = trim($8)
+      if (id ~ /^NV-[0-9]+$/ && v != "" && s ~ re && !seen[v]++) print v }' "$C/STAFF.md"
+}
+# job_name_ok TÊN — <app>.<loại gốc> hoặc <app>.<vai nhân viên đang làm>
+job_name_ok() {
+  printf '%s' "$1" | grep -qE "$JOB_RE" && return 0
+  printf '%s' "$1" | grep -qE '^[a-z0-9][a-z0-9-]*\.[a-z][a-z0-9-]*$' || return 1
+  staff_kinds | grep -qxF -- "${1##*.}"
+}
+job_name_hint() { # mẫu tên việc cho thông báo lỗi: loại gốc + vai nhân viên đang làm
+  local sk; sk=$(staff_kinds | tr '\n' '|' | sed 's/|$//')
+  printf '<app>.<%s>' "$JOB_KINDS"
+  if [ -n "$sk" ]; then printf ' hoặc vai nhân viên <app>.<%s>' "$sk"; else printf ' (chưa có vai nhân viên nào đang làm trong company/STAFF.md)'; fi
+}
+# staff_vai_ok VAI — vai hợp lệ (SPEC HR §2): ^[a-z][a-z0-9-]{1,30}$, không trùng loại việc gốc; sai thì in lý do, trả 1
+staff_vai_ok() {
+  printf '%s' "$1" | grep -qE '^[a-z][a-z0-9-]{1,30}$' || { echo "vai sai: '$1' (mẫu ^[a-z][a-z0-9-]{1,30}\$)"; return 1; }
+  case "$STAFF_RESERVED" in *" $1 "*) echo "vai '$1' trùng loại việc gốc ($(echo $STAFF_RESERVED | tr ' ' ','))"; return 1 ;; esac
+  return 0
+}
 
 # ---------- trình duyệt riêng của công ty ----------
 # Công ty dùng MỘT profile Chrome riêng (không đụng profile cá nhân): anh đăng nhập mọi tài khoản vào đó một lần,
@@ -191,7 +226,7 @@ cmd_run() {
   fi
   local name="${1:-}" dir="${2:-}"; shift 2 2>/dev/null || die "dùng: run [--resume <sid>] <app>.<việc> <thư mục> <prompt>"
   local prompt="$*" kind heavy=0 n=0 max f flags model sec log pid sid sflag old
-  printf '%s' "$name" | grep -qE "$JOB_RE" || die "tên việc sai: $name (mẫu: <app>.<$JOB_KINDS>)"
+  job_name_ok "$name" || die "tên việc sai: $name (mẫu: $(job_name_hint))"
   [ -n "$prompt" ] || die "thiếu prompt"
   case "$dir" in /*) ;; *) dir="$ROOT/$dir" ;; esac
   [ -d "$dir" ] || die "không có thư mục: $dir"
@@ -456,7 +491,7 @@ cmd_msg() {
   local name="${1:-}" mode="${2:-}" text id n line rc sid
   [ $# -ge 3 ] || die "dùng: msg <việc> <inject|resume|next> <lời nhắn…>"
   shift 2; text="$*"
-  printf '%s' "$name" | grep -qE "$JOB_RE" || die "tên việc sai: $name (mẫu: <app>.<$JOB_KINDS>)"
+  job_name_ok "$name" || die "tên việc sai: $name (mẫu: $(job_name_hint))"
   case "$mode" in inject|resume|next) ;; *) die "chế độ sai: $mode (inject|resume|next)" ;; esac
   [ -n "$(printf '%s' "$text" | tr -d ' \t\r\n')" ] || die "lời nhắn rỗng"
   command -v python3 >/dev/null 2>&1 || die "thiếu python3 — cần để ghi lời nhắn"
@@ -521,7 +556,7 @@ cmd_answer() {
   local id="${1:-}" a rc
   [ $# -ge 2 ] || die "dùng: answer <mã> <trả lời…>"
   shift; a=$(printf '%s' "$*" | tr '\n\r' '  ' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
-  printf '%s' "$id" | grep -qE '^(G1|G4|G5|G6|H)-[0-9]+$' || die "mã sai: $id (mẫu G1-003, H-002…)"
+  printf '%s' "$id" | grep -qE '^(G1|G4|G5|G6|G7|H)-[0-9]+$' || die "mã sai: $id (mẫu G1-003, G7-002, H-002…)"
   [ -n "$a" ] || die "trả lời rỗng"
   [ "$(nchars "$a")" -le 1000 ] || die "trả lời dài quá 1000 ký tự"
   [ -f "$C/INBOX.md" ] || { echo "không có mục $id"; exit 1; }
@@ -604,6 +639,29 @@ app_brief() { # slug idea stage mkt dir
   [ "$STABLE" != 1 ] && [ -f "$dir/handoff/OPS.md" ] && ops_brief "$dir/handoff/OPS.md"
   # infra_brief tự bỏ dòng URL khi --stable, nhưng vẫn in `infra QUYẾT:` để câu hỏi mới gọi được CEO
   [ -f "$dir/handoff/INFRA.md" ] && infra_brief "$dir/handoff/INFRA.md"
+  # nhân viên izi-staff (handoff/STAFF-<vai>.md): `<vai>: <Trạng thái> · <Kết quả>`, và `<vai> QUYẾT:` cả khi --stable
+  local sf
+  for sf in "$dir"/handoff/STAFF-*.md; do [ -f "$sf" ] && staff_handoff_brief "$sf"; done
+  return 0
+}
+
+# handoff_ask FILE — dòng `Lý do:` đầu tiên trong mục `## Cần CEO quyết` (khối câu hỏi của team con), cắt 180 ký tự
+handoff_ask() {
+  awk '/^## /{ f = ($0 ~ /^## Cần CEO quyết/); next }
+       f && /^[ \t>*-]*Lý do:/{ sub(/^[ \t>*-]*Lý do:[ \t]*/, ""); print; exit }' "$1" | cut -c1-180
+}
+
+# staff_handoff_brief FILE — handoff/STAFF-<vai>.md của nhân viên (SPEC HR §4.4):
+#   `    <vai>: <Trạng thái> · <Kết quả>` (--stable: chỉ Trạng thái — Kết quả đổi giữa phiên), và
+#   `    <vai> QUYẾT: <Lý do>` khi có mục `## Cần CEO quyết` (in cả khi --stable, như `infra QUYẾT`)
+staff_handoff_brief() {
+  local f="$1" vai st res ask
+  vai=$(basename "$f" .md); vai=${vai#STAFF-}
+  st=$(kv "$f" "Trạng thái"); res=$(kv "$f" "Kết quả")
+  if [ "$STABLE" = 1 ]; then printf '    %s: %s\n' "$vai" "${st:-?}"
+  else printf '    %s: %s%s\n' "$vai" "${st:-?}" "${res:+ · $res}"; fi
+  ask=$(handoff_ask "$f")
+  [ -n "$ask" ] && printf '    %s QUYẾT: %s\n' "$vai" "$ask"
   return 0
 }
 
@@ -654,8 +712,7 @@ infra_brief() {
     [ -n "$out" ] || out=$(grep -m1 -oE '^API_BASE_URL:[[:space:]]*https?://[^[:space:]|]+' "$1" | sed -E 's/^API_BASE_URL:[[:space:]]*/API /')
     printf '    infra: %s\n' "${out:-(chưa có URL production)}"
   fi
-  ask=$(awk '/^## /{ f = ($0 ~ /^## Cần CEO quyết/); next }
-             f && /^[ \t>*-]*Lý do:/{ sub(/^[ \t>*-]*Lý do:[ \t]*/, ""); print; exit }' "$1" | cut -c1-180)
+  ask=$(handoff_ask "$1")
   [ -n "$ask" ] && printf '    infra QUYẾT: %s\n' "$ask"
   return 0
 }
@@ -708,6 +765,7 @@ cmd_status() {
     [ -f "$ld/mkt/STATE.md" ] && state_brief "$ld/mkt/STATE.md" "thử ý tưởng (mkt t0)"
   done
   brand_brief
+  staff_brief
   apps | while IFS='|' read -r slug idea stage mkt dir; do app_brief "$slug" "$idea" "$stage" "$mkt" "$dir"; done
   return 0
 }
@@ -739,8 +797,9 @@ cmd_digest() {
 # ---------- màn hình theo dõi cho người ----------
 job_state_dir() { # tên việc → thư mục trạng thái của team con (scout/ qa/ mkt/)
   local d; d=$(job_field "$1" dir)
-  # ops/infra/brand (izi-company) không có STATE riêng: trỏ vào thư mục không có STATE.md để không hiện nhầm STATE của team code
-  case "${1##*.}" in scout|spec|review) printf '%s/scout' "$d" ;; mkt|mkttick) printf '%s/mkt' "$d" ;; ops|infra|brand) printf '%s/.izi-company' "$d" ;; *) printf '%s/qa' "$d" ;; esac
+  # ops/infra/brand/hr (izi-company) và mọi vai nhân viên izi-staff không có STATE riêng: trỏ vào thư mục không có
+  # STATE.md để không hiện nhầm STATE của team code (vai nhân viên: mọi loại không phải loại gốc, kể cả khi đã nghỉ)
+  case "${1##*.}" in scout|spec|review) printf '%s/scout' "$d" ;; mkt|mkttick) printf '%s/mkt' "$d" ;; setup|build|qa|release|feedback) printf '%s/qa' "$d" ;; *) printf '%s/.izi-company' "$d" ;; esac
 }
 
 cmd_live() {
@@ -939,9 +998,11 @@ hq_pid() {
   kill -0 "$pid" 2>/dev/null && ps -p "$pid" -o command= 2>/dev/null | grep -qE 'hq\.py|hq serve' && printf '%s' "$pid"
 }
 hq_running() { hq_pid >/dev/null && hq_ping "$(hq_port)"; }
-hq_free_port() { # cổng trống đầu tiên từ $1 (thử tối đa +20)
-  local p="$1" i=0
-  while [ $i -le 20 ]; do
+hq_public() { cfg HQ_PUBLIC_HOST "" | tr 'A-Z' 'a-z'; }
+hq_free_port() { # cổng trống đầu tiên từ $1 (thử tối đa +20); đã mở ra mạng thì đường hầm trỏ cố định → chỉ thử đúng $1
+  local p="$1" i=0 max=20
+  [ -n "$(hq_public)" ] && max=0
+  while [ $i -le $max ]; do
     python3 -c 'import socket,sys
 s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 s.bind(("127.0.0.1", int(sys.argv[1])))' "$((p+i))" 2>/dev/null && { printf '%s' "$((p+i))"; return 0; }
@@ -966,7 +1027,9 @@ hq_kill() { # tắt Trụ sở đang chạy (nếu có); trả 0 khi đã tắt 
   kill -TERM "$pid" 2>/dev/null
   while kill -0 "$pid" 2>/dev/null && [ $i -lt 25 ]; do sleep 0.2; i=$((i+1)); done
   kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null
-  rm -f "$J/hq.pid"; return 0
+  # launchd (KeepAlive) có thể đã bật lại và ghi hq.pid mới: chỉ xoá khi file vẫn là pid vừa tắt
+  [ "$(cat "$J/hq.pid" 2>/dev/null)" = "$pid" ] && rm -f "$J/hq.pid"
+  return 0
 }
 hq_start() { # in dòng `TRỤ SỞ: …` (hợp đồng với skill) hoặc báo không lên
   local p pid i=0
@@ -990,6 +1053,97 @@ hq_start() { # in dòng `TRỤ SỞ: …` (hợp đồng với skill) hoặc bá
   echo "TRỤ SỞ KHÔNG LÊN — xem company/runs/hq.log"; exit 1
 }
 
+# ---------- Trụ sở từ xa: Cloudflare Tunnel (cloudflared) + Access; dựng bằng hq_tunnel.py qua API ----------
+tunnel_name() { printf 'izi-hq-%s' "$(basename "$ROOT" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-' | cut -c1-50)"; }
+tunnel_label() { printf '%s.tunnel' "$(cron_label)"; }
+tunnel_plist_path() { printf '%s/Library/LaunchAgents/%s.plist' "$HOME" "$(tunnel_label)"; }
+cloudflared_bin() {
+  local b; b=$(command -v cloudflared 2>/dev/null) || b=""
+  [ -n "$b" ] || for b in /opt/homebrew/bin/cloudflared /usr/local/bin/cloudflared; do [ -x "$b" ] && break; b=""; done
+  [ -n "$b" ] && printf '%s' "$b"
+}
+tunnel_alive() { # chỉ đường hầm của workspace này (agent launchd theo nhãn riêng); máy khác macOS mới dò tiến trình
+  if [ "$(uname)" = Darwin ]; then "$LAUNCHCTL" print "gui/$(id -u)/$(tunnel_label)" 2>/dev/null | grep -q "state = running"
+  else pgrep -f "cloudflared.*tunnel.*run" >/dev/null 2>&1; fi
+}
+cf_key() { if secret_has CLOUDFLARE_HQ_API_TOKEN; then echo CLOUDFLARE_HQ_API_TOKEN; else echo CLOUDFLARE_API_TOKEN; fi; }
+cf_py() { # hq_tunnel.py với khoá Cloudflare trong môi trường (không qua đối số dòng lệnh); ưu tiên token riêng của Trụ sở
+  [ -f "$C/bin/hq_tunnel.py" ] || { echo "thiếu company/bin/hq_tunnel.py — chạy /company-setup check"; return 2; }
+  CF_API_TOKEN=$(cmd_secret_get "$(cf_key)") CF_ACCOUNT_ID=$(cmd_secret_get CLOUDFLARE_ACCOUNT_ID) \
+    python3 "$C/bin/hq_tunnel.py" "$@"
+}
+tunnel_plist() { # LABEL SELF — cloudflared luôn bật như Trụ sở
+  cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$1</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$2</string><string>hq</string><string>tunnel</string><string>run</string></array>
+  <key>WorkingDirectory</key><string>$ROOT</string>
+  <key>KeepAlive</key><true/>
+  <key>RunAtLoad</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+$(plist_env)
+  <key>StandardOutPath</key><string>$C/runs/tunnel.log</string>
+  <key>StandardErrorPath</key><string>$C/runs/tunnel.log</string>
+</dict></plist>
+EOF
+}
+tunnel_install() { # cài/khởi động lại agent launchd của đường hầm (macOS)
+  local pl; pl=$(tunnel_plist_path)
+  [ "$(uname)" = Darwin ] || { echo "đường hầm: chạy tay bằng bash company/bin/company.sh hq tunnel run (không phải macOS)"; return 0; }
+  mkdir -p "$(dirname "$pl")" "$C/runs"
+  tunnel_plist "$(tunnel_label)" "$C/bin/company.sh" > "$pl"
+  la_load "$(tunnel_label)" "$pl"
+}
+cmd_hq_tunnel() {
+  local sub="${1:-status}" host emails port rc i=0 b
+  case "$sub" in
+    setup)
+      host="${2:-$(hq_public)}"; emails="${3:-$(cfg HQ_ALLOW_EMAIL "")}"
+      [ -n "$host" ] || die "dùng: hq tunnel setup <tên miền, vd hq.izisoft.io> <email,…>"
+      [ -n "$emails" ] || die "cần email được vào Trụ sở: hq tunnel setup $host <email,…>"
+      secret_has "$(cf_key)" || { echo "thiếu CLOUDFLARE_API_TOKEN (hoặc CLOUDFLARE_HQ_API_TOKEN riêng cho Trụ sở) — lưu: pbpaste | bash company/bin/company.sh secret-set CLOUDFLARE_API_TOKEN (quyền: Account › Cloudflare Tunnel Edit, Access: Apps and Policies Edit, Access: Organizations… Read; Zone › DNS Edit)"; exit 2; }
+      secret_has CLOUDFLARE_ACCOUNT_ID || { echo "thiếu CLOUDFLARE_ACCOUNT_ID — lưu bằng secret-set"; exit 2; }
+      b=$(cloudflared_bin) || b=""
+      if [ -z "$b" ]; then
+        command -v brew >/dev/null 2>&1 || { echo "thiếu cloudflared — cài: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"; exit 2; }
+        echo "cài cloudflared (brew)…"; brew install cloudflared >/dev/null 2>&1 || { echo "brew install cloudflared lỗi"; exit 2; }
+      fi
+      port=$(hq_port_cfg)
+      cf_py setup --config "$C/CONFIG.md" --host "$host" --emails "$emails" --port "$port" --name "$(tunnel_name)"; rc=$?
+      [ $rc = 0 ] || exit $rc
+      cf_py token --name "$(tunnel_name)" | cmd_secret_set HQ_TUNNEL_TOKEN >/dev/null || { echo "không lấy được token đường hầm"; exit 4; }
+      decide "anh" "-" "mở Trụ sở ra mạng: https://$host/ (Cloudflare Access: $emails)" "hq tunnel setup"
+      # khởi động lại Trụ sở: nạp hq.py mới (biết xác minh Access) và nghe đúng cổng đường hầm trỏ tới
+      hq_kill >/dev/null && echo "khởi động lại Trụ sở (cổng $port)"
+      if [ -f "$HOME/Library/LaunchAgents/$(cron_label).hq.plist" ]; then
+        while [ $i -lt 40 ] && ! hq_running; do sleep 0.5; i=$((i+1)); done   # launchd tự bật lại
+      fi
+      hq_running || hq_start >/dev/null
+      tunnel_install
+      i=0; while [ $i -lt 30 ] && ! tunnel_alive; do sleep 0.5; i=$((i+1)); done
+      tunnel_alive && echo "đường hầm: đang chạy (log company/runs/tunnel.log)" || echo "đường hầm: CHƯA CHẠY — xem company/runs/tunnel.log"
+      i=0; while [ $i -lt 12 ]; do cf_py check --host "$host" >/dev/null 2>&1 && break; sleep 5; i=$((i+1)); done
+      cf_py check --host "$host"
+      echo "TRỤ SỞ TỪ XA: https://$host/" ;;
+    run) # launchd gọi; chạy tiền cảnh
+      b=$(cloudflared_bin) || die "thiếu cloudflared (brew install cloudflared)"
+      secret_has HQ_TUNNEL_TOKEN || die "thiếu HQ_TUNNEL_TOKEN — chạy hq tunnel setup"
+      TUNNEL_TOKEN=$(cmd_secret_get HQ_TUNNEL_TOKEN) exec "$b" tunnel --no-autoupdate run ;;
+    status)
+      host=$(hq_public)
+      [ -n "$host" ] || { echo "từ xa: chưa mở (hq tunnel setup <tên miền> <email>)"; return 0; }
+      if tunnel_alive; then echo "đường hầm: đang chạy · https://$host/"; else echo "đường hầm: tắt · https://$host/"; fi
+      cf_py check --host "$host" ;;
+    stop)
+      if [ -f "$(tunnel_plist_path)" ]; then "$LAUNCHCTL" bootout "gui/$(id -u)/$(tunnel_label)" 2>/dev/null; rm -f "$(tunnel_plist_path)"; fi
+      [ "$(uname)" = Darwin ] || pkill -f "cloudflared.*tunnel.*run" 2>/dev/null
+      echo "đã tắt đường hầm — Trụ sở chỉ còn xem trên máy (mở lại: hq tunnel setup)" ;;
+    *) die "dùng: hq tunnel setup [tên miền] [email,…] | status | stop | run" ;;
+  esac
+}
+
 cmd_hq() {
   local sub="${1:-status}" p url
   case "$sub" in
@@ -1011,9 +1165,13 @@ cmd_hq() {
       if hq_kill; then echo "đã tắt Trụ sở"; else echo "Trụ sở vốn đang tắt"; fi
       [ -f "$HOME/Library/LaunchAgents/$(cron_label).hq.plist" ] && echo "launchd sẽ bật lại; gỡ hẳn: company.sh uninstall-cron"
       return 0 ;;
-    status) if hq_running; then echo "đang chạy · http://127.0.0.1:$(hq_port)/"; else echo "tắt"; fi ;;
+    status)
+      if hq_running; then echo "đang chạy · http://127.0.0.1:$(hq_port)/"; else echo "tắt"; fi
+      [ -n "$(hq_public)" ] && { if tunnel_alive; then echo "từ xa: https://$(hq_public)/"; else echo "từ xa: đường hầm tắt (https://$(hq_public)/)"; fi; }
+      return 0 ;;
     url) echo "http://127.0.0.1:$(hq_port)/" ;;
-    *) die "dùng: hq start|stop|status|open|url|serve" ;;
+    tunnel) shift; cmd_hq_tunnel "$@" ;;
+    *) die "dùng: hq start|stop|status|open|url|serve|tunnel" ;;
   esac
 }
 
@@ -1103,6 +1261,9 @@ cmd_install_cron() {
       while [ $i -lt 15 ] && ! hq_running; do sleep 0.2; i=$((i+1)); done
       if hq_running; then p=$(hq_port); else p=$(hq_port_cfg); fi
       echo "Trụ sở: http://127.0.0.1:$p/ (luôn bật)"
+      if [ -n "$(hq_public)" ] && secret_has HQ_TUNNEL_TOKEN; then
+        tunnel_install; echo "Trụ sở từ xa: https://$(hq_public)/ (đường hầm luôn bật)"
+      fi
     fi
     echo "gỡ: bash company/bin/company.sh uninstall-cron"
   else
@@ -1121,6 +1282,10 @@ cmd_uninstall_cron() {
   if [ -f "$hqplist" ]; then
     "$LAUNCHCTL" bootout "gui/$(id -u)/$label.hq" 2>/dev/null
     rm -f "$hqplist"; echo "đã gỡ $label.hq (Trụ sở tắt; bật tay: bash company/bin/company.sh hq start)"
+  fi
+  if [ -f "$(tunnel_plist_path)" ]; then
+    "$LAUNCHCTL" bootout "gui/$(id -u)/$(tunnel_label)" 2>/dev/null
+    rm -f "$(tunnel_plist_path)"; echo "đã gỡ $(tunnel_label) (đường hầm Trụ sở từ xa)"
   fi
   return 0
 }
@@ -1221,6 +1386,494 @@ cmd_notify() {
   echo "(không có LARK_WEBHOOK_URL — bỏ qua gửi tin)"
 }
 
+# ---------- Nhân sự (HR): company/STAFF.md, hồ sơ tuyển company/hr/REQ-nnn.md, plugin izi-staff ----------
+# Định dạng: docs/hr/SPEC.md §4 (FORMATS.md chép nguyên). Ghi bảng luôn qua file tạm + mv (python3).
+STAFF_PY_HEAD='# Nhân sự — agent do HR tuyển
+
+Mỗi nhân viên một dòng. `company.sh staff` đọc/ghi; CEO giao việc theo cột Vai. Trạng thái: thử việc | chính thức | tạm nghỉ | nghỉ.
+
+| Mã | Vai | Tên | Plugin | Tuyển | REQ | Trạng thái | Việc | Đạt/Trượt | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+'
+STAFF_REPO_URL_DEFAULT='https://github.com/lehongphuong/izi-company-plugin.git'
+CO_AUTHOR='Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
+
+# staff_rows [--active] — "Mã|Vai|Tên|Trạng thái|Việc|Đạt/Trượt" cho mỗi dòng NV-nnn của STAFF.md
+staff_rows() {
+  [ -f "$C/STAFF.md" ] || return 0
+  awk -F'|' -v act="${1:-}" -v re="$STAFF_ACTIVE_RE" '
+    function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+    /^\|/ && NF > 10 { id = trim($2); if (id !~ /^NV-[0-9]+$/) next
+      s = trim($8); if (act == "--active" && s !~ re) next
+      print id "|" trim($3) "|" trim($4) "|" s "|" trim($9) "|" trim($10) }' "$C/STAFF.md"
+}
+# staff_line_fmt — đọc staff_rows, in `NV-001 content-editor (Biên tập nội dung) · thử việc · 0 việc · 0/0` (thụt $1)
+staff_line_fmt() {
+  local pad="${1:-}" id vai name st jobs pf
+  while IFS='|' read -r id vai name st jobs pf; do
+    printf '%s%s %s (%s) · %s · %s việc · %s\n' "$pad" "$id" "$vai" "$name" "$st" "${jobs:-0}" "${pf:-0/0}"
+  done
+}
+
+# staff_py OP FILE ARG… — sửa STAFF.md (add|set|result|note) bằng python3, ghi file tạm rồi os.replace; lỗi → stderr, mã 1
+staff_py() {
+  command -v python3 >/dev/null 2>&1 || die "thiếu python3 — cần để ghi company/STAFF.md"
+  IZI_TODAY="$TODAY" IZI_STAFF_HEAD="$STAFF_PY_HEAD" python3 - "$@" <<'PY'
+import os, re, sys
+op, path, args = sys.argv[1], sys.argv[2], sys.argv[3:]
+ACTIVE = ("thử việc", "chính thức")
+STATES = ("thử việc", "chính thức", "tạm nghỉ", "nghỉ")
+def die(msg):
+    sys.stderr.write(msg + "\n"); sys.exit(1)
+def cell(x):
+    return re.sub(r"\s+", " ", (x or "").replace("|", "/")).strip()
+def parse(line):
+    s = line.strip()
+    if not s.startswith("|"): return None
+    s = s[1:]
+    if s.endswith("|"): s = s[:-1]
+    c = [x.strip() for x in s.split("|")]
+    if len(c) < 10 or not re.match(r"^NV-[0-9]+$", c[0]): return None
+    return c
+def fmt(c):
+    return "| " + " | ".join(c) + " |"
+def show(c):
+    return "%s %s (%s) · %s · %s việc · %s" % (c[0], c[1], c[2], c[6], c[7] or "0", c[8] or "0/0")
+if os.path.exists(path):
+    text = open(path, encoding="utf-8").read()
+else:
+    text = os.environ["IZI_STAFF_HEAD"]
+lines = text.split("\n")
+trail = lines and lines[-1] == ""
+if trail: lines = lines[:-1]
+rows = [(i, parse(l)) for i, l in enumerate(lines)]
+rows = [(i, c) for i, c in rows if c]
+def find(nv):
+    for i, c in rows:
+        if c[0] == nv: return i, c
+    die("không có %s trong company/STAFF.md" % nv)
+def active_same(vai, skip=None):
+    for i, c in rows:
+        if c[1] == vai and c[6] in ACTIVE and c[0] != skip: return c
+    return None
+out = []
+if op == "add":
+    vai, name, req, note = (args + ["", "", "", ""])[:4]
+    req = cell(req) or "trực tiếp"
+    c = active_same(vai)
+    if c is not None:
+        if os.environ.get("IZI_STAFF_REUSE") == "1" and c[5] == req:
+            print("ĐÃ CÓ: %s %s" % (c[0], vai)); sys.exit(0)
+        die("vai %s đã có %s đang làm (%s) — không thêm dòng thứ hai" % (vai, c[0], c[6]))
+    n = max([int(m) for m in re.findall(r"\bNV-([0-9]+)\b", "\n".join(fmt(c) for _, c in rows))] or [0]) + 1
+    new = ["NV-%03d" % n, vai, cell(name), "izi-staff", os.environ["IZI_TODAY"], req, "thử việc", "0", "0/0", cell(note)]
+    if rows:
+        at = rows[-1][0] + 1
+    else:
+        at = None
+        for i, l in enumerate(lines):
+            if re.match(r"^\|\s*Mã\s*\|", l):
+                at = i + 2 if i + 1 < len(lines) and re.match(r"^\|[-\s|:]+\|?\s*$", lines[i + 1]) else i + 1
+                break
+        if at is None:
+            head = os.environ["IZI_STAFF_HEAD"].rstrip("\n").split("\n")[-2:]
+            if lines and lines[-1].strip(): lines.append("")
+            lines.extend(head); at = len(lines)
+    lines.insert(at, fmt(new))
+    out.append("ĐÃ THÊM: %s %s" % (new[0], vai))
+elif op == "set":
+    nv, st = (args + ["", ""])[:2]
+    if st not in STATES: die("trạng thái sai: '%s' (thử việc|chính thức|tạm nghỉ|nghỉ)" % st)
+    i, c = find(nv)
+    if st in ACTIVE:
+        o = active_same(c[1], skip=nv)
+        if o is not None: die("vai %s đã có %s đang làm — không để hai người cùng vai" % (c[1], o[0]))
+    c[6] = st; lines[i] = fmt(c)
+    out.append(show(c))
+elif op == "result":
+    nv, r, note = (args + ["", "", ""])[:3]
+    if r not in ("đạt", "trượt"): die("kết quả sai: '%s' (đạt|trượt)" % r)
+    i, c = find(nv)
+    jobs = int(c[7]) if c[7].isdigit() else 0
+    m = re.match(r"^\s*([0-9]+)\s*/\s*([0-9]+)\s*$", c[8])
+    p, f = (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+    jobs += 1
+    if r == "đạt": p += 1
+    else: f += 1
+    trial = c[6] == "thử việc"
+    if trial and r == "đạt": c[6] = "chính thức"
+    c[7] = str(jobs); c[8] = "%d/%d" % (p, f)
+    if cell(note): c[9] = cell(note)
+    lines[i] = fmt(c)
+    out.append(show(c))
+    if trial and r == "đạt": out.append("CHÍNH THỨC: %s" % nv)
+    elif trial and f >= 2: out.append("ĐỀ XUẤT: sửa JD hoặc cho nghỉ %s" % nv)
+elif op == "note":
+    nv, note = (args + ["", ""])[:2]
+    i, c = find(nv); c[9] = cell(note); lines[i] = fmt(c)
+    out.append(show(c))
+elif op == "get":
+    nv = args[0] if args else ""
+    i, c = find(nv); print("|".join(c)); sys.exit(0)
+else:
+    die("staff_py: lệnh lạ " + op)
+tmp = os.path.join(os.path.dirname(path) or ".", ".%s.tmp.%d" % (os.path.basename(path), os.getpid()))
+with open(tmp, "w", encoding="utf-8") as fh:
+    fh.write("\n".join(lines) + "\n")
+os.replace(tmp, path)
+print("\n".join(out))
+PY
+}
+
+cmd_staff() {
+  local sub="${1:-list}" n
+  [ $# -gt 0 ] && shift
+  case "$sub" in
+    list)
+      if [ -z "$(staff_rows)" ]; then echo "(chưa có nhân viên — company/STAFF.md)"; return 0; fi
+      staff_rows | staff_line_fmt ;;
+    kinds) staff_kinds ;;
+    add)
+      [ $# -ge 2 ] || die "dùng: staff add <vai> \"<Tên>\" [REQ-nnn|trực tiếp] [\"ghi chú\"]"
+      staff_vai_ok "$1" >&2 || exit 1
+      [ -n "$(printf '%s' "$2" | tr -d ' \t')" ] || die "thiếu Tên của nhân viên"
+      # `trực tiếp` gõ không nháy (như SPEC HR §11) tới đây thành hai đối số
+      if [ "${3:-}" = "trực" ] && [ "${4:-}" = "tiếp" ]; then set -- "$1" "$2" "trực tiếp" "${5:-}"; fi
+      case "${3:-trực tiếp}" in REQ-[0-9]*|"trực tiếp") ;; *) die "REQ sai: $3 (REQ-nnn hoặc trực tiếp)" ;; esac
+      mkdir -p "$C/hr"
+      staff_py add "$C/STAFF.md" "$1" "$2" "${3:-trực tiếp}" "${4:-}" ;;
+    set)
+      [ $# -ge 2 ] || die "dùng: staff set NV-nnn <thử việc|chính thức|tạm nghỉ|nghỉ>"
+      n="$1"; shift
+      staff_py set "$C/STAFF.md" "$n" "$*" ;;
+    result)
+      [ $# -ge 2 ] || die "dùng: staff result NV-nnn đạt|trượt [\"ghi chú\"]"
+      staff_py result "$C/STAFF.md" "$1" "$2" "${3:-}" ;;
+    *) die "dùng: staff [list|kinds|add|set|result]" ;;
+  esac
+}
+
+# req_field FILE KEY — giá trị dòng `KEY:` phần đầu REQ (bỏ chú thích `   (hoặc: …)` ở cuối)
+req_field() { kv "$1" "$2" | sed -E 's/[[:space:]]+\(.*$//; s/[[:space:]]+$//'; }
+req_g7() { kv "$1" "Nguồn" | grep -oE 'G7-[0-9]+' | head -1; }
+req_app() { kv "$1" "Nguồn" | grep -oE 'App:[[:space:]]*[a-z0-9][a-z0-9-]*' | head -1 | sed -E 's/^App:[[:space:]]*//'; }
+req_closed() { case "$1" in "đã tuyển"*|"dùng "*|"không tuyển"*) return 0 ;; esac; return 1; }
+
+# staff_brief — khối `== NHÂN SỰ` của status (khi có STAFF.md hoặc company/hr/): số người, NV đang làm, REQ chưa kết thúc,
+# và handoff cấp công ty company/hr/out/STAFF-<vai>.md. --stable: bỏ số việc/đạt-trượt và REQ đang trong tay HR
+# (mở/phỏng vấn đổi giữa phiên company.hr; việc thoát đã làm đổi ảnh chụp) — chỉ giữ REQ chờ CEO (chờ G7, duyệt).
+staff_brief() {
+  [ -f "$C/STAFF.md" ] || [ -d "$C/hr" ] || return 0
+  local f id st vai g7 trial=0 full=0 pause=0 x
+  echo "== NHÂN SỰ company/STAFF.md"
+  while IFS='|' read -r x x x st x x; do
+    case "$st" in "thử việc") trial=$((trial+1)) ;; "chính thức") full=$((full+1)) ;; "tạm nghỉ") pause=$((pause+1)) ;; esac
+  done <<EOF
+$(staff_rows)
+EOF
+  printf '    %d người: %d thử việc · %d chính thức' $((trial+full)) "$trial" "$full"
+  [ "$pause" -gt 0 ] && printf ' · %d tạm nghỉ' "$pause"
+  printf '\n'
+  if [ "$STABLE" = 1 ]; then
+    staff_rows --active | while IFS='|' read -r id vai x st x x; do printf '    %s %s · %s\n' "$id" "$vai" "$st"; done
+  else
+    staff_rows --active | staff_line_fmt '    '
+  fi
+  for f in "$C"/hr/REQ-*.md; do
+    [ -f "$f" ] || continue
+    st=$(req_field "$f" "Trạng thái"); req_closed "$st" && continue
+    if [ "$STABLE" = 1 ]; then case "$st" in "chờ G7"|"duyệt") ;; *) continue ;; esac; fi
+    vai=$(req_field "$f" "Vai"); g7=$(req_g7 "$f")
+    printf '    REQ mở: %s %s %s%s\n' "$(basename "$f" .md)" "${vai:-(chưa có vai)}" "${st:-?}" "${g7:+ ($g7)}"
+  done
+  for f in "$C"/hr/out/STAFF-*.md; do [ -f "$f" ] && staff_handoff_brief "$f"; done
+  return 0
+}
+
+# ---------- hire: đưa nhân viên đã duyệt (G7) vào plugin izi-staff ----------
+# hire_check_draft AGENT SKILL VAI — luật bản nháp máy kiểm được (SPEC HR §6.3): frontmatter có name = vai, description;
+# agent: tools ⊆ tập cho phép, không Agent/Task; model (nếu có) trong 3 model. In từng lỗi một dòng, sai thì mã 1.
+hire_check_draft() {
+  python3 - "$@" <<'PY'
+import re, sys
+agent, skill, vai = sys.argv[1:4]
+ALLOWED = {"Read", "Glob", "Grep", "Bash", "Write", "Edit", "MultiEdit", "WebFetch", "WebSearch", "Skill"}
+MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}
+errs = []
+def front(path):
+    try:
+        L = open(path, encoding="utf-8").read().split("\n")
+    except OSError as e:
+        errs.append("%s: không đọc được (%s)" % (path, e)); return None
+    if not L or L[0].strip() != "---":
+        errs.append("%s: thiếu frontmatter (--- đầu file)" % path); return None
+    d, key, i = {}, None, 1
+    while i < len(L) and L[i].strip() != "---":
+        l = L[i]; i += 1
+        m = re.match(r"^([A-Za-z][\w-]*):\s*(.*)$", l)
+        if m:
+            key = m.group(1); v = m.group(2).strip()
+            d[key] = [] if v in ("", ">", "|", ">-", "|-", ">+", "|+") else [v]
+        elif key and (l.startswith(" ") or l.startswith("\t") or l.startswith("-")) and l.strip():
+            d[key].append(l.strip())
+    if i >= len(L):
+        errs.append("%s: frontmatter không có --- đóng" % path)
+    return d
+def text(d, k):
+    return " ".join(d.get(k, [])).strip().strip("'\"").strip()
+for path, kind in ((agent, "agent"), (skill, "skill")):
+    d = front(path)
+    if d is None: continue
+    n = text(d, "name")
+    if n != vai: errs.append("%s: name '%s' khác vai '%s'" % (path, n, vai))
+    if not text(d, "description"): errs.append("%s: thiếu description" % path)
+    if kind != "agent": continue
+    raw = " ".join(d.get("tools", []))
+    if not raw.strip(): errs.append("%s: thiếu tools" % path)
+    for t in re.split(r"[,\s]+", raw.replace("[", " ").replace("]", " ").replace("- ", " ")):
+        t = t.strip().strip("'\"")
+        if not t: continue
+        base = t.split("(", 1)[0]
+        if base in ("Agent", "Task"): errs.append("%s: tools có %s (nhân viên không được giao agent khác)" % (path, base))
+        elif base not in ALLOWED and not base.startswith("mcp__claude-in-chrome__"):
+            errs.append("%s: tools có '%s' ngoài tập cho phép" % (path, t))
+    m = text(d, "model")
+    if m and m not in MODELS: errs.append("%s: model '%s' không thuộc %s" % (path, m, ", ".join(sorted(MODELS))))
+for e in errs: print(e)
+sys.exit(1 if errs else 0)
+PY
+}
+
+# hire_repo_update REPO VAI TÊN REQ WORKSPACE LOẠI — ROSTER.md (thêm/cập nhật dòng vai) + tăng patch izi-staff ở plugin.json
+# và marketplace.json (json, thụt lề 2). In version mới.
+hire_repo_update() {
+  IZI_TODAY="$TODAY" python3 - "$@" <<'PY'
+import json, os, re, sys
+repo, vai, name, req, ws, kind = sys.argv[1:7]
+pdir = os.path.join(repo, "plugins", "izi-staff")
+def cell(x): return re.sub(r"\s+", " ", (x or "").replace("|", "/")).strip()
+def save(path, data):
+    tmp = path + ".tmp.%d" % os.getpid()
+    with open(tmp, "w", encoding="utf-8") as fh: fh.write(data)
+    os.replace(tmp, path)
+# mô tả ngắn: câu đầu description của agent
+desc = ""
+L = open(os.path.join(pdir, "agents", vai + ".md"), encoding="utf-8").read().split("\n")
+if L and L[0].strip() == "---":
+    buf, on = [], False
+    for l in L[1:]:
+        if l.strip() == "---": break
+        m = re.match(r"^([A-Za-z][\w-]*):\s*(.*)$", l)
+        if m: on = m.group(1) == "description"; v = m.group(2).strip()
+        if m and on and v not in (">", "|", ">-", "|-"): buf.append(v)
+        elif not m and on and l.strip(): buf.append(l.strip())
+    desc = " ".join(buf).strip().strip("'\"")
+short = re.split(r"(?<=[.!?])\s|\s—\s", desc, 1)[0].strip()
+if len(short) > 120: short = short[:117].rstrip() + "…"
+# ROSTER.md
+rp = os.path.join(pdir, "ROSTER.md")
+HEAD = ["| Vai | Tên | Tuyển | REQ | Workspace | Mô tả ngắn |", "|---|---|---|---|---|---|"]
+lines = open(rp, encoding="utf-8").read().rstrip("\n").split("\n") if os.path.exists(rp) else ["# Nhân viên izi-staff", ""] + HEAD
+def parse(l):
+    s = l.strip()
+    if not s.startswith("|"): return None
+    s = s[1:]
+    if s.endswith("|"): s = s[:-1]
+    c = [x.strip() for x in s.split("|")]
+    return c if len(c) >= 6 else None
+hi = next((i for i, l in enumerate(lines) if re.match(r"^\|\s*Vai\s*\|", l)), None)
+if hi is None:
+    if lines and lines[-1].strip(): lines.append("")
+    lines.extend(HEAD); hi = len(lines) - 2
+row_i, last = None, hi + 1
+for i in range(hi + 2, len(lines)):
+    c = parse(lines[i])
+    if c is None: break
+    last = i
+    if c[0] == vai: row_i = i
+hired = os.environ["IZI_TODAY"]
+if row_i is not None and kind != "tuyển mới":
+    old = parse(lines[row_i]); hired = old[2] or hired
+row = "| " + " | ".join([vai, cell(name), hired, req, cell(ws), cell(short)]) + " |"
+if row_i is not None: lines[row_i] = row
+else: lines.insert(last + 1, row)
+save(rp, "\n".join(lines) + "\n")
+# version
+pj = os.path.join(pdir, ".claude-plugin", "plugin.json")
+p = json.load(open(pj, encoding="utf-8"))
+v = str(p.get("version", "0.1.0"))
+m = re.match(r"^(\d+)\.(\d+)\.(\d+)", v)
+nv = "%s.%s.%d" % (m.group(1), m.group(2), int(m.group(3)) + 1) if m else "0.1.0"
+p["version"] = nv
+save(pj, json.dumps(p, indent=2, ensure_ascii=False) + "\n")
+mj = os.path.join(repo, ".claude-plugin", "marketplace.json")
+mk = json.load(open(mj, encoding="utf-8"))
+ent = next((e for e in mk.setdefault("plugins", []) if e.get("name") == "izi-staff"), None)
+if ent is None:
+    ent = {"name": "izi-staff", "source": "./plugins/izi-staff", "description": p.get("description", "Nhân viên agent do HR của izi-company tuyển"), "version": nv, "category": "productivity"}
+    mk["plugins"].append(ent)
+ent["version"] = nv
+save(mj, json.dumps(mk, indent=2, ensure_ascii=False) + "\n")
+print(nv)
+PY
+}
+
+# req_update FILE "trạng thái mới" "dòng lịch sử" — đổi dòng `Trạng thái:` đầu tiên, thêm dòng vào cuối mục `## Lịch sử`
+req_update() {
+  python3 - "$@" <<'PY'
+import os, re, sys
+path, st, hist = sys.argv[1:4]
+L = open(path, encoding="utf-8").read().rstrip("\n").split("\n")
+done = False
+for i, l in enumerate(L):
+    if l.startswith("## "): break
+    if re.match(r"^Trạng thái:", l): L[i] = "Trạng thái: " + st; done = True; break
+if not done:
+    L.insert(1 if L else 0, "Trạng thái: " + st)
+h = next((i for i, l in enumerate(L) if re.match(r"^## Lịch sử", l)), None)
+if h is None:
+    L += ["", "## Lịch sử", hist]
+else:
+    end = next((i for i in range(h + 1, len(L)) if L[i].startswith("## ")), len(L))
+    at = h + 1
+    for i in range(h + 1, end):
+        if L[i].strip(): at = i + 1
+    L.insert(at, hist)
+tmp = path + ".tmp.%d" % os.getpid()
+open(tmp, "w", encoding="utf-8").write("\n".join(L) + "\n")
+os.replace(tmp, path)
+PY
+}
+
+hire_git_fail() { echo "LỖI GIT: $1"; exit 4; }
+hire_bad() { echo "BẢN NHÁP SAI: $1"; exit 5; }
+
+# cmd_hire REQ-nnn [--dry-run] — SPEC HR §7.3. Mã thoát: 3 chưa duyệt · 4 lỗi git/PR · 5 vai/bản nháp sai · 6 lỗi cài trên máy.
+# Repo riêng của HR: $HOME/.izi-company/<workspace>/staff-repo (IZI_STAFF_REPO thay được); không đụng bản làm việc nào khác.
+# IZI_GH thay `gh` (test). Chạy lại sau lỗi cài: ROSTER.md trên origin/main đã có dòng vai + REQ này và bản nháp giống hệt
+# file trên main → bỏ qua bước 3–7 (không commit/push/PR lại), chỉ cài và ghi sổ.
+cmd_hire() {
+  local req="${1:-}" dry=0 f d st vai name kind g7 app nv="" fix="" repo url gh ver="" pr="" prurl msg body skip=0 rr out x
+  [ "${2:-}" = "--dry-run" ] && dry=1
+  printf '%s' "$req" | grep -qE '^REQ-[0-9]+$' || die "dùng: hire REQ-<nnn> [--dry-run]"
+  f="$C/hr/$req.md"; d="$C/hr/$req"
+  [ -f "$f" ] || die "không có company/hr/$req.md"
+  command -v python3 >/dev/null 2>&1 || die "thiếu python3 — hire cần python3"
+  # 1. REQ
+  st=$(req_field "$f" "Trạng thái")
+  [ "$st" = "duyệt" ] || { echo "CHƯA DUYỆT: $req đang '${st:-?}' (cần 'duyệt' — anh trả lời G7 trước)"; exit 3; }
+  vai=$(req_field "$f" "Vai"); name=$(req_field "$f" "Tên"); kind=$(req_field "$f" "Loại")
+  g7=$(req_g7 "$f"); app=$(req_app "$f")
+  # 2. vai + bản nháp
+  out=$(staff_vai_ok "$vai") || hire_bad "$out"
+  [ -n "$name" ] || hire_bad "REQ thiếu dòng Tên:"
+  case "$kind" in
+    "tuyển mới") ;;
+    "sửa NV-"[0-9]*)
+      fix=$(printf '%s' "$kind" | grep -oE 'NV-[0-9]+' | head -1)
+      x=$(staff_py get "$C/STAFF.md" "$fix" 2>&1) || hire_bad "$x"
+      [ "$(printf '%s' "$x" | cut -d'|' -f2)" = "$vai" ] || hire_bad "$fix không phải vai $vai (Loại: $kind)" ;;
+    *) hire_bad "Loại sai: '$kind' (tuyển mới | sửa NV-nnn)" ;;
+  esac
+  [ -f "$d/agent.md" ] || hire_bad "thiếu company/hr/$req/agent.md"
+  [ -f "$d/SKILL.md" ] || hire_bad "thiếu company/hr/$req/SKILL.md"
+  out=$(hire_check_draft "$d/agent.md" "$d/SKILL.md" "$vai") || hire_bad "$(printf '%s' "$out" | sed "s#$C/##g" | tr '\n' ';' | sed 's/;$//; s/;/ · /g')"
+  if [ "$kind" = "tuyển mới" ]; then
+    x=$(staff_rows --active | awk -F'|' -v v="$vai" '$2 == v { print $1; exit }')
+    if [ -n "$x" ] && ! awk -F'|' -v v="$vai" -v r="$req" 'NF > 10 { a=$3; b=$7; gsub(/^[ \t]+|[ \t]+$/,"",a); gsub(/^[ \t]+|[ \t]+$/,"",b); if (a==v && b==r) f=1 } END { exit !f }' "$C/STAFF.md"; then
+      hire_bad "vai $vai đã có $x đang làm trong company/STAFF.md (tuyển mới)"
+    fi
+  fi
+  # 3. repo riêng của HR
+  repo="${IZI_STAFF_REPO:-$HOME/.izi-company/$(basename "$ROOT")/staff-repo}"
+  url=$(cfg STAFF_REPO_URL "$STAFF_REPO_URL_DEFAULT")
+  gh="${IZI_GH:-gh}"
+  if [ ! -d "$repo/.git" ]; then
+    mkdir -p "$(dirname "$repo")"
+    git clone -q "$url" "$repo" >&2 || hire_git_fail "clone $url"
+  else
+    git -C "$repo" fetch -q origin >&2 || hire_git_fail "fetch origin"
+  fi
+  git -C "$repo" rev-parse -q --verify origin/main >/dev/null || hire_git_fail "không có origin/main"
+  rr=$(git -C "$repo" show origin/main:plugins/izi-staff/ROSTER.md 2>/dev/null |
+       awk -F'|' -v v="$vai" '{ a=$2; b=$5; gsub(/^[ \t]+|[ \t]+$/,"",a); gsub(/^[ \t]+|[ \t]+$/,"",b); if (a==v) { print b; exit } }')
+  if [ "$rr" = "$req" ] &&
+     git -C "$repo" show "origin/main:plugins/izi-staff/agents/$vai.md" 2>/dev/null | cmp -s - "$d/agent.md" &&
+     git -C "$repo" show "origin/main:plugins/izi-staff/skills/$vai/SKILL.md" 2>/dev/null | cmp -s - "$d/SKILL.md"; then
+    skip=1
+    ver=$(git -C "$repo" show origin/main:plugins/izi-staff/.claude-plugin/plugin.json 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("version",""))' 2>/dev/null)
+    pr=$(grep -m1 '^pr=' "$d/.hire" 2>/dev/null | cut -d= -f2)
+    echo "đã có trên main: $vai ($req) izi-staff ${ver:-?} — bỏ qua commit/push/PR, chỉ cài và ghi sổ" >&2
+  elif [ -n "$rr" ] && [ "$kind" = "tuyển mới" ]; then
+    hire_bad "vai $vai đã có trong plugins/izi-staff/ROSTER.md ($rr) — tuyển mới không ghi đè (dùng Loại: sửa NV-nnn)"
+  fi
+  if [ "$skip" = 0 ]; then
+    git -C "$repo" checkout -q -f -B "hr/$req" origin/main >&2 || hire_git_fail "checkout hr/$req"
+    git -C "$repo" clean -q -fd >&2 || hire_git_fail "clean"
+    [ -f "$repo/plugins/izi-staff/.claude-plugin/plugin.json" ] || hire_git_fail "repo không có plugins/izi-staff/.claude-plugin/plugin.json"
+    [ -f "$repo/.claude-plugin/marketplace.json" ] || hire_git_fail "repo không có .claude-plugin/marketplace.json"
+    # 4. chép bản nháp, ROSTER, version
+    mkdir -p "$repo/plugins/izi-staff/agents" "$repo/plugins/izi-staff/skills/$vai"
+    cp "$d/agent.md" "$repo/plugins/izi-staff/agents/$vai.md" && cp "$d/SKILL.md" "$repo/plugins/izi-staff/skills/$vai/SKILL.md" || hire_git_fail "chép bản nháp"
+    ver=$(hire_repo_update "$repo" "$vai" "$name" "$req" "$(basename "$ROOT")" "$kind") || hire_git_fail "cập nhật ROSTER/version"
+    # 5. claude plugin validate (có lệnh thì chạy)
+    if command -v "$CLAUDE_BIN" >/dev/null 2>&1; then
+      ( cd "$repo" && "$CLAUDE_BIN" plugin validate plugins/izi-staff ) >&2 || hire_bad "claude plugin validate plugins/izi-staff lỗi"
+    fi
+    # 6. dry-run: in thay đổi, dừng
+    if [ "$dry" = 1 ]; then
+      echo "THỬ (--dry-run) $req: izi-staff $ver · chưa commit/push/cài · bản làm việc $repo"
+      git -C "$repo" status --short | sed 's/^/  /'
+      return 0
+    fi
+    # 7. commit, push, PR, squash merge
+    if [ "$kind" = "tuyển mới" ]; then msg="izi-staff $ver: tuyển $vai ($req${g7:+, $g7})"; else msg="izi-staff $ver: sửa $vai ($req${g7:+, $g7})"; fi
+    git -C "$repo" add -A plugins/izi-staff .claude-plugin/marketplace.json >&2 || hire_git_fail "add"
+    if git -C "$repo" config user.email >/dev/null 2>&1; then set --; else set -- -c user.name="izi-company HR" -c user.email="hr@izi-company.invalid"; fi
+    git -C "$repo" "$@" commit -q -m "$msg" -m "$CO_AUTHOR" >&2 || hire_git_fail "commit"
+    git -C "$repo" push -q -f -u origin "hr/$req" >&2 || hire_git_fail "push hr/$req"
+    body="Nhân viên mới do bộ phận Nhân sự (HR) của izi-company tuyển — workspace $(basename "$ROOT").
+
+- REQ: company/hr/$req.md · Loại: $kind${g7:+ · G7: $g7}${app:+ · App: $app}
+- Vai: $vai — $name
+- File: plugins/izi-staff/agents/$vai.md, plugins/izi-staff/skills/$vai/SKILL.md, plugins/izi-staff/ROSTER.md
+- Version: izi-staff $ver (plugin.json + marketplace.json)
+
+$(awk '/^## Nhu cầu/{f=1;next} /^## /{f=0} f && NF' "$f" | head -6)
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    prurl=$(cd "$repo" && "$gh" pr create --base main --head "hr/$req" --title "$msg" --body "$body" | grep -oE 'https?://[^[:space:]]+/pull/[0-9]+' | tail -1)
+    # PR đã mở từ lần chạy trước (push xong nhưng merge lỗi) → lấy lại PR đó
+    [ -n "$prurl" ] || prurl=$(cd "$repo" && "$gh" pr view "hr/$req" --json url --jq .url 2>/dev/null | grep -oE 'https?://[^[:space:]]+/pull/[0-9]+' | tail -1)
+    [ -n "$prurl" ] || hire_git_fail "gh pr create"
+    pr=${prurl##*/}
+    ( cd "$repo" && "$gh" pr merge --squash --delete-branch "$pr" ) >&2 || hire_git_fail "gh pr merge #$pr"
+    { echo "ver=$ver"; echo "pr=$pr"; echo "url=$prurl"; echo "at=$(date '+%Y-%m-%d %H:%M')"; } | write_atomic "$d/.hire"
+  elif [ "$dry" = 1 ]; then
+    echo "THỬ (--dry-run) $req: đã có trên main (izi-staff ${ver:-?}) — chỉ còn cài và ghi sổ"
+    return 0
+  fi
+  # 8. cập nhật máy
+  "$CLAUDE_BIN" plugin marketplace update izi-company >&2 || { echo "LỖI CÀI: claude plugin marketplace update izi-company"; exit 6; }
+  if "$CLAUDE_BIN" plugin list 2>/dev/null | grep -q 'izi-staff'; then
+    "$CLAUDE_BIN" plugin update izi-staff@izi-company >&2 || { echo "LỖI CÀI: claude plugin update izi-staff@izi-company"; exit 6; }
+  else
+    "$CLAUDE_BIN" plugin install izi-staff@izi-company >&2 || { echo "LỖI CÀI: claude plugin install izi-staff@izi-company"; exit 6; }
+  fi
+  # 9. ghi sổ
+  if [ -n "$fix" ]; then
+    staff_py note "$C/STAFF.md" "$fix" "sửa theo $req — izi-staff ${ver:-?}" >/dev/null || die "không ghi được company/STAFF.md"
+    nv="$fix"
+  else
+    x=$(IZI_STAFF_REUSE=1 staff_py add "$C/STAFF.md" "$vai" "$name" "$req" "$(printf '%s' "${g7:-}${g7:+${app:+ · }}${app:-}")") || die "không ghi được company/STAFF.md"
+    nv=$(printf '%s' "$x" | grep -oE 'NV-[0-9]+' | head -1)
+  fi
+  req_update "$f" "đã tuyển $nv" "- $(date '+%Y-%m-%d %H:%M') hire: izi-staff ${ver:-?}${pr:+ · PR #$pr} · $nv $vai" || die "không ghi được $req.md"
+  if [ -n "$pr" ]; then pr="#$pr"; else pr="(đã merge từ lần trước)"; fi
+  if [ -n "$fix" ]; then printf 'ĐÃ SỬA: %s %s · izi-staff %s · PR %s\n' "$nv" "$vai" "${ver:-?}" "$pr"
+  else printf 'ĐÃ TUYỂN: %s %s · izi-staff %s · PR %s\n' "$nv" "$vai" "${ver:-?}" "$pr"; fi
+}
+
 # ---------- preflight ----------
 chk() { # nhãn lệnh "thiếu thì sao"
   if command -v "$2" >/dev/null 2>&1; then printf '✓ %s\n' "$1"; else printf '✗ %s — %s\n' "$1" "$3"; fi
@@ -1251,6 +1904,9 @@ cmd_preflight() {
   for p in izi-scout izi-team izi-marketing izi-company; do
     if printf '%s' "$pl" | grep -q "$p" || ls -d "$HOME"/.claude/plugins/cache/*/"$p" >/dev/null 2>&1; then echo "✓ $p"; else echo "✗ $p — chưa cài"; fi
   done
+  # izi-staff (nhân viên do HR tuyển): thiếu không chặn — `hire` tự cài khi tuyển người đầu tiên
+  if printf '%s' "$pl" | grep -q "izi-staff" || ls -d "$HOME"/.claude/plugins/cache/*/izi-staff >/dev/null 2>&1; then echo "✓ izi-staff"
+  else echo "✗ thiếu plugin izi-staff: /plugin install izi-staff@izi-company (không chặn — HR cài khi tuyển)"; fi
   echo "## Tài khoản và khoá ($(secrets_path))"
   local s; s=$(secrets_path)
   if [ -f "$s" ]; then
@@ -1308,12 +1964,19 @@ cmd_init() {
   if [ "$0" -ef "$C/bin/company.sh" ]; then :; else cp "$0" "$C/bin/.company.sh.new" 2>/dev/null && chmod +x "$C/bin/.company.sh.new" && mv -f "$C/bin/.company.sh.new" "$C/bin/company.sh"; fi
   # Trụ sở: hq.py + hq.html nằm cạnh script nguồn (thư mục plugin); boss-msg.sh không chép (hook chạy từ plugin)
   local src f; src=$(dirname "$SELF")
-  for f in hq.py hq.html; do
+  for f in hq.py hq.html hq_tunnel.py; do
     [ -f "$src/$f" ] || continue
     [ "$src/$f" -ef "$C/bin/$f" ] && continue
     cp "$src/$f" "$C/bin/.$f.new" 2>/dev/null && mv -f "$C/bin/.$f.new" "$C/bin/$f"
   done
   orders_init
+  # Nhân sự (HR): hồ sơ tuyển company/hr/, danh sách nhân viên STAFF.md; khoá CONFIG mới chỉ thêm khi thiếu (không đụng giá trị đã có)
+  mkdir -p "$C/hr"
+  [ -f "$C/STAFF.md" ] || printf '%s' "$STAFF_PY_HEAD" > "$C/STAFF.md"
+  if [ -f "$C/CONFIG.md" ]; then
+    grep -q '^STAFF_REPO_URL:' "$C/CONFIG.md" || append_line "$C/CONFIG.md" "STAFF_REPO_URL: $STAFF_REPO_URL_DEFAULT  (repo chứa plugins/izi-staff; HR push vào đây)"
+    grep -q '^HR_TỐI_ĐA_TUẦN:' "$C/CONFIG.md" || append_line "$C/CONFIG.md" "HR_TỐI_ĐA_TUẦN: 2  (số REQ tối đa được đưa lên G7 mỗi tuần)"
+  fi
   [ -f "$C/STATE.md" ] || printf 'STATUS: PAUSED\nBẮT ĐẦU: %s\nLượt gần nhất: (chưa chạy)\n\n## Việc kế tiếp\n- chạy /company-setup cho xong rồi gõ /company\n\n## Nhật ký\n' "$TODAY" > "$C/STATE.md"
   [ -f "$C/PORTFOLIO.md" ] || printf '# Danh mục app\n\n| App | IDEA | Giai đoạn | Marketing | Thư mục | Phát hành | Việc kế tiếp | Cập nhật |\n|---|---|---|---|---|---|---|---|\n' > "$C/PORTFOLIO.md"
   [ -f "$C/INBOX.md" ] || printf '# Việc chờ anh quyết\n\nTrả lời bằng `/company approve <mã> …`, `/company reject <mã> "lý do"`, `/company done <mã>`, hoặc ghi thẳng dòng `→ Trả lời: …` dưới mục đó.\n\n' > "$C/INBOX.md"
@@ -1394,6 +2057,8 @@ case "$CMD" in
   secret-get) cmd_secret_get "${1:-}" ;;
   secret-set) cmd_secret_set "${1:-}" ;;
   ledger) cmd_ledger "${1:-}" ;;
+  staff) cmd_staff "$@" ;;
+  hire) cmd_hire "$@" ;;
   secrets-path) secrets_path; echo ;;
   root) echo "$ROOT" ;;
   *) sed -n '2,/^set -u/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 1 ;;

@@ -1,0 +1,5 @@
+{
+  "name": null,
+  "path": "company/STAFF.md",
+  "text": "# Nhân sự — agent do HR tuyển\n\nMỗi nhân viên một dòng. `company.sh staff` đọc/ghi; CEO giao việc theo cột Vai. Trạng thái: thử việc | chính thức | tạm nghỉ | nghỉ.\n\n| Mã | Vai | Tên | Plugin | Tuyển | REQ | Trạng thái | Việc | Đạt/Trượt | Ghi chú |\n|---|---|---|---|---|---|---|---|---|---|\n| NV-001 | content-editor | Biên tập nội dung | izi-staff | 2026-12-03 | trực tiếp | thử việc | 0 | 0/0 | N3 geomsu-jlpt |\n| NV-002 | data-entry | Nhập liệu | izi-staff | 2026-11-20 | REQ-001 | chính thức | 4 | 4/0 | |\n| NV-003 | ko-proofreader | Soát tiếng Hàn | izi-staff | 2026-11-25 | REQ-002 | nghỉ | 2 | 0/2 | trượt thử việc 2 lần |\n"
+}

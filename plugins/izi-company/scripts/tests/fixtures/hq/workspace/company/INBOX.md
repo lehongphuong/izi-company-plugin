@@ -28,3 +28,18 @@ Phiên Chrome hết hạn, cần anh đăng nhập lại.
 Em khuyên: IDEA-007 không liên quan; làm ngay.
 Trong lúc chờ: release chạy tới bước nộp iOS; Android đứng yên
 → Trả lời: đã đăng nhập
+
+### G7-001 [MỞ] Tuyển Soát tiếng Hàn (ko-proofreader) — 2026-12-03
+App: demo · Team: hr
+Vì sao: H-004 mục 2 — cần soát nghĩa tiếng Hàn cho 300 mục trước 2026-12-24; đã soát izi-team:demo-data, izi-marketing:writer: không đủ (lý do trong REQ)
+Làm: soát lô mục theo bảng REVIEW.md, ghi cờ, đề xuất sửa · Không làm: xuất bản, đánh dấu đã kiểm
+Phỏng vấn: 20 mục — 19/20 đúng, 3 cờ nghĩa · mẫu company/hr/REQ-001/trial/
+Chi phí: ~20 phút máy / 100 mục · 0 USD ngoài gói Claude
+Rủi ro: người Hàn vẫn phải ký soát cuối (≈1 giờ)
+Chi tiết: company/hr/REQ-001.md
+Anh chọn:
+  a) tuyển — HR đưa vào izi-staff, cài lên máy, CEO giao việc thử việc
+  b) tuyển nhưng sửa — ghi điều cần sửa trong trả lời
+  c) không tuyển — giữ việc tay
+Em khuyên: a) — phỏng vấn đạt, rút việc tay từ 3 giờ xuống 1 giờ.
+Trả lời: /company approve G7-001 a   ·   /company approve G7-001 b "…"   ·   /company approve G7-001 c

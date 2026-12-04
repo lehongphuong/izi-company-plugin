@@ -63,7 +63,8 @@
       "ideas": [],
       "age_s": 29700,
       "meanwhile": "release chạy tới bước nộp được; Android chờ anh",
-      "nonblocking": true
+      "nonblocking": true,
+      "detail": null
     },
     {
       "id": "G1-003",
@@ -97,7 +98,40 @@
       ],
       "age_s": 116100,
       "meanwhile": null,
-      "nonblocking": false
+      "nonblocking": false,
+      "detail": null
+    },
+    {
+      "id": "G7-002",
+      "kind": "G7",
+      "title": "Tuyển Biên tập nội dung (content-editor)",
+      "date": "2026-12-03",
+      "app": "geomsu-jlpt",
+      "team": "hr",
+      "body": "Vì sao: H-014 mục 2 — cần ≥300 mục N3 trước 2026-12-24; đã soát izi-team:demo-data, izi-marketing:writer: không đủ (lý do trong REQ)\nLàm: viết lô mục từ vựng theo schema app, đối chiếu JMdict bằng script, tự soát 2 lượt, nhập ở trạng thái chưa kiểm · Không làm: xuất bản, đánh dấu đã kiểm\nPhỏng vấn: 20 mục — 20/20 đúng cách đọc, 2 cờ nghĩa · mẫu company/hr/REQ-003/trial/\nChi phí: ~25 phút máy / 100 mục · 0 USD ngoài gói Claude\nRủi ro: nghĩa tiếng Hàn vẫn cần người soát (H-014 mục 2 còn lại ≈2–3 giờ)\nChi tiết: company/hr/REQ-003.md\nAnh chọn:\n  a) tuyển — HR đưa vào izi-staff, cài lên máy, CEO giao việc thử việc\n  b) tuyển nhưng sửa — ghi điều cần sửa trong trả lời\n  c) không tuyển — giữ việc tay\nEm khuyên: a) — phỏng vấn đạt cả 20 mục, rút việc tay của anh còn phần người Hàn soát.",
+      "options": [
+        {
+          "key": "a",
+          "label": "tuyển — HR đưa vào izi-staff, cài lên máy, CEO giao việc thử việc"
+        },
+        {
+          "key": "b",
+          "label": "tuyển nhưng sửa — ghi điều cần sửa trong trả lời"
+        },
+        {
+          "key": "c",
+          "label": "không tuyển — giữ việc tay"
+        }
+      ],
+      "recommended": "a",
+      "recommend_text": "a) — phỏng vấn đạt cả 20 mục, rút việc tay của anh còn phần người Hàn soát.",
+      "reply_hint": "/company approve G7-002 a   ·   /company approve G7-002 b \"…\"   ·   /company approve G7-002 c",
+      "answer": null,
+      "ideas": [],
+      "age_s": 5400,
+      "meanwhile": null,
+      "nonblocking": false,
+      "detail": "company/hr/REQ-003.md"
     }
   ],
   "inbox_done": [
@@ -504,6 +538,62 @@
       "msgs": [],
       "role": "ops",
       "role_label": "Platform Ops"
+    },
+    {
+      "name": "geomsu-jlpt.content-editor",
+      "app": "geomsu-jlpt",
+      "kind": "content-editor",
+      "team": "izi-staff",
+      "status": "RUNNING",
+      "exit": null,
+      "start": 1796259000,
+      "end": null,
+      "elapsed_s": 1500,
+      "pid": 51234,
+      "dir": "apps/geomsu-jlpt",
+      "log": "company/runs/2026-12-03/geomsu-jlpt.content-editor-0910.log",
+      "prompt": "/izi-staff:content-editor 20 thử",
+      "sid": null,
+      "resumed": false,
+      "state": null,
+      "agents": [
+        {
+          "id": "aCE1",
+          "type": "general-purpose",
+          "label": "general-purpose",
+          "desc": "soát lô B001 (ngữ cảnh mới)",
+          "since": 1796259900
+        }
+      ],
+      "tokens": null,
+      "office": false,
+      "msgs": [],
+      "role": "content-editor",
+      "role_label": "Biên tập nội dung"
+    },
+    {
+      "name": "company.hr",
+      "app": "company",
+      "kind": "hr",
+      "team": "izi-company",
+      "status": "EXITED",
+      "exit": 0,
+      "start": 1796253300,
+      "end": 1796254900,
+      "elapsed_s": 1600,
+      "pid": 50011,
+      "dir": ".",
+      "log": "company/runs/2026-12-03/company.hr-0700.log",
+      "prompt": "/izi-company:hr need \"biên tập ≥300 mục N3\" --app geomsu-jlpt --from H-014",
+      "sid": null,
+      "resumed": false,
+      "state": null,
+      "agents": [],
+      "tokens": null,
+      "office": false,
+      "msgs": [],
+      "role": "hr",
+      "role_label": "Nhân sự"
     }
   ],
   "next": [
@@ -584,5 +674,74 @@
     "date": "2026-12-03",
     "path": "company/reports/2026-12-03.md",
     "head": "# Báo cáo ngày 2026-12-03\n\n**Cần anh quyết (2):** G1-003 chọn ý tưởng ads · H-004 tạo app trên Play Console\n**Tóm tắt:** SiteStamp build ngày 2, 3/9 tính năng (+2). lab-vn đang chạy vòng vn đầu. quanlyhocphi.feedback chết lúc 07:40 (máy ảo offline), lượt sau tự mở lại.\n\n| App | Giai đoạn | Tiến độ hôm nay | Bug mở |\n|---|---|---|---|\n| sitestamp | build | 3/9 tính năng | 0U 1H 2M |"
+  },
+  "staff": {
+    "members": [
+      {
+        "id": "NV-001",
+        "role": "content-editor",
+        "name": "Biên tập nội dung",
+        "plugin": "izi-staff",
+        "hired": "2026-12-03",
+        "req": "trực tiếp",
+        "status": "thử việc",
+        "jobs": 0,
+        "pass": 0,
+        "fail": 0,
+        "note": "N3 geomsu-jlpt"
+      },
+      {
+        "id": "NV-002",
+        "role": "data-entry",
+        "name": "Nhập liệu",
+        "plugin": "izi-staff",
+        "hired": "2026-11-20",
+        "req": "REQ-001",
+        "status": "chính thức",
+        "jobs": 4,
+        "pass": 4,
+        "fail": 0,
+        "note": null
+      },
+      {
+        "id": "NV-003",
+        "role": "ko-proofreader",
+        "name": "Soát tiếng Hàn",
+        "plugin": "izi-staff",
+        "hired": "2026-11-25",
+        "req": "REQ-002",
+        "status": "nghỉ",
+        "jobs": 2,
+        "pass": 0,
+        "fail": 2,
+        "note": "trượt thử việc 2 lần"
+      }
+    ],
+    "reqs": [
+      {
+        "id": "REQ-003",
+        "title": "Biên tập nội dung (content-editor)",
+        "status": "chờ G7",
+        "app": "geomsu-jlpt",
+        "g7": "G7-002",
+        "conclusion": "ĐỀ XUẤT TUYỂN"
+      },
+      {
+        "id": "REQ-002",
+        "title": "Soát tiếng Hàn (ko-proofreader)",
+        "status": "đã tuyển NV-003",
+        "app": "geomsu-jlpt",
+        "g7": "G7-001",
+        "conclusion": "ĐỀ XUẤT TUYỂN"
+      },
+      {
+        "id": "REQ-001",
+        "title": "Nhập liệu (data-entry)",
+        "status": "dùng izi-team:demo-data",
+        "app": "sitestamp",
+        "g7": null,
+        "conclusion": "DÙNG izi-team:demo-data"
+      }
+    ]
   }
 }
