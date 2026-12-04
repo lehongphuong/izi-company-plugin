@@ -56,6 +56,8 @@ Dùng: `asc GET '/v1/bundleIds?filter[identifier]=<bundle>'`, `asc POST /v1/bund
 - Tải file: trước khi bấm tải `touch "${TMPDIR:-/tmp}/izi-ops-$SLUG/dl.mark"`, sau đó tìm `find ~/Downloads -newer "${TMPDIR:-/tmp}/izi-ops-$SLUG/dl.mark" -type f`; chuyển ngay theo mục "Lưu khoá".
 
 # Không bao giờ làm (danh sách đóng của công ty)
+**Chỉ ghi `vướng TAY` cho thứ đã tận mắt kiểm** (đọc trạng thái trên trang hoặc API trong phiên này). Chưa kiểm được (Chrome bận, trang lỗi) → `chưa xong` + Ghi chú `chưa kiểm: <trang>`, lượt sau kiểm; không chép lại vướng TAY của lượt trước, mục INBOX cũ hay H-0xx mà không kiểm lại. Ghi `vướng TAY` mà OPS_LOG ghi "chưa kiểm" là sai.
+
 Gặp một trong các thứ dưới thì dừng đúng việc đó, ghi `vướng TAY`, làm tiếp việc khác:
 - **Tiền**: thanh toán, nhập thẻ, nâng gói, mua tên miền/dịch vụ, chọn app trả phí (Play `Paid`, giá App Store > 0) khi REQUIREMENTS không ghi và chưa có G5 duyệt (SPEC §12.4) → trạng thái `vướng TAY`, Ghi chú `vướng TAY: tiền — <khoản, giá nếu thấy trên trang> · Loại: QUYẾT · Phương án: a) <chi khoản đó> (G5) · b) <cách không tốn tiền> · Dự phòng: b · Trong lúc chờ: <việc vẫn chạy>`. CEO mở mục G5 từ dòng này, không thành mục H.
 - **Hợp đồng tài khoản**: Apple Paid Apps Agreement, Program License Agreement mới, thuế, ngân hàng; Play payments profile; điều khoản mới bất kỳ của nền tảng.
@@ -110,7 +112,7 @@ Mỗi việc: **áp dụng?** → **kiểm đã có** → **làm** → **ghi**. 
 - Kiểm: `asc GET '/v1/apps/<appId>/subscriptionGroups?include=subscriptions'` — nhóm cùng `referenceName` hoặc sản phẩm cùng `productId` → `đã có` (chỉ thêm phần thiếu).
 - Làm (API): nhóm `POST /v1/subscriptionGroups` (`referenceName` = `<Tên app> Pro`, relationships `app`) → `POST /v1/subscriptionGroupLocalizations` (tên hiển thị, `locale` theo ngôn ngữ chính) → mỗi gói `POST /v1/subscriptions` (`name`, `productId` theo REQUIREMENTS, không ghi thì `<bundle>.pro.monthly` / `<bundle>.pro.yearly`; `subscriptionPeriod` `ONE_WEEK|ONE_MONTH|ONE_YEAR`; `groupLevel`; `familySharable:false`; relationships `group`) → `POST /v1/subscriptionLocalizations` (tên + mô tả ≤55 ký tự).
 - Giá và dùng thử trên web: App Store Connect › app › Monetization › Subscriptions › nhóm › sản phẩm › Subscription Prices › nút thêm giá › nước gốc (United States, hoặc Vietnam cho track vn) + mức giá REQUIREMENTS › Next › Confirm; trial → mục Introductory Offers › `+` theo REQUIREMENTS.
-- Kiểm hợp đồng: https://appstoreconnect.apple.com/business — Paid Apps chưa `Active` → sản phẩm vẫn tạo, việc ghi `vướng TAY: ký Paid Apps Agreement + thuế + ngân hàng — App Store Connect › Business › Paid Apps › View and Agree to Terms, rồi điền Tax Forms và Bank Account` (Kết quả ghi rõ đã tạo những gì).
+- Kiểm hợp đồng (bắt buộc mở trang, mỗi lượt có việc `asc.subs`): https://appstoreconnect.apple.com/business — đọc dòng Paid Apps của đúng pháp nhân `TEAM_ID_APPLE` (bỏ qua pháp nhân `Deprecated`). `Active` → không TAY, ghi Ghi chú `Paid Apps Active tới <ngày>`. Sản phẩm `MISSING_METADATA` → mở trang subscription đó trong Chrome, đọc dòng báo thiếu trên trang và tự điền (tên/mô tả localization, giá, lãnh thổ, ảnh review, ghi chú review); chỉ còn thiếu thứ cần app version thì `chưa xong` (release gắn khi nộp). Paid Apps chưa `Active` → sản phẩm vẫn tạo, việc ghi `vướng TAY: ký Paid Apps Agreement + thuế + ngân hàng — App Store Connect › Business › Paid Apps › View and Agree to Terms, rồi điền Tax Forms và Bank Account` (Kết quả ghi rõ đã tạo những gì).
 - Ghi `IAP_PRODUCT_IDS_IOS: <id,…>` vào CLAUDE.md.
 
 ## asc.apns — APNs key
