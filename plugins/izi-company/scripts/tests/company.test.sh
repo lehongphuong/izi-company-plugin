@@ -189,6 +189,19 @@ g() { printf '%s' "$1" | bash "$GUARD"; }
 has "guard: chặn Read file bí mật" "$(g '{"tool_name":"Read","tool_input":{"file_path":"/Users/a/.izi-company/ws/secrets.env"}}')" '"deny"'
 has "guard: chặn cat file bí mật" "$(g '{"tool_name":"Bash","tool_input":{"command":"cat ~/.izi-company/ws/secrets.env"}}')" '"deny"'
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"open -t ~/.izi-company/ws/secrets.env"}}')" ] && ok || no "guard: cho mở editor"
+# quét cả ổ đĩa: chỉ chặn ở phiên nền của công ty
+gc() { printf '%s' "$1" | IZI_COMPANY=1 bash "$GUARD"; }
+has "guard: chặn find /" "$(gc '{"tool_name":"Bash","tool_input":{"command":"find / -name \"SKILL.md\" -path \"*scout-playbook*\" 2>/dev/null | head -2"}}')" '"deny"'
+has "guard: chặn find ~" "$(gc '{"tool_name":"Bash","tool_input":{"command":"cd x; find ~ -name a.md"}}')" '"deny"'
+has "guard: chặn find $HOME" "$(gc '{"tool_name":"Bash","tool_input":{"command":"find $HOME -maxdepth 5 -name a"}}')" '"deny"'
+has "guard: chặn grep -r ~" "$(gc '{"tool_name":"Bash","tool_input":{"command":"grep -rl playbook ~ 2>/dev/null"}}')" '"deny"'
+has "guard: chặn Containers" "$(gc '{"tool_name":"Bash","tool_input":{"command":"ls ~/Library/Containers/com.apple.mail"}}')" '"deny"'
+has "guard: chặn /Users" "$(gc '{"tool_name":"Bash","tool_input":{"command":"find /Users/phuonglh -name x"}}')" '"deny"'
+[ -z "$(gc '{"tool_name":"Bash","tool_input":{"command":"find ~/.claude/plugins/cache -name FORMATS.md"}}')" ] && ok || no "guard: cho find trong plugin cache"
+[ -z "$(gc '{"tool_name":"Bash","tool_input":{"command":"find . -name \"*.md\" | head"}}')" ] && ok || no "guard: cho find ."
+[ -z "$(gc '{"tool_name":"Bash","tool_input":{"command":"ls -d ~/.claude/plugins/cache/*/*/*/skills/scout-playbook"}}')" ] && ok || no "guard: cho ls plugin"
+[ -z "$(gc '{"tool_name":"Bash","tool_input":{"command":"find /Volumes/Code/izi-company/company1/lab -name a"}}')" ] && ok || no "guard: cho find trong workspace"
+[ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"find / -name x"}}')" ] && ok || no "guard: phiên thường không chặn find /"
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"bash company/bin/company.sh secret-has X"}}')" ] && ok || no "guard: cho company.sh"
 has "guard: chặn ghi mật khẩu vào company/" "$(g '{"tool_name":"Write","tool_input":{"file_path":"/w/company/SETUP.md","content":"COMPANY_GMAIL_PASSWORD=hunter2hunter2"}}')" '"deny"'
 [ -z "$(g '{"tool_name":"Write","tool_input":{"file_path":"/w/company/SETUP.md","content":"thiếu POST_FOR_ME_API_KEY → không tự đăng"}}')" ] && ok || no "guard: cho ghi tên biến"
