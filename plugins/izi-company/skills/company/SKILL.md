@@ -14,7 +14,7 @@ Tham số `$ARGUMENTS`:
 - trống = một lượt điều phối đủ (`STATUS: PAUSED` → đổi thành `RUNNING` trước);
 - `tick` = như trên nhưng do lịch gọi: không hỏi ai, không in dài;
 - `status` = chỉ in nguyên văn `$SH live` (team nào đang chạy, agent nào đang làm, việc gì chờ anh, link Trụ sở), không mở việc, không ghi file; kèm một dòng nhắc: muốn xem và bấm trên trang web thì `/company hq`, muốn xem trong terminal thì `bash company/bin/company.sh watch`;
-- `hq` = `$SH hq start` rồi in đúng dòng `TRỤ SỞ: …` script trả về và một câu: "Trang Trụ sở: xem team nào đang chạy, agent nào đang làm, trả lời INBOX, tạm dừng/chạy lượt ngay, nhắn team đang chạy." Script báo không lên được → in 5 dòng cuối `company/runs/hq.log`;
+- `hq` = `$SH hq start` rồi in đúng dòng `TRỤ SỞ: …` script trả về và một câu: "Trang Trụ sở: xem team nào đang chạy, agent nào đang làm, trả lời INBOX, tạm dừng/chạy lượt ngay, nhắn team đang chạy; các tab Ý tưởng (chạy scout theo track, duyệt/loại/hồi sinh thẻ), Dev (test–fix, phát hành, kiểm store, bug), Marketing (duyệt bài, đổi giai đoạn), Nhân sự, Nhật ký, Cài đặt (sửa CONFIG, sao lưu)." Script báo không lên được → in 5 dòng cuối `company/runs/hq.log`;
 - `app <slug>` = in hồ sơ gọn của một app từ `$SH digest <slug>` và 2 khối ngày gần nhất của `company/apps/<slug>.md`;
 - `report` = viết báo cáo ngày ngay bây giờ (Bước 5), không mở việc;
 - `approve <mã> [lựa chọn…]` · `reject <mã> "lý do"` · `done <mã> ["ghi chú"]` = trả lời một mục INBOX rồi chạy một lượt (G7: `approve G7-<n> a` · `approve G7-<n> b "<sửa gì>"` · `approve G7-<n> c`);
@@ -35,12 +35,14 @@ Tham số `$ARGUMENTS`:
 - Mục H `[MỞ]` cũ mà theo PIPELINE "Team con hỏi" là `QUYẾT` → CEO quyết luôn ("CEO trả lời một QUYẾT"), đổi thành `[XONG <ngày>: CEO quyết <x> — <lý do>]`.
 - `reject D-<n> "lý do"` → thêm dòng ngược vào cuối `## Quyết định của CEO (izi-company)` của `CLAUDE.md` app/lab đó (`- <YYYY-MM-DD HH:MM> <nguồn> anh đảo D-<n> (<lý do>) → <phương án mới>: <việc team phải làm>`), một dòng DECISIONS mới (`Ai` = `CEO`, mã D mới, nêu `đảo D-<n>`), rồi mở lại việc liên quan: đang chạy → `$SH msg <việc> inject "Anh đảo quyết định D-<n>: <một câu>. Xem mục Quyết định của CEO trong CLAUDE.md."`; không chạy → `$SH restart <việc>` (hoặc `$SH run` với đúng lệnh gốc, không thêm gì vào prompt). Phương án ngược cần tiền → G5 như thường.
 - `$SH status` có dòng `== TỰ CHỌN: … H-xxx` → mỗi mã đó làm theo mục "Anh để lâu không trả lời" trong PIPELINE.md (mục có `Trong lúc chờ:` thì bỏ qua): chọn được thì làm như anh vừa trả lời đúng phương án em khuyên, đổi thành `[XONG <ngày>: em tự chọn <x> sau <N>h anh chưa trả lời]`, `Ai` trong DECISIONS là `điều phối (tự chọn)`; không chọn được thì thêm một dòng `(<giờ>: không tự chọn được vì <lý do>)` dưới mục, để nguyên `[MỞ]`.
+- **Lệnh trực tiếp của anh từ Trụ sở** (dòng DECISIONS `Ai` = `anh`, lý do `qua Trụ sở`: chạy scout, duyệt/loại/hồi sinh thẻ, chạy test–fix/phát hành/kiểm store, lệnh marketing, đổi CONFIG, sao lưu) đã được script thực hiện ngay: CEO coi là đã quyết, không đảo, không hỏi lại; duyệt thẻ ở tab Ý tưởng = G1 đã duyệt (đi tiếp spec như G1). Việc `<slug>.store` là việc nhẹ (chỉ kiểm trạng thái store, ghi mục `## Trạng thái store` cuối `qa/STORE.md`): thoát 0 thì đọc mục đó để cập nhật giai đoạn `store-wait`/`live`/bị từ chối.
 - Trả lời đến từ trang Trụ sở có dạng `→ Trả lời: <chữ cái>` (một lựa chọn trong mục) hoặc chữ tự do; đọc như anh gõ lệnh `approve` với lựa chọn đó. Ghi DECISIONS với `Ai` là `anh (Trụ sở)`.
 
 Rồi đọc lời dặn cho lượt sau: `grep -n '^### .*\[MỞ\]' company/ORDERS.md 2>/dev/null` (anh dặn trên Trụ sở bằng "Nhắn team → Để cho lượt sau"). Mỗi mục `[MỞ]`:
 - việc đó đang chạy → `$SH msg <việc> inject "<lời dặn>"` (team nhận ngay giữa chừng);
 - việc của app → ghi lời dặn vào `apps/<slug>/handoff/CHANGE-<hôm nay>.md` và nhắc file đó trong lệnh `run` kế tiếp của app;
-- việc của lab → thêm lời dặn vào cuối prompt của lần `run` kế tiếp cho lab đó;
+- việc của lab → thêm lời dặn vào cuối prompt của lần `run` kế tiếp cho lab đó; lời dặn "anh hồi sinh <lab>:IDEA-xxx" (tab Ý tưởng) → lần `run <lab>.scout` kế dùng prompt `/izi-scout:scout <track> "kiểm chứng lại IDEA-xxx: <ghi chú>"`;
+- việc `<slug>.qa` mà không có việc nặng nào của app đang chạy (lời nhắn dev / đổi ưu tiên bug từ tab Dev) → ghi vào `apps/<slug>/handoff/CHANGE-<hôm nay>.md` như trên, áp ở lượt `/izi-team:team` kế;
 rồi đổi thành `[XONG <ngày>: <đã làm gì>]` và ghi một dòng DECISIONS. Lời dặn nói về hướng của cả công ty (track, ngân sách, cổng) mà không thuộc một việc → làm như một câu trả lời của anh, nếu cần đổi CONFIG thì ghi rõ vào DECISIONS.
 
 **Bước 3 — Quyết và mở việc.** Đi từng dòng của `$SH status` theo thứ tự: việc chạy nền → lab → từng app. Với mỗi cái, tra bảng trong PIPELINE.md:
