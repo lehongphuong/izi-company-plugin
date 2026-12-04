@@ -279,12 +279,14 @@ class Registry:
                                                 heavy: bool hoặc hàm heavy(body) -> bool (vd chỉ vài op là nặng)
       reg.summary(fn)              fn(hq, now) -> dict, gộp vào state["summary"][<tên mảng>]
       reg.tab(id, title, order)    tab cho state["tabs"]
+      reg.on_start(fn)             fn(hq) khi server đã mở cổng
     Thứ tự GET: route lõi → get → get_prefix → raw_prefix → 404. Hành động: bảng lõi trước, rồi reg.action."""
 
     def __init__(self, name=None):
         self.name = name
         self.gets, self.prefixes, self.raws = {}, [], []
         self.actions, self.summaries, self.tabs = {}, [], []
+        self.starts = []
         self.mods, self.errors = {}, []
 
     @staticmethod
@@ -310,6 +312,10 @@ class Registry:
     def summary(self, fn):
         self.summaries.append((self.name, fn))
 
+    def on_start(self, fn):
+        """fn(hq) gọi một lần khi server đã mở cổng (vd luồng nền của chỉ mục); lỗi → stderr, server vẫn chạy."""
+        self.starts.append((self.name, fn))
+
     def tab(self, id, title, order):
         self.tabs.append({"id": str(id), "title": str(title), "order": order})
 
@@ -319,6 +325,7 @@ class Registry:
         self.raws += sub.raws
         self.actions.update(sub.actions)
         self.summaries += sub.summaries
+        self.starts += sub.starts
         self.tabs = [t for t in self.tabs if t["id"] not in {x["id"] for x in sub.tabs}] + sub.tabs
         self.prefixes.sort(key=lambda x: -len(x[0]))
         self.raws.sort(key=lambda x: -len(x[0]))
@@ -2253,6 +2260,11 @@ class HQServer(ThreadingHTTPServer):
         self.hq = hq
         super().__init__(("127.0.0.1", port), Handler)
         hq.port = self.server_address[1]
+        for name, fn in getattr(hq.reg, "starts", []):
+            try:
+                fn(hq)
+            except Exception as e:
+                sys.stderr.write("hq: on_start của %s lỗi: %s\n" % (name, e.__class__.__name__))
 
 
 def make_server(root, port=0, claude_dir=None, ext_dir=None):

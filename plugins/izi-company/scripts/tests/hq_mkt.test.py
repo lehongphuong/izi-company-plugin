@@ -292,7 +292,7 @@ class MktTest(unittest.TestCase):
             self.assertEqual(self.last_call(), want)
         with open(os.path.join(self.root, "company", "runs", "hq-actions.log")) as f:
             log = f.read()
-        self.assertIn("mkt demo phase live [nặng] rc=0", log)
+        self.assertIn("mkt demo phase live rc=0 nặng", log)
         self.assertIn("mkt demo approve V-001 A-001 rc=0", log)
 
     def test_action_bad(self):

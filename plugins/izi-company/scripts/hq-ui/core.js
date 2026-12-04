@@ -12,6 +12,19 @@ if (REMOTE) { document.getElementById('remote').hidden = false; document.getElem
 const $ = (sel, root) => (root || document).querySelector(sel);
 
 /* ---------- tạo phần tử an toàn ---------- */
+/* replaceChildren/append của DOM in chữ "null" khi gặp null: các tab hay viết `điều kiện ? phần tử : null`,
+   nên bỏ qua null/undefined/false ở mọi chỗ (một lần cho cả trang). */
+for (const P of [Element.prototype, DocumentFragment.prototype]) {
+  for (const m of ['replaceChildren', 'append', 'prepend']) {
+    const orig = P[m];
+    if (typeof orig === 'function' && !orig.__hqSafe) {
+      const safe = function (...kids) { return orig.apply(this, kids.filter((k) => k != null && k !== false)); };
+      safe.__hqSafe = true;
+      P[m] = safe;
+    }
+  }
+}
+
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   if (props) {

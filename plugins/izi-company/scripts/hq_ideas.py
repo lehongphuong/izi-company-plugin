@@ -703,6 +703,6 @@ def register(reg):
     reg.get("/api/idea-file", api_idea_file)
     reg.get_prefix("/api/idea/", api_idea)
     reg.action("scout", validate_scout, heavy=True)
-    reg.action("idea", validate_idea, heavy=False)   # approve là nặng theo SPEC — lõi chưa cho đặt "nặng" theo op
+    reg.action("idea", validate_idea, heavy=lambda b: b.get("op") == "approve")   # duyệt = mở spec → build
     reg.summary(summary)
     reg.tab("ideas", "Ý tưởng", 10)

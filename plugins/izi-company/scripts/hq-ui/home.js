@@ -935,3 +935,4 @@ addRoute(/^#\/?file\/(.+)$/, 'home', (p) => FileView(p[0]));
 HQ.inboxCard = (it) => renderInboxCard({ it, ui: Object.assign({}, uiI(it.id)), busy: S.busy.has('answer:' + it.id) });
 HQ.sendAnswer = sendAnswer;
 HQ.kindLabel = (k) => KIND[k] || k;
+HQ.logTag = logTag;   // nhãn màu của Nhật ký (tab Nhật ký dùng chung)

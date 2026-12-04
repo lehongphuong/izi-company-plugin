@@ -726,13 +726,12 @@ def validate(body):
     elif op == "focus":
         args += ["--", _text(body.get("text"), "chủ đề", True)]
     s = " ".join(args[1:])
-    # reg.action chỉ có một cờ nặng cho cả hành động: phase/stop/resume ghi chú trong tóm tắt
-    return args, (s + " [nặng]" if op in HEAVY_OPS else s)
+    return args, s
 
 
 def register(reg):
     reg.tab("mkt", "Marketing", 30)
     reg.get("/api/mkt", api_list)
     reg.raw_prefix("/api/mkt/", api_sub)
-    reg.action("mkt", validate, heavy=False)
+    reg.action("mkt", validate, heavy=lambda b: b.get("op") in HEAVY_OPS)
     reg.summary(summary)

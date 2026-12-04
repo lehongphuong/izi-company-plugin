@@ -468,3 +468,4 @@ def register(reg):
     reg.get("/api/backup", api_backup)
     reg.action("backup", validate_backup, heavy=True)
     reg.summary(summary)
+    reg.on_start(ensure_thread)          # luồng nền chụp số mở ngay khi server lên (60 giây sau lần chụp đầu)
