@@ -1,6 +1,6 @@
 {
   "now": 1796260500,
-  "version": "0.1.5",
+  "version": "0.4.0",
   "company": {
     "name": "IZI Software",
     "status": "RUNNING",
@@ -743,5 +743,88 @@
         "conclusion": "DÙNG izi-team:demo-data"
       }
     ]
-  }
+  },
+  "summary": {
+    "ideas": {
+      "worth": 4,
+      "total": 162,
+      "running": [
+        "lab-vn.scout"
+      ]
+    },
+    "dev": {
+      "bugs_open": 7,
+      "bugs_hot": 2,
+      "apps": [
+        {
+          "slug": "sitestamp",
+          "stage": "build",
+          "features": "3/9",
+          "bugs_hot": 1
+        },
+        {
+          "slug": "quanlyhocphi",
+          "stage": "live",
+          "features": "12/12",
+          "bugs_hot": 1
+        }
+      ]
+    },
+    "mkt": {
+      "queue": 3,
+      "approved_unscheduled": 2,
+      "channels_connected": 0,
+      "apps": [
+        {
+          "slug": "sitestamp",
+          "queue": 3
+        }
+      ]
+    },
+    "staff": {
+      "pending_g7": 1,
+      "trial": 1
+    },
+    "index": {
+      "snapshots": 30
+    }
+  },
+  "tabs": [
+    {
+      "id": "home",
+      "title": "Tổng quan",
+      "order": 0
+    },
+    {
+      "id": "ideas",
+      "title": "Ý tưởng",
+      "order": 10
+    },
+    {
+      "id": "dev",
+      "title": "Dev",
+      "order": 20
+    },
+    {
+      "id": "mkt",
+      "title": "Marketing",
+      "order": 30
+    },
+    {
+      "id": "staff",
+      "title": "Nhân sự",
+      "order": 40
+    },
+    {
+      "id": "history",
+      "title": "Nhật ký",
+      "order": 50
+    },
+    {
+      "id": "settings",
+      "title": "Cài đặt",
+      "order": 60
+    }
+  ],
+  "ext_errors": []
 }

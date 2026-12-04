@@ -1,0 +1,188 @@
+{
+ "item": {
+  "ref": "lab-ads:IDEA-007",
+  "lab": "lab-ads",
+  "id": "IDEA-007",
+  "name": "Lịch Mùa Thử",
+  "track": "ads",
+  "niche": "lịch giờ theo mùa",
+  "score": 61,
+  "verdict": "PARK",
+  "status": "parked",
+  "round": "W49c",
+  "round_raw": "W49c",
+  "has_card": true,
+  "has_validation": true,
+  "has_handoff": true,
+  "in_inbox": "G1-003"
+ },
+ "pitch": "Người giữ lịch theo mùa ở Thổ Nhĩ Kỳ dùng để xem giờ của đúng huyện mình mà không phải xem quảng cáo che đồng hồ.",
+ "against": "Chỉ có phiên trong một tháng mỗi năm; 11 tháng còn lại app gần như không có người mở, doanh thu quảng cáo mỗi mùa thấp.",
+ "card": {
+  "path": "lab-ads/scout/ideas/IDEA-007-lich-mua-thu.md",
+  "title": "IDEA-007 · Lịch Mùa Thử",
+  "meta": "Track: ads · Nền tảng: android · Thị trường: tr · Vòng: W49c · Trạng thái: parked",
+  "sections": [
+   {
+    "title": "Một câu",
+    "md": "Người giữ lịch theo mùa ở Thổ Nhĩ Kỳ dùng để xem giờ của đúng huyện mình mà không phải xem quảng cáo che đồng hồ."
+   },
+   {
+    "title": "Người dùng và việc cần làm",
+    "md": "- Ai: người lớn tuổi ở tỉnh lẻ, dùng Android giá rẻ.\n- Việc cần làm: biết giờ bắt đầu/kết thúc mỗi ngày trong mùa, nhắc trước 15 phút."
+   },
+   {
+    "title": "Nỗi đau giải quyết",
+    "md": "- P-003 (đo được, 14 trích): quảng cáo toàn màn che đồng hồ đúng lúc cần xem giờ.\n- P-004 (giả định): cần nhắc cho cả nhà, không chỉ một máy."
+   },
+   {
+    "title": "Tín hiệu thị trường",
+    "md": "- S-011..S-012: hai app lịch mùa vào top 50 Lifestyle TR tháng 11."
+   },
+   {
+    "title": "Đối thủ",
+    "md": "| App | Tải/tháng | Điểm | Điểm yếu | Nguồn |\n|---|---|---|---|---|\n| İmsakiye Pro | 350K | 4,6 | quảng cáo toàn màn trước giờ | Play TR |\n| Vakit | 120K | 4,4 | sai giờ huyện nhỏ | Play TR |"
+   },
+   {
+    "title": "Mô hình thu tiền",
+    "md": "- Quảng cáo banner dưới, không toàn màn trong 30 phút quanh giờ."
+   },
+   {
+    "title": "Phạm vi MVP (2 tuần)",
+    "md": "- Chọn huyện, giờ hôm nay, nhắc trước 15 phút, widget."
+   },
+   {
+    "title": "Rủi ro",
+    "md": "- Chỉ có phiên trong một tháng mỗi năm."
+   },
+   {
+    "title": "Chấm điểm (critic ghi)",
+    "md": "| Tiêu chí | Điểm | Lý do + nguồn |\n|---|---|---|\n| 1 Nỗi đau có bằng chứng | 18/25 | P-003 14 trích, 3 app |\n| 2 Có tiền trong ngách | 12/20 | 2 app $5K–50K (Sensor Tower) |\n| 3 Khoảng trống cạnh tranh | 9/15 | bản sạch quảng cáo chưa có |\n| 4 Kênh phân phối rẻ | 10/15 | từ khoá \"imsakiye 2027\" đông, đối thủ yếu |\n| 5 Dễ build và vận hành | 10/15 | một nguồn giờ chính thức |\n| 6 Rủi ro chính sách | 2/10 | nội dung tôn giáo, Play nhạy cảm |\nTổng: 61 · Verdict: PARK\nLý do mạnh nhất để KHÔNG làm: Chỉ có phiên trong một tháng mỗi năm; 11 tháng còn lại app gần như không có người mở, doanh thu quảng cáo mỗi mùa thấp."
+   },
+   {
+    "title": "Nhật ký",
+    "md": "- 2026-12-01 idea-maker: tạo thẻ\n- 2026-12-02 critic: chấm 61/100, PARK\n- 2026-12-02 validator: kiểm chứng, CẦN TEST TRẢ PHÍ"
+   }
+  ]
+ },
+ "score_parts": [
+  {
+   "name": "Nỗi đau có bằng chứng",
+   "score": 18,
+   "max": 25,
+   "why": "P-003 14 trích, 3 app"
+  },
+  {
+   "name": "Có tiền trong ngách",
+   "score": 12,
+   "max": 20,
+   "why": "2 app $5K–50K (Sensor Tower)"
+  },
+  {
+   "name": "Khoảng trống cạnh tranh",
+   "score": 9,
+   "max": 15,
+   "why": "bản sạch quảng cáo chưa có"
+  },
+  {
+   "name": "Kênh phân phối rẻ",
+   "score": 10,
+   "max": 15,
+   "why": "từ khoá \"imsakiye 2027\" đông, đối thủ yếu"
+  },
+  {
+   "name": "Dễ build và vận hành",
+   "score": 10,
+   "max": 15,
+   "why": "một nguồn giờ chính thức"
+  },
+  {
+   "name": "Rủi ro chính sách",
+   "score": 2,
+   "max": 10,
+   "why": "nội dung tôn giáo, Play nhạy cảm"
+  }
+ ],
+ "pains": [
+  {
+   "id": "P-003",
+   "title": "App tỷ giá cập nhật chậm, giá sai khi đang trả tiền",
+   "md": "### P-003 · App tỷ giá cập nhật chậm, giá sai khi đang trả tiền\n- Ai: người đi chợ ở VE\n- Bằng chứng (14 trích, 2 nguồn):\n  - \"la app tarda mucho en actualizar\" — Play VE, Al Cambio, 2★, 2026-11\n- Mức: đo được"
+  },
+  {
+   "id": "P-004",
+   "title": "Quy đổi từng món một rất mất thời gian",
+   "md": "### P-004 · Quy đổi từng món một rất mất thời gian\n- Ai: chủ tiệm tạp hoá\n- Mức: giả định"
+  }
+ ],
+ "signals": [
+  {
+   "id": "S-011",
+   "line": "| S-011 | 2026-12 | tăng hạng | Al Cambio vào top 50 Finance VE | hạng 80→31 | https://play.google.com/store/apps | tỷ giá |",
+   "row": {
+    "ID": "S-011",
+    "Ngày": "2026-12",
+    "Loại": "tăng hạng",
+    "Tín hiệu": "Al Cambio vào top 50 Finance VE",
+    "Số liệu": "hạng 80→31",
+    "Nguồn": "https://play.google.com/store/apps",
+    "Ngách gợi ý": "tỷ giá"
+   }
+  },
+  {
+   "id": "S-012",
+   "line": "| S-012 | 2026-12 | app mới có doanh thu | DolarHoy ra 2026-09 đã có IAP | ST $5K–50K | Sensor Tower | tỷ giá |",
+   "row": {
+    "ID": "S-012",
+    "Ngày": "2026-12",
+    "Loại": "app mới có doanh thu",
+    "Tín hiệu": "DolarHoy ra 2026-09 đã có IAP",
+    "Số liệu": "ST $5K–50K",
+    "Nguồn": "Sensor Tower",
+    "Ngách gợi ý": "tỷ giá"
+   }
+  }
+ ],
+ "validation": {
+  "path": "lab-ads/scout/handoff/IDEA-007/VALIDATION.md",
+  "verdict": "CẦN TEST TRẢ PHÍ",
+  "md": "# Kiểm chứng IDEA-007\nKết luận: CẦN TEST TRẢ PHÍ\n\n## Đã kiểm (miễn phí)\n| Giả định | Cách kiểm | Kết quả | Nguồn |\n|---|---|---|---|\n| Người dùng ghét quảng cáo toàn màn | đọc 180 review 1–3★ | ĐỨNG (14 trích) | Play TR |\n| Có người cài bản sạch | không đo được miễn phí | LUNG LAY | — |\n\n## Test trả phí đề xuất\n- Trang giới thiệu thử + 30 USD quảng cáo Meta TR, ngưỡng đạt: ≥8% để lại email.\n"
+ },
+ "handoff": [
+  {
+   "name": "MARKETING_BRIEF.md",
+   "path": "lab-ads/scout/handoff/IDEA-007/MARKETING_BRIEF.md"
+  }
+ ],
+ "history": [
+  {
+   "date": "2026-12-01",
+   "who": "idea-maker",
+   "what": "tạo thẻ",
+   "src": "thẻ"
+  },
+  {
+   "date": "2026-12-02",
+   "who": "critic",
+   "what": "chấm 61/100, PARK",
+   "src": "thẻ"
+  },
+  {
+   "date": "2026-12-02",
+   "who": "validator",
+   "what": "kiểm chứng, CẦN TEST TRẢ PHÍ",
+   "src": "thẻ"
+  }
+ ],
+ "actions": {
+  "approve": true,
+  "park": false,
+  "kill": true,
+  "revive": true,
+  "busy": null
+ },
+ "tracks_enabled": [
+  "ads",
+  "vn"
+ ]
+}

@@ -22,13 +22,16 @@
     apps/<slug>.md           hồ sơ một app: mỗi ngày thêm một khối
     reports/YYYY-MM-DD.md    báo cáo ngày của cả công ty
     runs/YYYY-MM-DD/         log từng lần mở team con và từng lượt tick   (không commit)
-    bin/company.sh, hq.py, hq.html   bản chép của script và trang Trụ sở   (không commit)
+    bin/company.sh, cs-*.sh, hq.py, hq_*.py, hq.html, hq-ui/   bản chép của script, các mảng và trang Trụ sở   (không commit)
+    .backup.git/             git riêng của sao lưu (worktree = gốc workspace; `company.sh backup`)   (không commit)
     .jobs/                   sổ việc chạy nền                              (không commit)
       <việc>.job               pid, start, dir, log, prompt, sid (mã phiên Claude Code), resumed
       <việc>.exit              mã thoát
       <việc>.msgs / .msgs.done lời nhắn của anh (JSON mỗi dòng) / lúc hook giao cho team
       .tick-last, .tick-seen   lượt điều phối gần nhất (pid, sid, start, end, rc, lý do) / lần tick gần nhất
       hq.port, hq.pid, hq.token   server Trụ sở (token quyền 600)
+      hq-index.sqlite          chỉ mục dẫn xuất của Trụ sở: số liệu mỗi ngày để vẽ xu hướng (xoá được, tự dựng lại)
+      .backup-last, .backup.lock   lần sao lưu gần nhất (ts, rc, files, commit, pushed) / khoá
   lab/                       izi-scout chạy ở đây: lab/scout/ (và lab/mkt/ khi thử ý tưởng t0)
     CLAUDE.md                câu trả lời sẵn cho /scout
   lab-<track>/               thêm một lab cho mỗi track chạy song song (lab-ads/, lab-sub/…), cấu trúc như lab/
@@ -89,6 +92,8 @@ PLAY_DEVELOPER_ACCOUNT: (trống)    (tên tài khoản nhà phát triển trên
 HẠ TẦNG: (trống)                   (tóm tắt setup tự ghi: "server có · cloudflare có" / "chưa có server → trang tĩnh miễn phí, backend chờ anh")
 STAFF_REPO_URL: https://github.com/lehongphuong/izi-company-plugin.git  (repo chứa plugins/izi-staff; HR push vào đây)
 HR_TỐI_ĐA_TUẦN: 2  (số REQ tối đa được đưa lên G7 mỗi tuần)
+BACKUP: tắt                        (bật | tắt — `company.sh backup init` bật; sao lưu mỗi ngày sau GIỜ_BÁO_CÁO)
+BACKUP_REPO: (trống)               (<owner>/<tên> repo GitHub PRIVATE nhận bản sao lưu — backup init ghi)
 ```
 `company.sh` đọc các dòng `KHÓA: giá trị`; phần trong ngoặc ở cuối dòng là chú thích, và giá trị chỉ là một cặp ngoặc (`(trống)`) được đọc là trống. Dòng không dùng thì để trống sau dấu hai chấm hoặc ghi `(trống)`, đừng ghi chữ khác.
 

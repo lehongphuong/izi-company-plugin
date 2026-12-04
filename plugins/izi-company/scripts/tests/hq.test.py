@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Kiểm thử hq.py (Trụ sở) bằng workspace giả, thư mục claude giả và company.sh giả.
 Chạy: python3 plugins/izi-company/scripts/tests/hq.test.py   (SPEC §3.9)"""
+import contextlib
+import glob
 import http.client
+import io
 import importlib.util
 import json
 import os
@@ -29,6 +32,15 @@ LEAKS = ["RESULT-BODY-SHOULD-NOT-LEAK", "PRIVATE-FILE-CONTENT-XYZ", "AGENT-RESUL
 spec = importlib.util.spec_from_file_location("hq", HQ_PY)
 hq = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hq)
+
+
+def page_text():
+    """Mã trang: vỏ hq.html + mọi file trong hq-ui/ (sau khi tách, CONTROL-SPEC §2.3)."""
+    parts = []
+    for p in [os.path.join(SCRIPTS, "hq.html")] + sorted(glob.glob(os.path.join(SCRIPTS, "hq-ui", "*"))):
+        with open(p, encoding="utf-8") as f:
+            parts.append(f.read())
+    return "\n".join(parts)
 
 
 def enc(p):
@@ -202,7 +214,7 @@ class HQTest(unittest.TestCase):
     def test_ping_and_page(self):
         st, d, h = self.get("/api/ping")
         self.assertEqual(st, 200)
-        self.assertEqual(d, {"ok": True, "version": "0.1.7", "name": "Công ty Thử"})
+        self.assertEqual(d, {"ok": True, "version": "0.4.0", "name": "Công ty Thử"})
         self.assertNotIn("access-control-allow-origin", h)
         st, raw, h = self.req("GET", "/")
         self.assertEqual(st, 200)
@@ -217,7 +229,7 @@ class HQTest(unittest.TestCase):
     def test_state(self):
         st, s, _ = self.get("/api/state")
         self.assertEqual(st, 200)
-        self.assertEqual(s["version"], "0.1.7")
+        self.assertEqual(s["version"], "0.4.0")
         c = s["company"]
         self.assertEqual((c["name"], c["status"], c["workspace"], c["last_report"]), ("Công ty Thử", "RUNNING", "ws", "2026-12-02"))
         self.assertTrue(c["last_turn"].startswith("2026-12-02 23:14"))
@@ -624,15 +636,13 @@ class HQTest(unittest.TestCase):
         self.assertTrue(d["item"]["nonblocking"])
 
     def test_page_knows_roles(self):
-        with open(os.path.join(SCRIPTS, "hq.html"), encoding="utf-8") as f:
-            page = f.read()
+        page = page_text()
         for s in ("Platform Ops", "Hạ tầng", "Thương hiệu", "không chặn", "teamLabel(j)", "it.meanwhile"):
             self.assertIn(s, page)
 
     def test_page_shows_decision_code(self):
         # quyết định của CEO hiện mã D-<n> cạnh dòng, kèm gợi ý đảo lại bằng /company reject D-<n>
-        with open(os.path.join(SCRIPTS, "hq.html"), encoding="utf-8") as f:
-            page = f.read()
+        page = page_text()
         for s in ("d.code", "r.code ? h('span', { class: 'code', text: r.code", "/company reject ' + r.code", "who === 'CEO'"):
             self.assertIn(s, page)
 
@@ -792,8 +802,7 @@ class HQTest(unittest.TestCase):
                 h.feeds.pop(name, None)
 
     def test_page_knows_staff(self):
-        with open(os.path.join(SCRIPTS, "hq.html"), encoding="utf-8") as f:
-            page = f.read()
+        page = page_text()
         for s in ("G7: 'Cổng G7 · Tuyển nhân sự'", "hr: 'Nhân sự'", "izi-staff", "needsNote(it, o.key)", "noteBox(id, u.note)",
                   "'/api/file?path=' + encodeURIComponent(path)", "staffVM(st)", "renderStaff", "'Chưa có nhân viên.'",
                   "fileHref(it.detail)", "'Mở ' + r.g7", "'chính thức' ? 't-run'", "'thử việc' ? 't-human'"):
@@ -809,6 +818,256 @@ class HQTest(unittest.TestCase):
         self.assertRegex(h.token, r"^[0-9a-f]{32}$")
         self.assertEqual(oct(os.stat(p).st_mode & 0o777), "0o600")
         self.assertEqual(hq.HQ(bare, port=1, claude_dir=self.claude).token, h.token)
+
+
+
+# ================================================================ lõi Trụ sở điều khiển (CONTROL-SPEC §2.2, §2.5)
+FAKE_EXT_OK = r"""
+# mảng giả (tên trong danh sách cố định EXT): get, get_prefix, raw_prefix, action nặng, summary, tab
+import os
+
+def zz_get(hq, q, path):
+    t = hq.md_table(os.path.join(hq.root, "zz", "T.md"))
+    return 200, {"ok": True, "x": q.get("x"), "leak": "khoá là " + os.environ.get("ZZ_SECRET", ""), "rows": t["rows"] if t else None,
+                 "has_ext": hq.ext("ideas") is not None, "no_ext": hq.ext("dev") is None, "now": hq.now()}
+
+def zz_raw(hq, q, path, headers):
+    p = hq.safe_path(os.path.join(hq.root, "zz", "media"), q.get("path", ""), ("bin", ".TXT", "mp4"))
+    return (200, p, "video/mp4" if p and p.endswith(".mp4") else None, {"X-Zz": "1"}) if p else (404, None, None, None)
+
+def zz_validate(body):
+    n = body.get("n")
+    if not isinstance(n, int) or n < 0:
+        raise ValueError("n sai")
+    return ["zz", str(n)], "zz %d" % n
+
+def register(reg):
+    reg.get("/api/zz", zz_get)
+    reg.get_prefix("/api/zz/", lambda hq, q, p: (200, {"tail": p[len("/api/zz/"):]}))
+    reg.get_prefix("/api/zz/long/", lambda hq, q, p: (200, {"long": p[len("/api/zz/long/"):]}))
+    reg.get("/api/zz-missing", lambda hq, q, p: (404, "không có thẻ"))
+    reg.raw_prefix("/api/zzraw/", zz_raw)
+    reg.raw_prefix("/api/zz/long/media", zz_raw)        # raw dài hơn get_prefix /api/zz/long/ → raw thắng
+    reg.action("zzmix", lambda b: (["zz", "mix"], "mix"), heavy=lambda b: b.get("big") is True)
+    reg.action("zz", zz_validate, heavy=True)
+    reg.action("zzlight", lambda b: (["zz", "nhẹ"], "nhẹ"))
+    reg.summary(lambda hq, now: {"worth": 3, "total": 9})
+    reg.tab("ideas", "Ý tưởng", 10)
+"""
+FAKE_EXT_IMPORT_ERR = "raise ImportError('mảng hỏng khi nạp')\n"
+FAKE_EXT_REGISTER_ERR = r"""
+def register(reg):
+    reg.get("/api/half", lambda hq, q, p: (200, {"ok": True}))
+    reg.tab("mkt", "Marketing", 30)
+    raise KeyError("register hỏng giữa chừng")
+"""
+
+
+class HQCoreTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = T = tempfile.mkdtemp(prefix="hqcore-")
+        cls.root = root = os.path.join(T, "ws")
+        shutil.copytree(os.path.join(FX, "workspace"), root)
+        os.environ["HOME"] = os.path.join(T, "home")
+        sec = os.path.join(T, "secrets.env")
+        with open(sec, "w") as f:
+            f.write("ZZ_SECRET=%s\n" % SECRET)
+        os.environ["ZZ_SECRET"] = SECRET
+        cfg = os.path.join(root, "company", "CONFIG.md")
+        with open(cfg) as f:
+            s = f.read()
+        with open(cfg, "w") as f:
+            f.write(s.replace("__SECRETS__", sec))
+        os.makedirs(os.path.join(root, "zz", "media", "sub"))
+        os.makedirs(os.path.join(root, "zz", "media", ".an"))
+        with open(os.path.join(root, "zz", "T.md"), "w") as f:
+            f.write("# zz\n\n| ID | Status |\n|---|---|\n| FEAT-1 | merged (abc) |\n")
+        cls.blob = bytes(range(256)) * 4      # 1024 byte
+        with open(os.path.join(root, "zz", "media", "sub", "a.mp4"), "wb") as f:
+            f.write(cls.blob)
+        with open(os.path.join(root, "zz", "media", "log.txt"), "w") as f:
+            f.write("token %s\n" % SECRET)
+        with open(os.path.join(root, "zz", "media", ".an", "x.bin"), "wb") as f:
+            f.write(b"x")
+        with open(os.path.join(root, "zz", "outside.bin"), "wb") as f:
+            f.write(b"ngoai")
+        os.symlink(os.path.join(root, "zz", "outside.bin"), os.path.join(root, "zz", "media", "link.bin"))
+        cls.ext = ext = os.path.join(T, "ext")
+        os.makedirs(ext)
+        for name, src in (("hq_ideas", FAKE_EXT_OK), ("hq_dev", FAKE_EXT_IMPORT_ERR), ("hq_mkt", FAKE_EXT_REGISTER_ERR)):
+            with open(os.path.join(ext, name + ".py"), "w") as f:
+                f.write(src)
+        with open(os.path.join(ext, "hq_lạ.py"), "w") as f:   # không có trong EXT → không bao giờ chạy
+            f.write("raise SystemExit('không được nạp')\n")
+        cls.calls = os.path.join(T, "calls.txt")
+        fake = os.path.join(T, "company.sh")
+        with open(fake, "w") as f:
+            f.write('#!/bin/bash\necho "$*" >> "%s"\necho "chạy $*"\n' % cls.calls)
+        cls.token = "fedcba9876543210fedcba9876543210"
+        os.makedirs(os.path.join(root, "company", ".jobs"))
+        with open(os.path.join(root, "company", ".jobs", "hq.token"), "w") as f:
+            f.write(cls.token + "\n")
+        cls.ext_log = io.StringIO()   # traceback của mảng hỏng (hq.py ghi stderr) — không làm rối đầu ra test
+        with contextlib.redirect_stderr(cls.ext_log):
+            cls.srv = hq.make_server(root, 0, os.path.join(T, "claude"), ext_dir=ext)
+        cls.srv.hq.company_sh = fake
+        cls.port = cls.srv.server_address[1]
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+        os.environ.pop("ZZ_SECRET", None)
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def req(self, method, path, body=None, headers=None, port=None):
+        port = port or self.port
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        h = {"Host": "127.0.0.1:%d" % port}
+        h.update(headers or {})
+        c.request(method, path, body=json.dumps(body).encode() if body is not None else None, headers=h)
+        r = c.getresponse()
+        raw = r.read()
+        hdrs = dict((k.lower(), v) for k, v in r.getheaders())
+        c.close()
+        return r.status, raw, hdrs
+
+    def get(self, path, **kw):
+        st, raw, h = self.req("GET", path, **kw)
+        return st, json.loads(raw.decode("utf-8")), h
+
+    def post(self, body, port=None, token=None):
+        st, raw, _ = self.req("POST", "/api/action", body=body, port=port,
+                              headers={"Content-Type": "application/json", "X-HQ-Token": token or self.token})
+        return st, json.loads(raw.decode("utf-8"))
+
+    def test_state_has_summary_tabs_errors(self):
+        st, s, _ = self.get("/api/state")
+        self.assertEqual(st, 200)
+        self.assertEqual(s["version"], "0.4.0")
+        self.assertEqual(s["summary"], {"ideas": {"worth": 3, "total": 9}})
+        self.assertEqual([t["id"] for t in s["tabs"]], ["home", "ideas"])
+        self.assertEqual(s["tabs"][1], {"id": "ideas", "title": "Ý tưởng", "order": 10})
+        errs = {e["ext"]: e["error"] for e in s["ext_errors"]}
+        self.assertEqual(errs, {"hq_dev": "ImportError", "hq_mkt": "KeyError"})
+        self.assertIn("không nạp được mảng hq_dev: ImportError", self.ext_log.getvalue())
+        self.assertIn("company", s)   # lõi vẫn trả state đủ
+
+    def test_ext_get_and_prefix(self):
+        st, d, _ = self.get("/api/zz?x=1")
+        self.assertEqual(st, 200)
+        self.assertEqual((d["ok"], d["x"], d["has_ext"], d["no_ext"]), (True, "1", True, True))
+        self.assertEqual(d["rows"], [{"ID": "FEAT-1", "Status": "merged (abc)"}])
+        self.assertNotIn(SECRET, json.dumps(d))
+        self.assertIn("•••", d["leak"])
+        self.assertEqual(self.get("/api/zz/abc")[1], {"tail": "abc"})
+        self.assertEqual(self.get("/api/zz/long/x")[1], {"long": "x"})     # prefix dài được xét trước
+        st, raw, _ = self.req("GET", "/api/zz/long/media?path=sub/a.mp4")    # raw_prefix dài hơn thắng get_prefix
+        self.assertEqual((st, raw), (200, self.blob))
+        st, d, _ = self.get("/api/zz-missing")
+        self.assertEqual((st, d["ok"], d["error"]), (404, False, "không có thẻ"))
+        self.assertEqual(self.get("/api/half")[0], 404)                    # register hỏng → không giữ gì của mảng đó
+        self.assertEqual(self.get("/api/nope")[0], 404)
+        self.assertEqual(self.get("/api/state")[0], 200)                   # route lõi trước mảng
+
+    def test_raw_and_range(self):
+        base = "/api/zzraw/media?path="
+        st, raw, h = self.req("GET", base + "sub/a.mp4")
+        self.assertEqual((st, raw, h.get("accept-ranges"), h.get("content-type")), (200, self.blob, "bytes", "video/mp4"))
+        self.assertEqual(h.get("cache-control"), "private, max-age=300")
+        self.assertEqual(h.get("x-zz"), "1")
+        st, raw, h = self.req("GET", base + "sub/a.mp4", headers={"Range": "bytes=10-19"})
+        self.assertEqual((st, raw, h.get("content-range"), h.get("content-length")), (206, self.blob[10:20], "bytes 10-19/1024", "10"))
+        st, raw, h = self.req("GET", base + "sub/a.mp4", headers={"Range": "bytes=1000-"})
+        self.assertEqual((st, raw, h.get("content-range")), (206, self.blob[1000:], "bytes 1000-1023/1024"))
+        st, raw, h = self.req("GET", base + "sub/a.mp4", headers={"Range": "bytes=-4"})
+        self.assertEqual((st, raw), (206, self.blob[-4:]))
+        st, raw, h = self.req("GET", base + "sub/a.mp4", headers={"Range": "bytes=5000-"})
+        self.assertEqual((st, h.get("content-range")), (416, "bytes */1024"))
+        st, raw, h = self.req("GET", base + "log.txt")
+        self.assertEqual(st, 200)
+        self.assertNotIn(SECRET.encode(), raw)                             # file chữ đi qua bộ che
+        for bad in ("../T.md", "../outside.bin", "link.bin", ".an/x.bin", "sub/../../outside.bin", "/etc/hosts", "sub/a.exe", ""):
+            self.assertEqual(self.req("GET", base + bad)[0], 404, bad)
+
+    def test_safe_path_and_helpers(self):
+        h = self.srv.hq
+        media = os.path.join(self.root, "zz", "media")
+        self.assertEqual(h.safe_path(media, "sub/a.mp4", ["mp4"]), os.path.realpath(os.path.join(media, "sub", "a.mp4")))
+        for bad in ("sub/a.mp4/", "sub//a.mp4", "./sub/a.mp4", "sub/a.MP3", "link.bin"):
+            self.assertIsNone(h.safe_path(media, bad, ["mp4", "bin"]), bad)
+        self.assertEqual(hq.HQ.count_col(os.path.join(self.root, "zz", "T.md"), 2, "merged"), 1)   # merged (abc) → merged
+        self.assertEqual(h.status_word("**Done** ✅"), "done")
+        self.assertEqual(h.status_word("merged (758fc9e)"), "merged")
+        self.assertEqual(h.md_sections("a\n## X\nb\n## Y\nc"), [(None, "a"), ("X", "b"), ("Y", "c")])
+        t = h.md_tables(os.path.join(self.root, "zz", "T.md"))
+        self.assertEqual((t[0]["title"], t[0]["header"]), (None, ["ID", "Status"]))
+        self.assertIsNone(h.md_table(os.path.join(self.root, "zz", "none.md")))
+        self.assertIsNone(h.ext("lạ"))
+
+    def test_ext_action(self):
+        st, d = self.post({"action": "zz", "n": 5})
+        self.assertEqual((st, d["ok"], d["rc"]), (200, True, 0))
+        self.assertIn("chạy zz 5", d["output"])
+        st, d = self.post({"action": "zzlight"})
+        self.assertEqual(st, 200)
+        with open(self.calls) as f:
+            self.assertEqual(f.read().splitlines()[-2:], ["zz 5", "zz nhẹ"])
+        with open(os.path.join(self.root, "company", "runs", "hq-actions.log")) as f:
+            log = f.read().splitlines()
+        self.assertRegex(log[-2], r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d zz zz 5 rc=0 nặng$")
+        self.assertRegex(log[-1], r" zzlight nhẹ rc=0$")
+        self.assertEqual(self.post({"action": "zz", "n": "x"}), (400, {"ok": False, "error": "n sai"}))
+        self.post({"action": "zzmix", "big": True}); self.post({"action": "zzmix"})
+        with open(os.path.join(self.root, "company", "runs", "hq-actions.log")) as f:
+            log = f.read().splitlines()
+        self.assertRegex(log[-2], r" zzmix mix rc=0 nặng$")               # heavy là hàm theo thân
+        self.assertRegex(log[-1], r" zzmix mix rc=0$")
+        self.assertEqual(self.post({"action": "lạ"})[0], 400)
+        self.assertEqual(self.post({"action": "kick"})[0], 200)          # hành động lõi vẫn chạy
+
+    def test_ui_files(self):
+        st, raw, h = self.req("GET", "/ui/core.js")
+        self.assertEqual(st, 200)
+        self.assertIn("javascript", h.get("content-type"))
+        self.assertEqual(h.get("cache-control"), "no-store")
+        self.assertIn(b"window.HQ", raw)
+        self.assertIn("text/css", self.req("GET", "/ui/app.css")[2].get("content-type"))
+        for bad in ("/ui/../hq.py", "/ui/%2e%2e/hq.py", "/ui/hq.py", "/ui/Core.js", "/ui/nope.js", "/ui/sub/x.js", "/ui/"):
+            self.assertEqual(self.req("GET", bad)[0], 404, bad)
+        st, raw, h = self.req("GET", "/")
+        page = raw.decode("utf-8")
+        self.assertNotIn("<!--HQ_UI-->", page)
+        self.assertIn('<link rel="stylesheet" href="/ui/app.css">', page)
+        self.assertLess(page.index('<script src="/ui/core.js"></script>'), page.index('<script src="/ui/home.js"></script>'))
+        tags = hq.ui_tags(self.tmp)   # thư mục không có file trang → không chèn gì
+        self.assertEqual(tags, "")
+        d = os.path.join(self.tmp, "ui")
+        os.makedirs(d)
+        for n in ("zeta.js", "core.js", "trends.js", "home.js", "app.css", "x.txt", "Bad.js"):
+            open(os.path.join(d, n), "w").close()
+        self.assertEqual(hq.ui_tags(d).splitlines(), ['<link rel="stylesheet" href="/ui/app.css">', '<script src="/ui/core.js"></script>',
+                                                      '<script src="/ui/home.js"></script>', '<script src="/ui/trends.js"></script>',
+                                                      '<script src="/ui/zeta.js"></script>'])
+
+    def test_zz_post_rate_limit(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            srv = hq.make_server(self.root, 0, os.path.join(self.tmp, "claude"), ext_dir=self.ext)
+        srv.hq.company_sh = os.path.join(self.tmp, "company.sh")
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        port = srv.server_address[1]
+        try:
+            for i in range(30):
+                self.assertEqual(self.post({"action": "nope"}, port=port)[0], 400, i)
+            st, d = self.post({"action": "kick"}, port=port)
+            self.assertEqual((st, d["error"]), (429, "bấm nhanh quá — đợi một phút"))
+            self.assertEqual(self.post({"action": "kick"}, port=port, token="sai" * 8)[0], 403)   # token sai bị chặn trước, không tính
+            self.assertEqual(self.get("/api/state")[0], 200)                                    # GET không bị giới hạn
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

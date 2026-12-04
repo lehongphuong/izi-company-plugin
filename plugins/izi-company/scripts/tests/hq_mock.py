@@ -4,21 +4,28 @@
 Chạy:  python3 plugins/izi-company/scripts/tests/hq_mock.py --port 7799
 Mở:    http://127.0.0.1:7799/
 
-- Phục vụ ../hq.html (thay __HQ_TOKEN__ bằng "mock"; đọc lại file mỗi lần tải nên sửa trang là thấy ngay).
+- Phục vụ ../hq.html (thay __HQ_TOKEN__ bằng "mock", <!--HQ_UI--> bằng thẻ của ../hq-ui/ đúng như hq.py; đọc lại file
+  mỗi lần tải nên sửa trang là thấy ngay) và /ui/<tên>.js|css từ ../hq-ui/.
 - Trả JSON trong fixtures/hq_api/ theo đúng đường dẫn của SPEC mục 3:
   /api/ping, /api/state, /api/feed?job=&after=&limit=, /api/log?job=&lines=, /api/inbox/<mã>, /api/file?name=,
   /api/file?path=company/STAFF.md|company/hr/… (fixture file-path-<đường dẫn, / → __>.json).
+- GET /api/<đường dẫn> khác (API của các tab, CONTROL-SPEC §2.4) → fixtures/hq_api/<đường dẫn bỏ "/api/", "/" → "__">.json
+  (vd /api/idea/lab-ads/IDEA-007 → idea__lab-ads__IDEA-007.json; bỏ qua tham số ?…); không có → 404.
+  File thô /api/<…>/media?path=<x> → fixtures/hq_api/media/<tên file của x> (có Range).
 - Mọi mốc thời gian trong fixture được dời cho khớp giờ máy lúc khởi động.
 - /api/feed thêm 1 sự kiện giả mỗi lần gọi cho việc đang chạy (để thấy dòng chảy).
 - POST /api/action trả {"ok":true,"rc":0,"output":"(mock) …"} và đổi trạng thái trong bộ nhớ:
   pause/resume, kick (lượt điều phối chạy ~8 giây), answer (mục rời inbox sau ~6 giây),
-  stop/restart, msg (inject giao sau ~8 giây; resume mở lại; next ghi lời dặn), office (trả url giả).
+  stop/restart, msg (inject giao sau ~8 giây; resume mở lại; next ghi lời dặn), office (trả url giả);
+  hành động khác (của các tab) → {"ok":true,"rc":0,"output":"(mock) <action> <tham số>"}.
 Chỉ dùng thư viện chuẩn. Chỉ nghe 127.0.0.1.
 """
 import argparse
 import copy
 import datetime as dt
+import importlib.util
 import json
+import mimetypes
 import os
 import random
 import re
@@ -30,10 +37,18 @@ from urllib.parse import parse_qs, urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIX = os.path.join(HERE, "fixtures", "hq_api")
 HTML = os.path.normpath(os.path.join(HERE, "..", "hq.html"))
+UI_DIR = os.path.normpath(os.path.join(HERE, "..", "hq-ui"))
+MEDIA = os.path.join(FIX, "media")
 TOKEN = "mock"
 
+# dùng đúng hàm chèn thẻ trang của hq.py (nạp module, không chạy server thật)
+_spec = importlib.util.spec_from_file_location("hq_real", os.path.normpath(os.path.join(HERE, "..", "hq.py")))
+HQ_REAL = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(HQ_REAL)
+API_PATH_RE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$")
+
 # loại gốc + vai nhân viên izi-staff (docs/hr/SPEC.md §2): mock nhận mọi <app>.<vai> có việc trong state
-JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand|hr|[a-z][a-z0-9-]{1,30})$")
+JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand|hr|store|[a-z][a-z0-9-]{1,30})$")
 ID_RE = re.compile(r"^(G1|G4|G5|G6|G7|H)-[0-9]+$")
 FILE_PATH_RE = re.compile(r"^company/(STAFF\.md|hr/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*\.(?:md|json|csv|txt))$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -195,7 +210,7 @@ class World:
             who, kind, what = lst[self.fake_i % len(lst)]
             self.fake_i += 1
             self.push_event(name, who, kind, what)
-            if j:
+            if j and isinstance(j.get("tokens"), dict):   # việc chưa có transcript (tokens null) thì thôi
                 j["tokens"]["input"] += random.randint(800, 4000)
                 j["tokens"]["output"] += random.randint(50, 600)
                 j["tokens"]["cache_read"] += random.randint(5000, 40000)
@@ -319,7 +334,12 @@ class World:
                 return bad("slug sai")
             return res(0, "VĂN PHÒNG: http://localhost:7777/office/", url="http://localhost:7777/office/")
 
-        return bad("action lạ")
+        if not isinstance(a, str) or not re.match(r"^[a-z][a-z0-9_-]*$", a):
+            return bad("action lạ")
+        # hành động của các tab (ideas, dev, mkt, config, backup…): mock chỉ trả lại đối số
+        params = " ".join("%s=%s" % (k, json.dumps(v, ensure_ascii=False)) for k, v in body.items() if k != "action")
+        self.add_decision("-", "(mock) %s %s" % (a, params[:100]))
+        return res(0, ("%s %s" % (a, params)).strip())
 
     def kick(self):
         s = self.state
@@ -353,7 +373,7 @@ WORLD = World()
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "hq-mock/0.1.5"
+    server_version = "hq-mock/0.4.0"
 
     def log_message(self, fmt, *args):
         if os.environ.get("HQ_MOCK_VERBOSE"):
@@ -368,15 +388,60 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_bytes(self, code, data, ctype, extra=None):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def media(self, name):
+        """fixtures/hq_api/media/<tên>: Range một khoảng → 206 (video phát được trên Safari)."""
+        if not re.match(r"^[A-Za-z0-9_-][A-Za-z0-9._-]*$", name or ""):
+            return self.send_json(404, {"ok": False, "error": "không có file"})
+        try:
+            with open(os.path.join(MEDIA, name), "rb") as f:
+                data = f.read()
+        except OSError:
+            return self.send_json(404, {"ok": False, "error": "không có file"})
+        ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+        hdr = {"Accept-Ranges": "bytes", "Cache-Control": "private, max-age=300"}
+        m = re.match(r"^bytes=(\d*)-(\d*)$", self.headers.get("Range") or "")
+        if m and (m.group(1) or m.group(2)):
+            size = len(data)
+            if m.group(1):
+                a, b = int(m.group(1)), min(int(m.group(2)) if m.group(2) else size - 1, size - 1)
+            else:
+                a, b = max(size - int(m.group(2)), 0), size - 1
+            if a > b or a >= size:
+                return self.send_bytes(416, b"", ctype, {"Content-Range": "bytes */%d" % size})
+            hdr["Content-Range"] = "bytes %d-%d/%d" % (a, b, size)
+            return self.send_bytes(206, data[a:b + 1], ctype, hdr)
+        return self.send_bytes(200, data, ctype, hdr)
+
     def do_GET(self):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         p = u.path
         with LOCK:
+            if p.startswith("/ui/"):
+                name = p[4:]
+                if not HQ_REAL.UI_RE.match(name):
+                    return self.send_json(404, {"ok": False, "error": "không có"})
+                try:
+                    with open(os.path.join(UI_DIR, name), "rb") as f:
+                        data = f.read()
+                except OSError:
+                    return self.send_json(404, {"ok": False, "error": "không có"})
+                ctype = "text/css; charset=utf-8" if name.endswith(".css") else "text/javascript; charset=utf-8"
+                return self.send_bytes(200, data, ctype, {"Cache-Control": "no-store"})
             if p in ("/", "/index.html"):
                 try:
                     with open(HTML, encoding="utf-8") as f:
-                        html = f.read().replace("__HQ_TOKEN__", TOKEN)
+                        html = f.read().replace("__HQ_TOKEN__", TOKEN).replace("<!--HQ_UI-->", HQ_REAL.ui_tags(UI_DIR), 1)
                 except FileNotFoundError:
                     html = "<!doctype html><meta charset=utf-8><p>Chưa có hq.html</p>"
                 data = html.encode("utf-8")
@@ -392,7 +457,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             if p == "/api/ping":
-                return self.send_json(200, {"ok": True, "version": "0.1.5", "name": WORLD.state["company"]["name"]})
+                return self.send_json(200, {"ok": True, "version": "0.4.0", "name": WORLD.state["company"]["name"]})
             if p == "/api/state":
                 return self.send_json(200, WORLD.snapshot())
             if p == "/api/feed":
@@ -447,6 +512,17 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(200, load("file-%s.json" % name))
                 except FileNotFoundError:
                     return self.send_json(200, {"name": name, "path": "company/%s.md" % name.upper(), "text": "(mock) chưa có fixture cho %s" % name})
+            # API của các tab: file thô …/media?path= → fixtures/hq_api/media/<tên>; còn lại → fixture JSON theo đường dẫn
+            if p.startswith("/api/") and p.endswith("/media"):
+                return self.media(os.path.basename((q.get("path") or [""])[0]))
+            rest = p[len("/api/"):] if p.startswith("/api/") else ""
+            if rest and API_PATH_RE.match(rest) and ".." not in rest:
+                try:
+                    d = load(rest.replace("/", "__") + ".json")
+                    shift_times(d, WORLD.delta)
+                    return self.send_json(200, d)
+                except FileNotFoundError:
+                    pass
         self.send_json(404, {"ok": False, "error": "không có đường dẫn này"})
 
     def do_POST(self):

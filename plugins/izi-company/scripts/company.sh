@@ -33,10 +33,12 @@
 #   company.sh secret-keys | secret-has KEY | secret-get KEY
 #   … | company.sh secret-set KEY       lưu một dòng stdin vào file bí mật (không in giá trị), vd:
 #                                       pbpaste | bash company/bin/company.sh secret-set POST_FOR_ME_API_KEY; pbcopy </dev/null
+#   company.sh <lệnh mảng> …            lệnh của các mảng Trụ sở điều khiển (cs-*.sh cạnh script: scout, idea, team, mkt, config, backup…)
 set -u
 
 # đường dẫn tuyệt đối của chính script (kick, hq start, launchd gọi lại nó)
 SELF="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/$(basename "$0")"
+SELF_DIR=$(dirname "$SELF")   # thư mục thật của script: nạp cs-*.sh, chép hq_*.py / hq-ui/ khi init
 
 CLAUDE_BIN="${CLAUDE_BIN:-claude}"
 NOW=$(date +%s)
@@ -77,10 +79,12 @@ kv() {
   sed -n '1,/^## /p' "$1" | grep -m1 -E "^$2:" | sed -E "s/^$2:[[:space:]]*//" | cut -c1-220
 }
 
-# đếm dòng bảng markdown có cột thứ N bằng giá trị: count_col FILE N regex
+# đếm dòng bảng markdown có cột thứ N bằng giá trị: count_col FILE N regex — so cả ô lẫn từ đầu tiên viết thường của ô
+# (`merged (758fc9e)`, `**Merged**` → merged; như status_word của hq.py)
 count_col() {
   [ -f "$1" ] || { printf 0; return; }
-  awk -F'|' -v n="$2" -v re="$3" 'NR>2 && NF>3 { v=$(n+1); gsub(/^[ \t]+|[ \t]+$/,"",v); if (v ~ "^(" re ")$") c++ } END { printf "%d", c+0 }' "$1"
+  awk -F'|' -v n="$2" -v re="$3" 'NR>2 && NF>3 { v=$(n+1); gsub(/^[ \t]+|[ \t]+$/,"",v); w=v; sub(/^[*`~]+/,"",w); sub(/[ (].*$/,"",w); sub(/[*`~]+$/,"",w); w=tolower(w)
+    if (v ~ "^(" re ")$" || w ~ "^(" re ")$") c++ } END { printf "%d", c+0 }' "$1"
 }
 
 # apps: in "slug|idea|giai đoạn|marketing|thư mục tuyệt đối" cho mỗi dòng PORTFOLIO
@@ -140,11 +144,12 @@ new_sid() {
   printf '%s' "$s"
 }
 # ops/infra/brand/hr: vai của izi-company (không phải việc nặng); app `company` = việc cấp công ty, chạy ở gốc workspace.
+# store: việc nhẹ chỉ KIỂM trạng thái store của app (Trụ sở điều khiển, tab Dev), STATE ở qa/, không chiếm chỗ MAX_BUILDS.
 # Ngoài loại gốc, mỗi vai nhân viên đang làm trong company/STAFF.md (staff_kinds) cũng là một loại việc (không nặng).
-JOB_KINDS='scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand|hr'
+JOB_KINDS='scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand|hr|store'
 JOB_RE="^[a-z0-9][a-z0-9-]*\\.($JOB_KINDS)\$"
 # tên không được dùng làm vai nhân viên (SPEC HR §2): loại việc gốc + `company`
-STAFF_RESERVED=" scout spec review setup build qa release feedback mkt mkttick ops infra brand hr company "
+STAFF_RESERVED=" scout spec review setup build qa release feedback mkt mkttick ops infra brand hr store company "
 STAFF_ACTIVE_RE='^(thử việc|chính thức)$'
 
 # staff_kinds — mỗi Vai có Trạng thái `thử việc|chính thức` trong company/STAFF.md một dòng (cột theo awk -F'|': $2 Mã, $3 Vai, $8 Trạng thái)
@@ -524,19 +529,154 @@ cmd_msg() {
       fi
       return "$rc" ;;
     next)
-      orders_init
-      n=$(grep -oE '^### O-[0-9]+' "$C/ORDERS.md" | sed 's/^### O-//' | sort -n | tail -1)
-      n=$(( ${n:-0} + 1 ))
-      # khối mới nằm trên cùng (ngay trước mục ### đầu tiên); dòng lời nhắn bắt đầu bằng ### thì lùi vào để không thành mục mới
-      O_HEAD="### O-$n [MỞ] $name — $(date '+%Y-%m-%d %H:%M')" O_BODY="$(printf '%s\n' "$text" | sed 's/^#/ #/')" \
-      awk 'BEGIN { blk = ENVIRON["O_HEAD"] "\n" ENVIRON["O_BODY"] "\n" }
-           !done && /^### / { printf "%s\n", blk; done=1 }
-           { print }
-           END { if (!done) { if (last != "") print ""; printf "%s", blk } }
-           { last = $0 }' "$C/ORDERS.md" | write_atomic "$C/ORDERS.md"
+      n=$(order_add "$name" "$text") || die "không ghi được ORDERS.md"
       done_json "$id" "$(date +%s)" next >> "$J/$name.msgs.done"
-      echo "ĐÃ GHI LỜI DẶN O-$n cho lượt sau" ;;
+      echo "ĐÃ GHI LỜI DẶN $n cho lượt sau" ;;
   esac
+}
+
+# ---------- hàm dùng chung cho các mảng (cs-*.sh gọi, không định nghĩa lại) — docs/hq/CONTROL-SPEC.md §2.1 ----------
+# order_add VIỆC LỜI_NHẮN — khối `### O-<n> [MỞ] <việc> — YYYY-MM-DD HH:MM` + thân trong company/ORDERS.md (khối mới nằm
+# trên cùng, ngay trước mục ### đầu tiên; dòng lời nhắn bắt đầu bằng # thì lùi vào để không thành mục mới). In `O-<n>`.
+order_add() {
+  local name="$1" text="$2" n
+  orders_init
+  n=$(grep -oE '^### O-[0-9]+' "$C/ORDERS.md" | sed 's/^### O-//' | sort -n | tail -1)
+  n=$(( ${n:-0} + 1 ))
+  O_HEAD="### O-$n [MỞ] $name — $(date '+%Y-%m-%d %H:%M')" O_BODY="$(printf '%s\n' "$text" | sed 's/^#/ #/')" \
+  awk 'BEGIN { blk = ENVIRON["O_HEAD"] "\n" ENVIRON["O_BODY"] "\n" }
+       !done && /^### / { printf "%s\n", blk; done=1 }
+       { print }
+       END { if (!done) { if (last != "") print ""; printf "%s", blk } }
+       { last = $0 }' "$C/ORDERS.md" | write_atomic "$C/ORDERS.md" || return 1
+  echo "O-$n"
+}
+# decision AI APP VIỆC LÝ_DO — một dòng bảng DECISIONS.md: `| YYYY-MM-DD | <ai> | <app> | <việc ≤160> | <lý do> | |`
+# (`|` thành `/`, xuống dòng thành dấu cách; cột Mã để trống — mã D-<n> chỉ CEO ghi)
+decision() {
+  decide "${1:-anh}" "${2:--}" "$(head_chars 160 "${3:-}")" "${4:-}"
+}
+# state_log DÒNG — `- MM-DD HH:MM <dòng>` vào cuối mục `## Nhật ký` của company/STATE.md (chưa có mục thì tạo cuối file)
+state_log() {
+  local f="$C/STATE.md" line
+  line="- $(date '+%m-%d %H:%M') $(printf '%s' "$1" | tr '\n\r' '  ')"
+  [ -f "$f" ] || { printf '## Nhật ký\n%s\n' "$line" | write_atomic "$f"; return; }
+  SL="$line" awk '
+    { L[NR] = $0 }
+    END {
+      s = 0; for (i = 1; i <= NR; i++) if (L[i] ~ /^## Nhật ký/) { s = i; break }
+      if (!s) { for (i = 1; i <= NR; i++) print L[i]; if (NR && L[NR] != "") print ""; print "## Nhật ký"; print ENVIRON["SL"]; exit }
+      e = NR; for (i = s + 1; i <= NR; i++) if (L[i] ~ /^## /) { e = i - 1; break }
+      last = s; for (i = s + 1; i <= e; i++) if (L[i] ~ /[^ \t]/) last = i
+      for (i = 1; i <= NR; i++) { print L[i]; if (i == last) print ENVIRON["SL"] }
+    }' "$f" | write_atomic "$f"
+}
+# md_cell_py FILE ID CỘT [GIÁ_TRỊ] — đọc (không có GIÁ_TRỊ) hoặc sửa đúng một ô của bảng markdown: bảng có hàng tiêu đề chứa
+# CỘT, hàng có ô đầu bằng ID. Sửa: qua file tạm cạnh FILE rồi mv, chỉ đổi ô đó. Mã 1 khi không có file/ID/cột.
+md_cell_py() {
+  python3 - "$@" <<'PY'
+import os, re, sys
+path, rid, col = sys.argv[1], sys.argv[2].strip(), sys.argv[3].strip()
+setting = len(sys.argv) > 4
+SPLIT = re.compile(r"(?<!\\)\|")
+try:
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().split("\n")
+except OSError:
+    sys.exit(1)
+def cells(ln):
+    s = ln.strip()
+    if not s.startswith("|"):
+        return None
+    parts = SPLIT.split(s)
+    return [c.strip() for c in (parts[1:-1] if s.endswith("|") and len(parts) > 2 else parts[1:])]
+header = None
+for i, ln in enumerate(lines):
+    c = cells(ln)
+    if c is None:
+        header = None
+        continue
+    if all(re.match(r"^:?-{1,}:?$", x or "-") for x in c):
+        continue
+    if header is None:
+        header = c
+        continue
+    if col not in header or not c or c[0] != rid:
+        continue
+    k = header.index(col)
+    if not setting:
+        print(c[k] if k < len(c) else "")
+        sys.exit(0)
+    val = " ".join(sys.argv[4].replace("|", "/").split())
+    # tách giữ nguyên phần đệm của các ô khác: chỉ thay nội dung ô thứ k
+    lead = ln[: len(ln) - len(ln.lstrip())]
+    s = ln.strip()
+    parts = SPLIT.split(s)
+    trail = s.endswith("|") and len(parts) > 2
+    body = parts[1:-1] if trail else parts[1:]
+    while len(body) <= k:
+        body.append(" ")
+    body[k] = " %s " % val if val else " "
+    lines[i] = lead + "|" + "|".join(body) + ("|" if trail else "")
+    tmp = os.path.join(os.path.dirname(os.path.abspath(path)), ".%s.tmp.%d" % (os.path.basename(path), os.getpid()))
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    os.replace(tmp, path)
+    sys.exit(0)
+sys.exit(1)
+PY
+}
+# md_cell_set FILE ID CỘT GIÁ_TRỊ — sửa đúng một ô (mã 1 khi không có ID/cột) · md_cell_get FILE ID CỘT — in ô (đã bỏ khoảng trắng)
+md_cell_set() { [ $# -ge 4 ] || return 1; md_cell_py "$1" "$2" "$3" "$4"; }
+md_cell_get() { [ $# -ge 3 ] || return 1; md_cell_py "$1" "$2" "$3"; }
+# job_busy VIỆC… — mã 0 nếu một trong các việc đang chạy
+job_busy() {
+  local n
+  for n in "$@"; do job_alive "$n" && return 0; done
+  return 1
+}
+# lab_of_track TRACK|LAB — in tên thư mục lab (CONTROL-SPEC §3.3); không có thì in lý do, mã 1
+lab_of_track() {
+  local t="${1:-}" lab tr
+  [ -n "$t" ] || { echo "thiếu track hoặc lab"; return 1; }
+  case "$t" in */*|.*) echo "tên lab sai: $t"; return 1 ;; esac
+  if [ -d "$ROOT/$t/scout" ]; then printf '%s\n' "$t"; return 0; fi
+  if [ -d "$ROOT/lab-$t/scout" ]; then printf 'lab-%s\n' "$t"; return 0; fi
+  for lab in $(labs); do
+    tr=$(grep -m1 -E '^TRACK:' "$ROOT/$lab/scout/CONFIG.md" 2>/dev/null | sed -E 's/^TRACK:[[:space:]]*//; s/[[:space:]]+\(.*$//')
+    case " $(printf '%s' "$tr" | tr ',;/|' '    ') " in *" $t "*) printf '%s\n' "$lab"; return 0 ;; esac
+  done
+  if [ -d "$ROOT/lab" ]; then
+    case " $(cfg TRACK "" | tr ',;/|' '    ') " in *" $t "*) echo lab; return 0 ;; esac
+  fi
+  echo "không có lab cho track $t — tạo lab-$t/ bằng /company-setup check"; return 1
+}
+# app_dir SLUG — in thư mục tuyệt đối của app từ PORTFOLIO; không có thì mã 1
+app_dir() {
+  local slug idea stage mkt dir
+  [ -n "${1:-}" ] || return 1
+  while IFS='|' read -r slug idea stage mkt dir; do
+    [ "$slug" = "$1" ] && { printf '%s\n' "$dir"; return 0; }
+  done <<EOF
+$(apps)
+EOF
+  return 1
+}
+# paused_note — công ty PAUSED thì in dòng nhắc (lệnh mảng do anh mở vẫn chạy)
+paused_note() {
+  case "$(kv "$C/STATE.md" STATUS)" in PAUSED*) echo "(công ty đang tạm dừng — việc này vẫn chạy vì anh mở)" ;; esac
+  return 0
+}
+# mang_cmds — tên các lệnh mảng đang có (hàm ext_<lệnh> từ cs-*.sh), cách nhau bằng dấu cách
+mang_cmds() { declare -F | awk '{ print $3 }' | grep '^ext_' | sed 's/^ext_//; s/_/-/g' | tr '\n' ' ' | sed 's/ $//'; }
+# run_ontick — cuối mỗi lượt tick: gọi mọi hàm ontick_* của mảng trong subshell; lỗi của móc không làm tick lỗi
+run_ontick() {
+  local fn rc
+  for fn in $(declare -F | awk '{ print $3 }' | grep '^ontick_'); do
+    ( "$fn" ) 2>&1; rc=$?
+    [ "$rc" = 0 ] || echo "$(date '+%H:%M') móc $fn lỗi (mã $rc) — bỏ qua"
+  done
+  return 0
 }
 
 # ---------- điều khiển công ty (Trụ sở và skill dùng chung) ----------
@@ -809,7 +949,7 @@ job_state_dir() { # tên việc → thư mục trạng thái của team con (sco
   local d; d=$(job_field "$1" dir)
   # ops/infra/brand/hr (izi-company) và mọi vai nhân viên izi-staff không có STATE riêng: trỏ vào thư mục không có
   # STATE.md để không hiện nhầm STATE của team code (vai nhân viên: mọi loại không phải loại gốc, kể cả khi đã nghỉ)
-  case "${1##*.}" in scout|spec|review) printf '%s/scout' "$d" ;; mkt|mkttick) printf '%s/mkt' "$d" ;; setup|build|qa|release|feedback) printf '%s/qa' "$d" ;; *) printf '%s/.izi-company' "$d" ;; esac
+  case "${1##*.}" in scout|spec|review) printf '%s/scout' "$d" ;; mkt|mkttick) printf '%s/mkt' "$d" ;; setup|build|qa|release|feedback|store) printf '%s/qa' "$d" ;; *) printf '%s/.izi-company' "$d" ;; esac
 }
 
 cmd_live() {
@@ -938,7 +1078,7 @@ cmd_tick() { # $1 = --force: bỏ qua phép so "có gì đổi" (anh bấm Chạ
   echo "$NOW" > "$TICK_LOCK/at"
   trap 'rm -rf "$TICK_LOCK"' EXIT
   st=$(kv "$C/STATE.md" STATUS)
-  case "$st" in PAUSED*) echo "$(date '+%H:%M') công ty đang PAUSED — bỏ qua"; exit 0 ;; esac
+  case "$st" in PAUSED*) echo "$(date '+%H:%M') công ty đang PAUSED — bỏ qua"; run_ontick; exit 0 ;; esac
   if [ "$force" = "--force" ]; then need="anh bấm chạy ngay"
   elif [ -n "$ev" ]; then need="$ev"
   else
@@ -952,7 +1092,7 @@ cmd_tick() { # $1 = --force: bỏ qua phép so "có gì đổi" (anh bấm Chạ
   fi
   od=$(inbox_overdue | tr '\n' ' ' | sed 's/ $//')
   [ -n "$od" ] && [ "$force" != "--force" ] && need="${need:+$need, }anh chưa trả lời quá $(cfg TỰ_CHỌN_SAU 0)h: $od"
-  if [ -z "$need" ]; then echo "$(date '+%H:%M') không có gì đổi — không gọi Claude"; exit 0; fi
+  if [ -z "$need" ]; then echo "$(date '+%H:%M') không có gì đổi — không gọi Claude"; run_ontick; exit 0; fi
   mkdir -p "$C/runs/$TODAY"; log="$C/runs/$TODAY/tick-$(date +%H%M).log"
   flags=$(cfg CHILD_FLAGS "")
   sid=$(new_sid)
@@ -971,6 +1111,7 @@ cmd_tick() { # $1 = --force: bỏ qua phép so "có gì đổi" (anh bấm Chạ
   if [ "$rc" != 0 ]; then
     # lượt hỏng (hết hạn mức, mất mạng, sai model…): không ghi dấu, lượt sau thử lại
     echo "$(date '+%H:%M') LỖI: /company tick thoát mã $rc — lượt sau thử lại · $(tail -1 "$log" 2>/dev/null | cut -c1-160)"
+    run_ontick
     return 0
   fi
   # mục quá hạn đã đưa điều phối xét một lần: tự chọn được hay không (cần tay anh) cũng không gọi lại vì nó
@@ -981,6 +1122,8 @@ cmd_tick() { # $1 = --force: bỏ qua phép so "có gì đổi" (anh bấm Chạ
   if [ -s "$J/.tick-pending" ]; then
     ( cd "$ROOT" && sleep 3 && IZI_COMPANY_ROOT="$ROOT" exec nohup bash "$SELF" tick --pending ) >> "$C/runs/cron.log" 2>&1 </dev/null &
   fi
+  # móc của mảng (ontick_*: sao lưu…) — cả khi không gọi Claude (các nhánh exit ở trên cũng gọi)
+  run_ontick
 }
 
 cmd_kick() { # gọi một lượt điều phối ngay, chạy nền (Trụ sở: nút "Chạy lượt ngay", và sau khi anh trả lời INBOX)
@@ -1972,13 +2115,25 @@ cmd_init() {
   mkdir -p "$C/reports" "$C/apps" "$C/runs" "$C/bin" "$J" "$root/lab" "$root/apps"
   # chép qua file tạm rồi mv: không ghi đè lên script đang được launchd chạy dở
   if [ "$0" -ef "$C/bin/company.sh" ]; then :; else cp "$0" "$C/bin/.company.sh.new" 2>/dev/null && chmod +x "$C/bin/.company.sh.new" && mv -f "$C/bin/.company.sh.new" "$C/bin/company.sh"; fi
-  # Trụ sở: hq.py + hq.html nằm cạnh script nguồn (thư mục plugin); boss-msg.sh không chép (hook chạy từ plugin)
-  local src f; src=$(dirname "$SELF")
-  for f in hq.py hq.html hq_tunnel.py; do
-    [ -f "$src/$f" ] || continue
-    [ "$src/$f" -ef "$C/bin/$f" ] && continue
-    cp "$src/$f" "$C/bin/.$f.new" 2>/dev/null && mv -f "$C/bin/.$f.new" "$C/bin/$f"
+  # Trụ sở: hq.py + hq.html + các mảng (hq_*.py, cs-*.sh, hq-ui/) nằm cạnh script nguồn (thư mục plugin);
+  # boss-msg.sh không chép (hook chạy từ plugin), hq_mock.py là server giả của test
+  local src f b; src="$SELF_DIR"
+  for f in "$src"/hq.py "$src"/hq.html "$src"/hq_*.py "$src"/cs-*.sh; do
+    [ -f "$f" ] || continue
+    b=$(basename "$f"); [ "$b" = hq_mock.py ] && continue
+    [ "$f" -ef "$C/bin/$b" ] && continue
+    cp "$f" "$C/bin/.$b.new" 2>/dev/null && mv -f "$C/bin/.$b.new" "$C/bin/$b"
   done
+  if [ -d "$src/hq-ui" ] && ! [ "$src/hq-ui" -ef "$C/bin/hq-ui" ]; then
+    mkdir -p "$C/bin/hq-ui"
+    for f in "$src"/hq-ui/*; do
+      [ -f "$f" ] || continue
+      b=$(basename "$f")
+      cp "$f" "$C/bin/hq-ui/.$b.new" 2>/dev/null && mv -f "$C/bin/hq-ui/.$b.new" "$C/bin/hq-ui/$b"
+    done
+    # file trang đã bỏ khỏi plugin thì bỏ luôn ở bản chép (không để tab cũ còn nạp)
+    for f in "$C/bin/hq-ui"/*; do [ -f "$f" ] && [ ! -f "$src/hq-ui/$(basename "$f")" ] && rm -f "$f"; done
+  fi
   orders_init
   # Nhân sự (HR): hồ sơ tuyển company/hr/, danh sách nhân viên STAFF.md; khoá CONFIG mới chỉ thêm khi thiếu (không đụng giá trị đã có)
   mkdir -p "$C/hr"
@@ -2038,6 +2193,8 @@ CMD="${1:-}"; [ $# -gt 0 ] && shift
 if [ "$CMD" = init ]; then cmd_init; exit 0; fi
 ROOT=$(find_root) || die "không tìm thấy company/CONFIG.md từ $PWD trở lên — chạy /company-setup trong thư mục công ty (hoặc đặt IZI_COMPANY_ROOT)"
 C="$ROOT/company"; J="$C/.jobs"; mkdir -p "$J"
+# mảng của Trụ sở điều khiển: cs-<mảng>.sh cạnh script chỉ định nghĩa hàm (ext_<lệnh>, ontick_<mảng>, hàm riêng)
+for f in "$SELF_DIR"/cs-*.sh; do [ -f "$f" ] && . "$f"; done; unset f
 case "$CMD" in
   status) cmd_status "${1:-}" ;;
   chrome) cmd_chrome "$@" ;;
@@ -2071,5 +2228,10 @@ case "$CMD" in
   hire) cmd_hire "$@" ;;
   secrets-path) secrets_path; echo ;;
   root) echo "$ROOT" ;;
-  *) sed -n '2,/^set -u/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *)
+    # lệnh lạ: mảng có hàm ext_<lệnh> (dấu - thành _) thì giao cho nó, không thì in cách dùng
+    if [ -n "$CMD" ] && declare -F "ext_${CMD//-/_}" >/dev/null 2>&1; then "ext_${CMD//-/_}" "$@"; exit $?; fi
+    sed -n '2,/^set -u/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+    echo "mảng: $(mang_cmds | sed 's/^$/(chưa có)/')"
+    exit 1 ;;
 esac

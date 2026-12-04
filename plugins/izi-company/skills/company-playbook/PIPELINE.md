@@ -234,8 +234,16 @@ Trang Trụ sở (`company.sh hq start`, `http://127.0.0.1:7710/`) gọi đúng 
 | Nhắn team · chèn vào phiên | `msg <việc> inject "…"` | hook `boss-msg.sh` đưa lời nhắn vào phiên đang chạy; `.jobs/<việc>.msgs.done` ghi lúc giao |
 | Nhắn team · dừng rồi chạy tiếp | `msg <việc> resume "…"` | việc được mở lại bằng `claude --resume <sid>` kèm lời nhắn |
 | Nhắn team · để cho lượt sau | `msg <việc> next "…"` | mục `[MỞ]` trong `company/ORDERS.md` (Bước 2 của skill xử lý) |
+| Ý tưởng · Chạy tìm ý tưởng (track sub/ads/vn, nhanh, auto, ngách) | `scout <track|lab> [quick] [auto] -- "<ngách>"` | việc `<lab>.scout`; dòng DECISIONS |
+| Ý tưởng · Duyệt thẻ | `idea approve <lab>:IDEA-xxx` | có G1 mở nhắc thẻ → `→ Trả lời:` + lượt CEO; không → IDEAS `approved`, việc `<lab>.spec` (= G1 đã duyệt) |
+| Ý tưởng · Gác lại / Loại / Hồi sinh | `idea park|kill|revive <ref> -- "<lý do>"` | ô Trạng thái của IDEAS + Nhật ký thẻ; loại cả ngách → `LOẠI THÊM`; hồi sinh → mục ORDERS cho `<lab>.scout` |
+| Dev · Chạy test–fix / Phát hành / Phản hồi / Kiểm store | `team <slug> test|release|feedback|storecheck [quick|all] -- "<yêu cầu>"` | việc `<slug>.qa|release|feedback|store`; yêu cầu → `handoff/CHANGE-….md`; phát hành = G4 đã duyệt |
+| Dev · Nhắn dev / đổi ưu tiên bug | `team <slug> note [--bug BUG-x] [--pri p] -- "…"` | inject vào việc đang chạy, không thì ORDERS cho `<slug>.qa` |
+| Marketing · duyệt/loại bài, giai đoạn, thị trường, chế độ duyệt, tick, đóng tuần, dừng | `mkt <slug> <op> …` | lệnh `/izi-marketing:mkt <op>` (inject nếu mkt đang chạy, không thì việc `<slug>.mkt`/`.mkttick`) |
+| Cài đặt · đổi một khoá CONFIG / lịch | `config set <KHOÁ> <giá trị>` / `config cron <phút>` | dòng CONFIG (giữ chú thích); DECISIONS `CONFIG <KHOÁ>: cũ → mới` |
+| Cài đặt · Bật sao lưu / Sao lưu ngay | `backup init` / `backup run` | `company/.backup.git`, `.jobs/.backup-last`; repo GitHub private |
 
-Mọi lời nhắn đều có một dòng DECISIONS (`Ai` = `anh`). Lời nhắn chỉ là chỉ đạo về cách làm: không mở cổng nào, không thay cho câu trả lời ở cổng đang bật.
+Mọi lời nhắn đều có một dòng DECISIONS (`Ai` = `anh`). Lời nhắn chỉ là chỉ đạo về cách làm: không mở cổng nào, không thay cho câu trả lời ở cổng đang bật. Riêng các nút ở tab (Ý tưởng, Dev, Marketing, Cài đặt) là **lệnh trực tiếp**: anh bấm là đã quyết (duyệt thẻ = G1, phát hành = G4); CEO không đảo và không hỏi lại. Chi tiền vẫn chỉ qua G5 — không nút nào của Trụ sở chi tiền.
 
 ## Giữ dòng chảy
 

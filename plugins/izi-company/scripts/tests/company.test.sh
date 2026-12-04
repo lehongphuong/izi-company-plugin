@@ -1,61 +1,15 @@
 #!/usr/bin/env bash
 # Kiểm thử company.sh và secret-guard.sh bằng một workspace giả và một `claude` giả. Chạy: bash scripts/tests/company.test.sh
-HERE=$(cd "$(dirname "$0")/.." && pwd); SH="$HERE/company.sh"; GUARD="$HERE/secret-guard.sh"
-T=$(mktemp -d)
-# dọn: Trụ sở giả và tiến trình chiếm cổng còn chạy nền (nếu test dừng giữa chừng)
-cleanup() {
-  local p
-  for p in $(cat "$T/ws/company/.jobs/hq.pid" 2>/dev/null) ${OCC:-}; do kill "$p" 2>/dev/null; done
-  rm -rf "$T"
-}
-trap cleanup EXIT
-PASS=0; FAIL=0
-ok() { PASS=$((PASS+1)); }
-no() { FAIL=$((FAIL+1)); printf 'FAIL: %s\n' "$1"; }
-has() { case "$2" in *"$3"*) ok ;; *) no "$1 — thiếu '$3' trong: $(printf '%s' "$2" | head -5)" ;; esac; }
-hasnt() { case "$2" in *"$3"*) no "$1 — không được có '$3'" ;; *) ok ;; esac; }
-
-mkdir -p "$T/home" "$T/bin" "$T/ws"; export HOME="$T/home"
-# `claude plugin …` (hire, preflight): ghi lệnh vào $FAKE_PLUGIN_LOG, `plugin list` in $FAKE_PLUGIN_LIST,
-# FAKE_PLUGIN_FAIL=<validate|marketplace|list|install|update> làm lệnh đó lỗi — không bao giờ đụng plugin thật của máy
-cat > "$T/bin/claude" <<'FAKE'
-#!/bin/bash
-if [ "$1" = plugin ]; then
-  echo "$* cwd=$PWD" >> "${FAKE_PLUGIN_LOG:-/dev/null}"
-  [ "$2" = list ] && printf '%s\n' "${FAKE_PLUGIN_LIST:-}"
-  [ -n "${FAKE_PLUGIN_FAIL:-}" ] && [ "$2" = "$FAKE_PLUGIN_FAIL" ] && exit 1
-  exit 0
-fi
-FAKE
-printf 'echo "Permission allow rule (x): y"\necho "fake: $* cwd=$PWD co=$IZI_COMPANY key=${POST_FOR_ME_API_KEY:+set}"\necho "env: j=${IZI_J:-} n=${IZI_NAME:-} s=${IZI_SID:-}"\nsleep "${FAKE_SLEEP:-0}"\nexit "${FAKE_EXIT:-0}"\n' >> "$T/bin/claude"; chmod +x "$T/bin/claude"
-export FAKE_PLUGIN_LOG="$T/claude-plugin.log"
-export CLAUDE_BIN="$T/bin/claude"
-# việc xong không tự gọi lượt trong các test khác (test riêng ở mục "lượt do việc xong")
-export IZI_JOB_TICK=0
-# không bao giờ đóng tab Chrome thật của máy chạy test
-export IZI_TABSWEEP_DRY=1
-cd "$T/ws" || exit 1
+# Phần dựng chung (thư mục tạm, HOME giả, `claude` giả, mk_workspace, ok/no/has/hasnt, jf/wait_for) ở lib.sh — test mảng dùng lại.
+. "$(dirname "$0")/lib.sh"
 
 out=$(bash "$SH" status 2>&1); has "chưa setup thì báo lỗi" "$out" "company-setup"
-out=$(bash "$SH" init); has "init in đường dẫn bí mật" "$out" "secrets.env"
-SEC="$HOME/.izi-company/ws/secrets.env"
+out=$(mk_workspace); has "init in đường dẫn bí mật" "$out" "secrets.env"
 [ -f "$SEC" ] && ok || no "init tạo file bí mật"
 perm=$(stat -f '%Lp' "$SEC" 2>/dev/null || stat -c '%a' "$SEC"); [ "$perm" = 600 ] && ok || no "file bí mật quyền 600 (đang $perm)"
 [ -x company/bin/company.sh ] && ok || no "init chép script vào company/bin"
 grep -q '^/apps/' .gitignore && ok || no "gitignore có /apps/"
-printf 'MAX_BUILDS: 1\nCHILD_FLAGS: --flag-x  (chú thích)\nGIỜ_BÁO_CÁO: 00\n' > company/CONFIG.md
-echo 'POST_FOR_ME_API_KEY=abc123456789' >> "$SEC"
-
-mkdir -p lab/scout apps/demo/qa apps/demo/mkt
-printf 'STATUS: NEED_HUMAN\nBƯỚC: 5 chờ duyệt\nLý do: chọn ý tưởng\nCần làm: trả lời IDEA-xxx\n\n## Nhật ký\n- x\n' > lab/scout/STATE.md
-printf '| ID | Tên | Track | Ngách | Điểm | Verdict | Trạng thái | Vòng |\n|---|---|---|---|---|---|---|---|\n| IDEA-007 | A | sub | n | 78 | KEEP | validated | W49 |\n| IDEA-008 | B | sub | n | 50 | KILL | killed | W49 |\n' > lab/scout/IDEAS.md
-printf 'STATUS: RUNNING\nVòng: 2\nBước: 4\n\n## Nhật ký\n- a\n' > apps/demo/qa/STATE.md
-printf '| ID | Pri | Type | Comp | Status | Title | Assignee |\n|---|---|---|---|---|---|---|\n| BUG-001 | high | bug | web | done | t | dev |\n| BUG-002 | urgent | bug | mobile | open | t | - |\n| BUG-003 | medium | ux | web | reopened | t | - |\n' > apps/demo/qa/BUGS.md
-printf '| ID | Pri | Wave | Comp | Status | Title | Depends | Assignee |\n|---|---|---|---|---|---|---|---|\n| FEAT-000 | must | B0 | all | merged | n | - | dev |\n| FEAT-001 | must | B1 | m | in_progress | n | - | dev |\n| FEAT-002 | must | B1 | m | todo | n | - | - |\n' > apps/demo/qa/FEATURES.md
-printf 'STATUS: WAITING\nGIAI ĐOẠN: pre\nTUẦN: 2\n\n## Việc người thật\n- đăng C-004\n\n## Nhật ký\n' > apps/demo/mkt/STATE.md
-printf '| FB-001 | a |\n| FB-002 | b |\n' > apps/demo/mkt/PRODUCT_FEEDBACK.md
-printf '| FB | Ngày |\n| FB-001 | x |\n' > apps/demo/qa/FEEDBACK_INTAKE.md
-echo '| demo | IDEA-007 | build | pre | apps/demo | - | chờ | 2026-12-01 |' >> company/PORTFOLIO.md
+grep -q '^POST_FOR_ME_API_KEY=abc123456789$' "$SEC" && ok || no "mk_workspace ghi khoá vào file bí mật"
 
 out=$(bash "$SH" status)
 has "status: lab NEED_HUMAN" "$out" "scout: STATUS NEED_HUMAN"
@@ -209,11 +163,6 @@ has "guard: chặn ghi mật khẩu vào company/" "$(g '{"tool_name":"Write","t
 has "guard: chặn git add secrets" "$(g '{"tool_name":"Bash","tool_input":{"command":"git add .env"}}')" '"deny"'
 
 # ================= Trụ sở (HQ): lệnh mới của company.sh =================
-JJ=company/.jobs
-jf() { grep -m1 "^$2=" "$JJ/$1.job" | cut -d= -f2-; }
-# chờ_tới <giây> <lệnh…> — thử lại tới khi lệnh đúng (cho việc chạy nền)
-wait_for() { local n=$(( $1 * 5 )); shift; while [ $n -gt 0 ]; do "$@" && return 0; sleep 0.2; n=$((n-1)); done; return 1; }
-not_alive() { ! kill -0 "$(jf "$1" pid)" 2>/dev/null; }
 has "init tạo ORDERS.md" "$(cat company/ORDERS.md)" "Điều phối đọc mục [MỞ] mỗi lượt."
 
 # --- run: mã phiên ---
@@ -812,7 +761,7 @@ out=$(bash "$SH" msg demo.content-editor next "làm 20 mục"); has "msg: việc
 wait_for 6 not_alive demo.content-editor
 has "việc nhân viên chạy đúng prompt" "$(cat company/runs/*/demo.content-editor-*.log)" "-p /izi-staff:content-editor thử"
 out=$(bash "$SH" run demo.translator apps/demo x 2>&1); rc=$?; [ $rc = 1 ] && ok || no "run: vai tạm nghỉ trả 1"
-has "run: lỗi liệt kê cả vai nhân viên" "$out" "|brand|hr> hoặc vai nhân viên <app>.<content-editor>"
+has "run: lỗi liệt kê cả vai nhân viên" "$out" "|brand|hr|store> hoặc vai nhân viên <app>.<content-editor>"
 bash "$SH" staff set NV-001 nghỉ >/dev/null
 out=$(bash "$SH" run demo.content-editor apps/demo x 2>&1); rc=$?; [ $rc = 1 ] && ok || no "run: vai nghỉ bị từ chối (đang $rc)"; has "run: vai nghỉ" "$out" "tên việc sai"
 out=$(bash "$SH" run company.hr . "/izi-company:hr need \"biên tập N3\" --app demo"); has "run: company.hr" "$out" "ĐÃ MỞ: company.hr"
@@ -1008,4 +957,127 @@ out=$(bash "$SH" hire REQ-011); rc=$?; [ $rc = 5 ] && ok || no "hire sửa NV kh
 unset IZI_GH FAKE_GH_LOG IZI_STAFF_REPO GIT_CONFIG_NOSYSTEM
 sed -i.bak '/^STAFF_REPO_URL:/d' company/CONFIG.md
 
-printf 'PASS %d/%d\n' "$PASS" "$((PASS+FAIL))"; [ "$FAIL" = 0 ]
+
+# ================= Trụ sở điều khiển — lõi (docs/hq/CONTROL-SPEC.md §2.1, §2.5) =================
+# --- lệnh lạ, mảng giả cs-zz.sh: ext_<lệnh>, ontick_*, hàm dùng chung ---
+out=$(bash "$SH" khonglenhnao 2>&1); rc=$?; [ $rc = 1 ] && ok || no "lệnh lạ không có ext_ trả 1 (đang $rc)"
+has "lệnh lạ: in cách dùng" "$out" "company.sh hq start|stop|status|open|url|serve"
+has "lệnh lạ: dòng mảng" "$out" "mảng: "
+PX="$T/plugx"; mkdir -p "$PX"; cp "$SH" "$PX/company.sh"
+cat > "$PX/cs-zz.sh" <<'ZZ'
+# mảng giả cho test lõi: chỉ định nghĩa hàm
+ext_zz() { echo "zz: $*"; return 6; }
+ext_zz_top() { echo "zz-top: $*"; }
+ext_zz_cell() { md_cell_set "$@"; }
+ext_zz_get() { md_cell_get "$@"; }
+ext_zz_order() { order_add "$@"; }
+ext_zz_dec() { decision "$@"; }
+ext_zz_log() { state_log "$*"; }
+ext_zz_lab() { lab_of_track "$1"; }
+ext_zz_app() { app_dir "$1"; }
+ext_zz_busy() { job_busy "$@"; }
+ext_zz_paused() { paused_note; }
+ontick_zz() { echo "móc zz chạy"; echo x >> "$J/zz-ticks"; }
+ontick_zzbad() { echo "móc hỏng"; exit 7; }
+ZZ
+ZSH="$PX/company.sh"
+out=$(bash "$ZSH" zz a "b c"); rc=$?; has "ext: gọi ext_zz kèm đối số" "$out" "zz: a b c"; [ $rc = 6 ] && ok || no "ext: trả đúng mã của hàm mảng (đang $rc)"
+has "ext: dấu - thành _" "$(bash "$ZSH" zz-top x)" "zz-top: x"
+out=$(bash "$ZSH" khonglenhnao 2>&1); rc=$?; [ $rc = 1 ] && ok || no "có mảng mà lệnh lạ vẫn trả 1"
+has "usage liệt kê lệnh mảng" "$out" "mảng: zz zz-app zz-busy zz-cell"
+# móc tick: chạy cả khi không có gì đổi, móc lỗi không làm tick lỗi
+rm -rf "$JJ/.tick.lock" "$JJ/zz-ticks"
+bash "$ZSH" tick >/dev/null 2>&1; rm -f "$JJ/zz-ticks"
+out=$(bash "$ZSH" tick 2>&1); rc=$?; [ $rc = 0 ] && ok || no "tick có móc lỗi vẫn trả 0 (đang $rc)"
+has "tick: gọi ontick_zz" "$out" "móc zz chạy"
+has "tick: đầu ra móc hỏng vẫn vào log" "$out" "móc hỏng"
+has "tick: báo móc lỗi" "$out" "móc ontick_zzbad lỗi (mã 7)"
+[ "$(grep -c x "$JJ/zz-ticks" 2>/dev/null)" = 1 ] && ok || no "tick: móc chạy đúng một lần"
+[ -d "$JJ/.tick.lock" ] && no "tick có móc vẫn gỡ khoá" || ok
+sed -i.bak 's/^STATUS: RUNNING/STATUS: PAUSED/' company/STATE.md
+out=$(bash "$ZSH" tick 2>&1); has "tick PAUSED vẫn gọi móc" "$out" "móc zz chạy"; has "tick PAUSED" "$out" "PAUSED"
+has "paused_note khi PAUSED" "$(bash "$ZSH" zz-paused)" "(công ty đang tạm dừng — việc này vẫn chạy vì anh mở)"
+sed -i.bak 's/^STATUS: PAUSED/STATUS: RUNNING/' company/STATE.md
+[ -z "$(bash "$ZSH" zz-paused)" ] && ok || no "paused_note khi chạy thì im"
+# md_cell_set / md_cell_get
+cat > "$T/feat.md" <<'MD'
+# Tính năng
+
+| ID | Pri | Wave | Comp | Status | Title |
+|---|---|---|---|---|---|
+| FEAT-000 | must | B0 | all | merged (abc) | nền |
+| FEAT-001 |  must | B1 | m | in_progress | a \| b |
+
+## Ghi chú
+| ID | Status |
+|---|---|
+| FEAT-001 | khác |
+MD
+cp "$T/feat.md" "$T/feat.orig"
+has "md_cell_get: đọc ô merged (abc)" "$(bash "$ZSH" zz-get "$T/feat.md" FEAT-000 Status)" "merged (abc)"
+bash "$ZSH" zz-cell "$T/feat.md" FEAT-001 Status "merged (def)"; rc=$?; [ $rc = 0 ] && ok || no "md_cell_set trả 0 (đang $rc)"
+grep -qxF '| FEAT-001 |  must | B1 | m | merged (def) | a \| b |' "$T/feat.md" && ok || no "md_cell_set: chỉ đổi đúng ô, giữ ô có \\| ($(grep 'FEAT-001 |  must' "$T/feat.md"))"
+[ "$(diff "$T/feat.orig" "$T/feat.md" | grep -c '^[<>]')" = 2 ] && ok || no "md_cell_set: chỉ đổi một dòng"
+grep -qxF '| FEAT-001 | khác |' "$T/feat.md" && ok || no "md_cell_set: không đụng bảng thứ hai"
+has "md_cell_get sau khi sửa" "$(bash "$ZSH" zz-get "$T/feat.md" FEAT-001 Status)" "merged (def)"
+bash "$ZSH" zz-cell "$T/feat.md" FEAT-001 Title 'x | y'; grep -q '| merged (def) | x / y |$' "$T/feat.md" && ok || no "md_cell_set: | trong giá trị thành /"
+bash "$ZSH" zz-cell "$T/feat.md" FEAT-999 Status x; rc=$?; [ $rc = 1 ] && ok || no "md_cell_set ID không có trả 1 (đang $rc)"
+bash "$ZSH" zz-cell "$T/feat.md" FEAT-001 Nope x; rc=$?; [ $rc = 1 ] && ok || no "md_cell_set cột không có trả 1 (đang $rc)"
+bash "$ZSH" zz-get "$T/feat.md" FEAT-999 Status >/dev/null; rc=$?; [ $rc = 1 ] && ok || no "md_cell_get ID không có trả 1"
+ls "$T"/.feat.md.tmp.* >/dev/null 2>&1 && no "md_cell_set không để lại file tạm" || ok
+# order_add: số tăng, khối trên cùng
+n1=$(bash "$ZSH" zz-order demo.qa "lời dặn một"); n2=$(bash "$ZSH" zz-order demo.qa "lời dặn hai")
+case "$n1" in O-[0-9]*) ok ;; *) no "order_add in O-<n> (đang '$n1')" ;; esac
+[ "${n2#O-}" = $(( ${n1#O-} + 1 )) ] && ok || no "order_add tăng số ($n1 → $n2)"
+grep -E '^### ' company/ORDERS.md | head -1 | grep -qE "^### $n2 \[MỞ\] demo\.qa — [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$" && ok || no "order_add: khối mới trên cùng"
+out=$(bash "$SH" msg demo.review next "qua msg"); has "msg next vẫn dùng order_add" "$out" "ĐÃ GHI LỜI DẶN O-$(( ${n2#O-} + 1 )) cho lượt sau"
+# decision: thoát |, cắt 160 ký tự
+bash "$ZSH" zz-dec anh demo "mkt approve V-1 | V-2" "qua Trụ sở"
+has "decision: thoát |" "$(cat company/DECISIONS.md)" "| $(date +%Y-%m-%d) | anh | demo | mkt approve V-1 / V-2 | qua Trụ sở | |"
+bash "$ZSH" zz-dec anh - "$(python3 -c 'print("ê"*200)')" "dài"
+[ "$(tail -1 company/DECISIONS.md | python3 -c 'import sys;print(sys.stdin.read().split("|")[4].strip().count("ê"))')" = 160 ] && ok || no "decision: cắt việc ≤160 ký tự"
+# state_log: vào cuối ## Nhật ký (không phải cuối file)
+printf 'STATUS: RUNNING\n\n## Nhật ký\n- 12-01 10:00 cũ\n\n## Việc kế tiếp\n- x\n' > company/STATE.md
+bash "$ZSH" zz-log "anh mở lab.scout qua Trụ sở"
+[ "$(sed -n 5p company/STATE.md | sed -E 's/^- [0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} //')" = "anh mở lab.scout qua Trụ sở" ] && ok || no "state_log: dòng mới ngay sau dòng nhật ký cuối"
+[ "$(tail -1 company/STATE.md)" = "- x" ] && ok || no "state_log: giữ mục sau"
+printf 'STATUS: RUNNING\n' > company/STATE.md; bash "$ZSH" zz-log "lần đầu"
+has "state_log: tạo mục Nhật ký khi thiếu" "$(cat company/STATE.md)" "## Nhật ký"
+# lab_of_track / app_dir / job_busy
+mkdir -p lab-ads/scout lab-x/scout; printf 'TRACK: vn  (chú thích)\n' > lab-x/scout/CONFIG.md
+printf 'TRACK: sub, ads\n' >> company/CONFIG.md
+has "lab_of_track: tên lab" "$(bash "$ZSH" zz-lab lab-x)" "lab-x"
+has "lab_of_track: lab-<track>" "$(bash "$ZSH" zz-lab ads)" "lab-ads"
+has "lab_of_track: TRACK của lab" "$(bash "$ZSH" zz-lab vn)" "lab-x"
+has "lab_of_track: lab chung theo TRACK công ty" "$(bash "$ZSH" zz-lab sub)" "lab"
+out=$(bash "$ZSH" zz-lab zz); rc=$?; [ $rc = 1 ] && ok || no "lab_of_track không có trả 1"; has "lab_of_track: lý do" "$out" "không có lab cho track zz — tạo lab-zz/ bằng /company-setup check"
+rm -rf lab-ads lab-x; sed -i.bak '/^TRACK:/d' company/CONFIG.md
+[ "$(bash "$ZSH" zz-app demo)" = "$T/ws/apps/demo" ] && ok || no "app_dir: thư mục tuyệt đối"
+bash "$ZSH" zz-app nope >/dev/null; [ $? = 1 ] && ok || no "app_dir: app lạ trả 1"
+bash "$ZSH" zz-busy nope.qa demo.review; [ $? = 1 ] && ok || no "job_busy: không việc nào chạy trả 1"
+FAKE_SLEEP=3 bash "$SH" run demo.review apps/demo x >/dev/null
+bash "$ZSH" zz-busy nope.qa demo.review; [ $? = 0 ] && ok || no "job_busy: có việc đang chạy trả 0"
+# --- count_col: ô trạng thái kèm mã commit `merged (abc)` vẫn đếm là merged ---
+echo '| FEAT-003 | must | B1 | m | merged (758fc9e) | n | - | dev |' >> apps/demo/qa/FEATURES.md
+echo '| FEAT-004 | must | B1 | m | **Merged** | n | - | dev |' >> apps/demo/qa/FEATURES.md
+has "status: đếm merged (hash)" "$(bash "$SH" status)" "tính năng: 3 merged / 1 đang làm / 1 chờ"
+# --- loại việc nhẹ store: STATE ở qa/, không bị MAX_BUILDS chặn ---
+FAKE_SLEEP=3 bash "$SH" run demo.build apps/demo "/izi-team:team" >/dev/null
+out=$(bash "$SH" run demo.store apps/demo "chỉ kiểm store"); has "run: store là việc nhẹ" "$out" "ĐÃ MỞ: demo.store"
+has "live: store đọc STATE qa/" "$(bash "$SH" live)" "trạng thái: STATUS"
+wait_for 6 not_alive demo.build; wait_for 5 not_alive demo.store; wait_for 5 not_alive demo.review
+# --- init chép hq_*.py (trừ hq_mock.py), cs-*.sh, hq-ui/ ---
+echo '# zz' > "$T/plug/hq_zz.py"; echo '# mock' > "$T/plug/hq_mock.py"; echo 'ext_q() { :; }' > "$T/plug/cs-q.sh"
+mkdir -p "$T/plug/hq-ui"; echo '/* core */' > "$T/plug/hq-ui/core.js"; echo '/* cũ */' > "$T/plug/hq-ui/old.js"; echo 'body{}' > "$T/plug/hq-ui/app.css"
+( cd "$T/ws2" && bash "$T/plug/company.sh" init >/dev/null )
+[ -f "$T/ws2/company/bin/hq_zz.py" ] && ok || no "init chép hq_*.py"
+[ -f "$T/ws2/company/bin/hq_mock.py" ] && no "init không chép hq_mock.py" || ok
+[ -f "$T/ws2/company/bin/cs-q.sh" ] && ok || no "init chép cs-*.sh"
+[ -f "$T/ws2/company/bin/hq-ui/core.js" ] && [ -f "$T/ws2/company/bin/hq-ui/app.css" ] && ok || no "init chép hq-ui/"
+rm -f "$T/plug/hq-ui/old.js"; echo '/* mới */' > "$T/plug/hq-ui/core.js"
+( cd "$T/ws2" && bash "$T/plug/company.sh" init >/dev/null )
+[ -f "$T/ws2/company/bin/hq-ui/old.js" ] && no "init bỏ file trang đã gỡ khỏi plugin" || ok
+has "init chép lại hq-ui/ bản mới" "$(cat "$T/ws2/company/bin/hq-ui/core.js")" "mới"
+ls "$T/ws2/company/bin/hq-ui"/.*.new "$T/ws2/company/bin"/.*.new >/dev/null 2>&1 && no "init không để lại file tạm" || ok
+
+lib_done

@@ -123,6 +123,15 @@ Không mở Claude cũng xem được: trang Trụ sở, `bash company/bin/compa
 - **Nhìn**: team nào đang chạy, bước nào, agent con nào đang làm gì, từng lệnh vừa chạy (đọc transcript Claude Code của đúng phiên nhờ `--session-id`), số token, lượt điều phối gần nhất, app ở giai đoạn nào, nhật ký những gì điều phối tự quyết.
 - **Can thiệp**: trả lời INBOX bằng một nút (điều phối chạy lượt ngay, không chờ 30 phút); tạm dừng / chạy tiếp; chạy lượt ngay; dừng hoặc mở lại một việc; mở văn phòng pixel của izi-team cho app.
 - **Nhắn team đang chạy**: *chèn vào phiên* (hook `boss-msg.sh` đưa lời nhắn vào lần dùng công cụ kế tiếp, team không phải dừng) · *dừng rồi chạy tiếp* (`claude --resume` giữ nguyên ngữ cảnh) · *để cho lượt sau* (`company/ORDERS.md`). Mọi lời nhắn có dòng trong DECISIONS.
+- **Các tab điều khiển** (0.4.0) — mỗi nút gọi một lệnh `company.sh`, có hộp xác nhận, ghi DECISIONS:
+  - **Ý tưởng**: mọi thẻ của mọi lab (lọc track/verdict/trạng thái/vòng, tìm không dấu), chi tiết thẻ (điểm từng phần, nỗi đau kèm trích dẫn, kết luận kiểm chứng, file bàn giao); **Chạy tìm ý tưởng** theo track `sub`/`ads`/`vn` (vòng nhanh, auto, ngách) — `company.sh scout`; **Duyệt** (= G1) / **Gác lại** / **Loại** (kèm loại cả ngách) / **Hồi sinh** — `company.sh idea`.
+  - **Dev**: tính năng theo đợt, bug (lọc, ảnh bằng chứng), store (phiên bản, trạng thái duyệt), việc còn vướng; **Chạy test–fix** (quick/mặc định/all), **Phát hành** (= G4), **Xử lý phản hồi**, **Kiểm trạng thái store** (việc nhẹ `<app>.store`), **Nhắn dev / đổi ưu tiên bug** — `company.sh team`.
+  - **Marketing**: hàng chờ duyệt có xem trước ảnh/video, bảng bài, kênh đã nối, lịch 12 tuần, số liệu tuần, phản hồi người dùng; **Duyệt/Loại bài**, đổi **giai đoạn**/**thị trường**/**chế độ duyệt**, **tick**, **đóng tuần**, **dừng** — `company.sh mkt`.
+  - **Nhân sự**: nhân viên izi-staff, hồ sơ tuyển (JD, chạy thử), cổng G7.
+  - **Nhật ký**: toàn bộ DECISIONS, nút đã bấm, nhật ký điều phối, báo cáo theo ngày.
+  - **Cài đặt**: sửa khoá CONFIG trong danh sách cho phép (track, ngân sách, MAX_*, cổng — G5 luôn bật, tự động…), lịch tự động, **sao lưu**.
+  - **Tổng quan** thêm ô số (ý tưởng đáng xem, bug mở, bài chờ duyệt, việc đang chạy) và **xu hướng 30 ngày** (chỉ mục SQLite dẫn xuất `company/.jobs/hq-index.sqlite`).
+- **Sao lưu**: `company.sh backup init` tạo repo GitHub **private** `<GITHUB_OWNER>/izi-<workspace>-data`, mỗi ngày đẩy `company/`, `lab*/scout/` (trừ evidence), `apps/*/{CLAUDE.md,handoff,qa/*.md,qa/bugs,qa/features,mkt}` (trừ video, file > 5 MB); file chứa giá trị bí mật bị bỏ trước khi commit. Dữ liệu gốc vẫn là file Markdown trên máy.
 - **Thông báo**: tiêu đề tab hiện số việc chờ; bật thông báo trình duyệt để biết khi có mục INBOX mới hoặc một việc chết.
 - **An toàn**: chỉ nghe `127.0.0.1`; nút bấm cần token trong trang và từ chối Host/Origin lạ; giá trị trong file bí mật bị che `•••` ở mọi chỗ trang hiện; nút chỉ gọi các lệnh `company.sh` cố định.
 
@@ -138,7 +147,7 @@ bash company/bin/company.sh hq tunnel status | stop
 - Hai lớp: Cloudflare chặn ở biên; `hq.py` tự xác minh JWT Access (RS256, đúng `aud`/`iss`, email trong danh sách) cho mọi yêu cầu mang tên miền công khai, thiếu cấu hình thì chặn hết. Nút bấm từ xa ghi `anh (từ xa)` và email vào `company/runs/hq-actions.log`.
 - Đã mở ra mạng thì Trụ sở luôn nghe đúng `HQ_PORT` (không nhảy cổng). Văn phòng pixel chỉ mở được trên máy. Máy Mac ngủ thì cả công ty lẫn đường hầm cùng dừng.
 
-Đặc tả: [`docs/hq/SPEC.md`](docs/hq/SPEC.md).
+Đặc tả: [`docs/hq/SPEC.md`](docs/hq/SPEC.md), các tab điều khiển: [`docs/hq/CONTROL-SPEC.md`](docs/hq/CONTROL-SPEC.md).
 
 ### Báo cáo và trạng thái theo ngày
 
@@ -166,17 +175,16 @@ Duyệt ý tưởng (G1) · chi tiền dưới mọi hình thức, kể cả thu
 ## Kiểm thử
 
 ```
-bash plugins/izi-company/scripts/tests/company.test.sh
-python3 plugins/izi-company/scripts/tests/hq.test.py
-bash plugins/izi-company/scripts/tests/boss-msg.test.sh
+bash plugins/izi-company/scripts/tests/run-all.sh                  # mọi bộ test (*.test.sh, *.test.py)
 python3 plugins/izi-company/scripts/tests/hq_mock.py --port 7799   # trang Trụ sở với dữ liệu mẫu, không cần workspace
 ```
 
 - `company.test.sh`: `company.sh` và `secret-guard.sh` trên một workspace giả với một `claude` giả: đọc trạng thái, mở/giới hạn việc chạy nền, lượt tick chỉ gọi Claude khi có thay đổi, các lệnh của Trụ sở (answer, pause, msg, restart, hq), không lộ bí mật.
 - `hq.test.py`: server Trụ sở trên workspace và transcript giả: hình JSON của API, đọc transcript tăng dần, che bí mật, chặn token/Host/Origin sai, nút gọi đúng lệnh.
 - `boss-msg.test.sh`: hook nhắn tin giao đúng một lần, gộp lời nhắn, không chạy ngoài phiên do công ty mở.
+- Mỗi tab một cặp test: `ideas.test.sh` + `hq_ideas.test.py`, `dev.test.sh` + `hq_dev.test.py`, `mkt.test.sh` + `hq_mkt.test.py`, `config.test.sh` + `hq_settings.test.py`, `backup.test.sh` + `hq_index.test.py`, `hq_staff.test.py`.
 
-## Giới hạn hiện tại (0.3.0)
+## Giới hạn hiện tại (0.4.0)
 
 - Nhân viên `izi-staff` chưa chạy trọn trên dữ liệu thật; chất lượng thật được chấm ở việc thử việc đầu tiên.
 - Việc mở bằng bản cũ hơn 0.1.5 không có mã phiên: Trụ sở đoán transcript theo thời gian mở việc, và "dừng rồi chạy tiếp" mở lại từ đầu kèm lời nhắn thay vì `--resume`.
@@ -184,7 +192,8 @@ python3 plugins/izi-company/scripts/tests/hq_mock.py --port 7799   # trang Trụ
 - Chưa chạy trọn một app thật qua cả bốn plugin. Script có kiểm thử tự động; hai skill điều phối thì chưa được thử trên dữ liệu thật, và lần chạy đầu gần như chắc chắn lộ chỗ lệch ở các điểm nối file.
 - Chế độ chạy không người cần izi-scout ≥ 0.2.2, izi-team ≥ 0.6.6, izi-marketing ≥ 0.1.2 (hook `unattended.sh` chặn hộp hỏi khi `IZI_COMPANY=1`). Bản cũ hơn vẫn chạy nhờ `CLAUDE.md`, nhưng câu hỏi lọt qua sẽ treo tới khi quá `MAX_JOB_HOURS`.
 - Trả lời INBOX bằng lệnh, sửa file hoặc nút trên Trụ sở. Trả lời thẳng trên Lark chưa có.
-- Kiểm trạng thái duyệt của store mỗi ngày dựa vào agent `release` của izi-team; chưa có lệnh riêng.
+- Kiểm trạng thái store là việc nhẹ do anh bấm (Dev → Kiểm trạng thái store) hoặc CEO mở; chưa tự chạy mỗi ngày.
+- Trụ sở chỉ có một người dùng (chủ công ty), chưa phân quyền theo vai.
 - Lịch tự động mới có cho macOS (launchd); Linux in sẵn dòng crontab.
 
 ## Lộ trình
@@ -198,6 +207,7 @@ python3 plugins/izi-company/scripts/tests/hq_mock.py --port 7799   # trang Trụ
 - [x] 0.2.0 — công ty tự chủ: điều phối thành CEO tự quyết (`Loại: QUYẾT | TAY`), cổng mặc định chỉ G1 + G5; vai mới Platform Ops, Hạ tầng, Thương hiệu, sổ chi; setup hỏi server / tên miền / Cloudflare từ đầu; `company.sh secret-set`, `ledger`; cần izi-team ≥ 0.7.0, izi-marketing ≥ 0.2.0. Nâng cấp workspace cũ: `/company-setup check`
 - [x] 0.2.3 — Trụ sở từ xa: `company.sh hq tunnel` dựng Cloudflare Tunnel + Access bằng API, `hq.py` xác minh JWT Access
 - [x] 0.3.0 — bộ phận **Nhân sự (HR)**: thiếu người làm thì HR soát agent có sẵn, viết JD, phỏng vấn bản nháp, đề xuất cổng **G7**; duyệt → agent vào plugin mới `izi-staff`, push + PR + merge, cập nhật máy, `company/STAFF.md` (thử việc → chính thức); `company.sh hire`, `company.sh staff`; Trụ sở có khối Nhân sự; nhân viên đầu tiên `content-editor`. Thiết kế: `docs/hr/SPEC.md`
+- [x] 0.4.0 — **Trụ sở điều khiển**: tab Ý tưởng / Dev / Marketing / Nhân sự / Nhật ký / Cài đặt, chạy scout theo track, duyệt/loại/hồi sinh thẻ, test–fix/phát hành/kiểm store, lệnh marketing, sửa CONFIG, xu hướng 30 ngày (SQLite dẫn xuất), sao lưu lên repo GitHub private; tách `hq.py`/`company.sh`/`hq.html` theo mảng. Thiết kế: `docs/hq/CONTROL-SPEC.md`
 - [ ] 0.4 — trả lời cổng duyệt ngay trên Lark
 - [ ] 0.5 — nhiều app song song, tự nâng mức tự chủ theo kết quả các app trước
 

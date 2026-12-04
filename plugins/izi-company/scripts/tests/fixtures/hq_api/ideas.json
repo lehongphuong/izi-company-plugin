@@ -1,0 +1,243 @@
+{
+ "total": 8,
+ "items": [
+  {
+   "ref": "lab-vn:IDEA-030",
+   "lab": "lab-vn",
+   "id": "IDEA-030",
+   "name": "Chấm Nhanh",
+   "track": "vn",
+   "niche": "chấm trắc nghiệm bằng camera cho giáo viên",
+   "score": 74,
+   "verdict": "KEEP",
+   "status": "validated",
+   "round": "2026-W49d",
+   "round_raw": "2026-W49d",
+   "has_card": true,
+   "has_validation": true,
+   "has_handoff": false,
+   "in_inbox": "G1-006"
+  },
+  {
+   "ref": "lab-ads:IDEA-008",
+   "lab": "lab-ads",
+   "id": "IDEA-008",
+   "name": "Thẻ Tám",
+   "track": "ads",
+   "niche": "n",
+   "score": 70,
+   "verdict": "KEEP",
+   "status": "validated",
+   "round": "W49c",
+   "round_raw": "W49c",
+   "has_card": false,
+   "has_validation": false,
+   "has_handoff": false,
+   "in_inbox": null
+  },
+  {
+   "ref": "lab-vn:IDEA-031",
+   "lab": "lab-vn",
+   "id": "IDEA-031",
+   "name": "Sổ Vàng",
+   "track": "vn",
+   "niche": "sổ tích vàng/bạc cá nhân, giá vốn theo lô",
+   "score": 67,
+   "verdict": "KEEP",
+   "status": "scored",
+   "round": "2026-W49d",
+   "round_raw": "2026-W49d",
+   "has_card": true,
+   "has_validation": false,
+   "has_handoff": false,
+   "in_inbox": null
+  },
+  {
+   "ref": "lab-ads:IDEA-007",
+   "lab": "lab-ads",
+   "id": "IDEA-007",
+   "name": "Lịch Mùa Thử",
+   "track": "ads",
+   "niche": "lịch giờ theo mùa",
+   "score": 61,
+   "verdict": "PARK",
+   "status": "parked",
+   "round": "W49c",
+   "round_raw": "W49c",
+   "has_card": true,
+   "has_validation": true,
+   "has_handoff": true,
+   "in_inbox": "G1-003"
+  },
+  {
+   "ref": "lab-ads:IDEA-001",
+   "lab": "lab-ads",
+   "id": "IDEA-001",
+   "name": "Máy Tính Thử",
+   "track": "ads",
+   "niche": "tính phụ cấp",
+   "score": 58,
+   "verdict": "PARK",
+   "status": "parked",
+   "round": "W49b",
+   "round_raw": "W49b",
+   "has_card": true,
+   "has_validation": true,
+   "has_handoff": false,
+   "in_inbox": "G1-003"
+  },
+  {
+   "ref": "lab-vn:IDEA-032",
+   "lab": "lab-vn",
+   "id": "IDEA-032",
+   "name": "Phả Hệ Họ",
+   "track": "vn",
+   "niche": "gia phả dòng họ, in phả đồ",
+   "score": 55,
+   "verdict": "PARK",
+   "status": "parked",
+   "round": "2026-W49d",
+   "round_raw": "2026-W49d",
+   "has_card": true,
+   "has_validation": false,
+   "has_handoff": false,
+   "in_inbox": null
+  },
+  {
+   "ref": "lab-ads:IDEA-009",
+   "lab": "lab-ads",
+   "id": "IDEA-009",
+   "name": "Đổi Tiền Nhanh",
+   "track": "ads",
+   "niche": "tỷ giá chợ đen cho người đi chợ (P-003, P-004; S-011..S-012)",
+   "score": 52,
+   "verdict": "PARK",
+   "status": "scored",
+   "round": "W49d",
+   "round_raw": "W49d (chấm lại 12-03)",
+   "has_card": true,
+   "has_validation": true,
+   "has_handoff": true,
+   "in_inbox": null
+  },
+  {
+   "ref": "lab-ads:IDEA-010",
+   "lab": "lab-ads",
+   "id": "IDEA-010",
+   "name": "Thẻ Nháp",
+   "track": "ads",
+   "niche": "n",
+   "score": null,
+   "verdict": null,
+   "status": "draft",
+   "round": "W49d",
+   "round_raw": "W49d",
+   "has_card": false,
+   "has_validation": false,
+   "has_handoff": false,
+   "in_inbox": null
+  }
+ ],
+ "facets": {
+  "lab": {
+   "lab-ads": 5,
+   "lab-vn": 3
+  },
+  "track": {
+   "ads": 5,
+   "vn": 3
+  },
+  "verdict": {
+   "PARK": 4,
+   "KEEP": 3,
+   "—": 1
+  },
+  "status": {
+   "killed": 5,
+   "parked": 3,
+   "scored": 2,
+   "validated": 2,
+   "draft": 1
+  },
+  "round": {
+   "2026-W49d": 3,
+   "W49c": 2,
+   "W49d": 2,
+   "W49b": 1
+  }
+ },
+ "labs": [
+  {
+   "name": "lab-vn",
+   "track": "vn",
+   "tracks": [
+    "vn"
+   ],
+   "status": "RUNNING",
+   "step": "2 đào nỗi đau",
+   "round_now": "2026-W49d",
+   "reason": null,
+   "todo": null,
+   "last_log": "12-03 08:02 trend-scout nộp SIGNALS.md",
+   "last_round": "2026-W49d",
+   "rounds": 2,
+   "total": 6,
+   "counts": {
+    "killed": 3,
+    "parked": 1,
+    "scored": 1,
+    "validated": 1,
+    "approved": 0,
+    "handed-off": 0
+   },
+   "job": {
+    "name": "lab-vn.scout",
+    "status": "RUNNING",
+    "exit": null,
+    "start": 1796407566,
+    "end": null
+   },
+   "config": {
+    "NGÁCH ƯU TIÊN": "",
+    "LOẠI THÊM": "chấm công/bảng lương ca; sổ nợ",
+    "THỊ TRƯỜNG": "vn=vn"
+   }
+  },
+  {
+   "name": "lab-ads",
+   "track": "ads",
+   "tracks": [
+    "ads"
+   ],
+   "status": "NEED_HUMAN",
+   "step": "5 chờ duyệt",
+   "round_now": "2026-W49c",
+   "reason": "chờ chọn ý tưởng sau kiểm chứng",
+   "todo": "chọn IDEA-001 / IDEA-007 hoặc dừng",
+   "last_log": "13:08 validator IDEA-007 OK: CẦN TEST TRẢ PHÍ",
+   "last_round": "W49d",
+   "rounds": 3,
+   "total": 7,
+   "counts": {
+    "killed": 2,
+    "parked": 2,
+    "scored": 1,
+    "validated": 1,
+    "approved": 0,
+    "handed-off": 0,
+    "draft": 1
+   },
+   "job": null,
+   "config": {
+    "NGÁCH ƯU TIÊN": "công cụ cho người lao động phổ thông",
+    "LOẠI THÊM": "chấm công; sổ nợ/sổ bán hàng; phiếu tiền trọ; tính lương/trợ cấp nghỉ việc theo luật lao động; ôn thi bằng lái (đã KILL ở các vòng 2026-W49)",
+    "THỊ TRƯỜNG": "ads=ph,mx"
+   }
+  }
+ ],
+ "tracks_enabled": [
+  "ads",
+  "vn"
+ ],
+ "sort": "-score"
+}

@@ -8,8 +8,12 @@ mọi yêu cầu mang Host đó phải có JWT Cloudflare Access hợp lệ (RS2
   hq.py --root <workspace> [--port 7710] [--claude-dir ~/.claude]
   hq.py --root <workspace> --dump-state      in JSON của /api/state rồi thoát (chỉ đọc, không mở cổng)
 
-GET  /  /api/ping  /api/state  /api/feed  /api/log  /api/inbox/<id>  /api/file?name=|path=  (path: company/STAFF.md, company/hr/**)
+GET  /  /ui/<file>  /api/ping  /api/state  /api/feed  /api/log  /api/inbox/<id>  /api/file?name=|path=  (path: company/STAFF.md, company/hr/**)
 POST /api/action   → gọi `company.sh <lệnh>` (không bao giờ tự sửa file của công ty)
+
+Trụ sở điều khiển (docs/hq/CONTROL-SPEC.md §2.2): mỗi mảng là một file hq_<mảng>.py cạnh hq.py (danh sách cố định EXT) có hàm
+`register(reg)`; reg (Registry) cho mảng khai báo GET, file thô, hành động, ô số tóm tắt và tab. Thiếu file → mảng đó không có;
+lỗi khi nạp → state["ext_errors"], lõi và các mảng khác chạy tiếp. Trang: hq.html (vỏ) + hq-ui/*.js|css (chèn vào <!--HQ_UI-->).
 
 Không bao giờ in hay trả giá trị bí mật: mọi chuỗi trả ra đi qua bộ che (Masker).
 """
@@ -18,6 +22,8 @@ import base64
 import glob
 import hashlib
 import hmac
+import importlib.util
+import mimetypes
 import json
 import os
 import re
@@ -27,21 +33,31 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import urllib.request
 from collections import deque
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "0.1.7"
+VERSION = "0.4.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
+UI_DIR = os.path.join(HERE, "hq-ui")
+# mảng nạp theo đúng thứ tự này (không quét thư mục: file lạ cạnh hq.py không bao giờ được chạy)
+EXT = ["hq_ideas", "hq_dev", "hq_mkt", "hq_staff", "hq_settings", "hq_index"]
+# thứ tự chèn tài nguyên trang; *.js khác trong hq-ui/ xếp theo tên, sau cùng
+UI_ORDER = ["core", "home", "ideas", "dev", "mkt", "staff", "history", "settings", "backup", "trends"]
+UI_RE = re.compile(r"^[a-z0-9-]+\.(js|css)$")
+POST_LIMIT = 30                  # POST mỗi phút mỗi nguồn (máy / email từ xa)
+SEND_MAX = 200 * 1024 * 1024     # send_file: tối đa 200 MB
 
 STATE_FIELDS = ["BƯỚC", "Bước", "VÒNG", "Vòng", "Đợt", "GIAI ĐOẠN", "TUẦN", "CHUYẾN", "MỨC FIX", "PHÁT HÀNH", "NGÀY RA MẮT"]
-# ops/infra/brand/hr: vai của izi-company (app `company` = việc cấp công ty ở gốc workspace) — khớp JOB_KINDS của company.sh
-JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand|hr)$")
+# ops/infra/brand/hr: vai của izi-company (app `company` = việc cấp công ty ở gốc workspace); store: việc nhẹ kiểm trạng thái
+# store của app (STATE ở qa/) — khớp JOB_KINDS của company.sh
+JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand|hr|store)$")
 COMPANY_ROLES = {"ops": "Platform Ops", "infra": "Hạ tầng", "brand": "Thương hiệu", "hr": "Nhân sự"}
 # loại việc gốc (company.sh JOB_KINDS); loại khác = vai nhân viên izi-staff (docs/hr/SPEC.md §2, §7.1)
-BASE_KINDS = ("scout", "spec", "review", "setup", "build", "qa", "release", "feedback", "mkt", "mkttick", "ops", "infra", "brand", "hr")
+BASE_KINDS = ("scout", "spec", "review", "setup", "build", "qa", "release", "feedback", "mkt", "mkttick", "ops", "infra", "brand", "hr", "store")
 STAFF_ROLE_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 STAFF_JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.([a-z][a-z0-9-]{1,30})$")
 STAFF_STATUSES = ("thử việc", "chính thức", "tạm nghỉ", "nghỉ")
@@ -188,6 +204,183 @@ def safe(fn, default=None):
         return fn()
     except Exception:
         return default
+
+
+CELL_SPLIT = re.compile(r"(?<!\\)\|")
+
+
+def md_cells(line):
+    """Một dòng bảng markdown → các ô (đã strip, `\\|` thành `|`), hoặc None nếu không phải dòng bảng / là dòng |---|."""
+    s = line.strip()
+    if not s.startswith("|"):
+        return None
+    parts = CELL_SPLIT.split(s)
+    cells = parts[1:-1] if s.endswith("|") and len(parts) > 2 else parts[1:]
+    cells = [c.strip().replace("\\|", "|") for c in cells]
+    if cells and all(re.match(r"^:?-{1,}:?$", c or "-") for c in cells):
+        return []
+    return cells
+
+
+def parse_md_tables(text):
+    """Mọi bảng markdown trong text → [{"title": tiêu đề ## gần nhất | None, "header": [...], "rows": [dict theo tên cột]}].
+    Ô thiếu → None; ô thừa bỏ. Cột trùng tên: giữ ô đầu tiên."""
+    out, cur, title = [], None, None
+    for ln in (text or "").splitlines():
+        if ln.startswith("## "):
+            title = ln[3:].strip()
+        c = md_cells(ln)
+        if c is None:
+            cur = None
+            continue
+        if c == []:
+            continue
+        if cur is None:
+            cur = {"title": title, "header": c, "rows": []}
+            out.append(cur)
+            continue
+        row = {}
+        for i, k in enumerate(cur["header"]):
+            if k not in row:
+                row[k] = c[i] if i < len(c) else None
+        cur["rows"].append(row)
+    return out
+
+
+def status_word(cell):
+    """Từ đầu tiên viết thường của ô trạng thái: `merged (758fc9e)` → merged, `**Done** ✅` → done; rỗng → ""."""
+    s = re.sub(r"^[\s*`~]+", "", str(cell or ""))
+    m = re.match(r"[^\s(*`~,;:]+", s)
+    return m.group(0).lower() if m else ""
+
+
+def md_sections(text):
+    """Các mục `## ` → [(tiêu đề, thân)]; phần trước mục đầu (nếu không rỗng) có tiêu đề None."""
+    out, title, buf = [], None, []
+    for ln in (text or "").splitlines():
+        if ln.startswith("## "):
+            if title is not None or "".join(buf).strip():
+                out.append((title, "\n".join(buf).strip("\n")))
+            title, buf = ln[3:].strip(), []
+            continue
+        buf.append(ln)
+    if title is not None or "".join(buf).strip():
+        out.append((title, "\n".join(buf).strip("\n")))
+    return out
+
+
+# ---------------------------------------------------------------- Registry: mảng của Trụ sở điều khiển
+class Registry:
+    """Mảng khai báo qua register(reg) (CONTROL-SPEC §2.2):
+      reg.get(path, fn)            GET khớp đúng đường dẫn; fn(hq, q, path) -> (code, obj)  (obj → JSON, đã che bí mật)
+      reg.get_prefix(prefix, fn)   GET bắt đầu bằng prefix (prefix dài được xét trước)
+      reg.raw_prefix(prefix, fn)   GET trả file: fn(hq, q, path, headers) -> (code, bytes|đường dẫn, ctype, extra_headers)
+      reg.action(name, validate, heavy=False)   validate(body) -> (args cho company.sh, tóm tắt); ném ValueError → 400
+                                                heavy: bool hoặc hàm heavy(body) -> bool (vd chỉ vài op là nặng)
+      reg.summary(fn)              fn(hq, now) -> dict, gộp vào state["summary"][<tên mảng>]
+      reg.tab(id, title, order)    tab cho state["tabs"]
+      reg.on_start(fn)             fn(hq) khi server đã mở cổng
+    Thứ tự GET: route lõi → get → get_prefix → raw_prefix → 404. Hành động: bảng lõi trước, rồi reg.action."""
+
+    def __init__(self, name=None):
+        self.name = name
+        self.gets, self.prefixes, self.raws = {}, [], []
+        self.actions, self.summaries, self.tabs = {}, [], []
+        self.starts = []
+        self.mods, self.errors = {}, []
+
+    @staticmethod
+    def _path(p):
+        if not isinstance(p, str) or not p.startswith("/"):
+            raise ValueError("đường dẫn phải bắt đầu bằng /: %r" % (p,))
+        return p
+
+    def get(self, path, fn):
+        self.gets[self._path(path)] = (self.name, fn)
+
+    def get_prefix(self, prefix, fn):
+        self.prefixes.append((self._path(prefix), self.name, fn))
+
+    def raw_prefix(self, prefix, fn):
+        self.raws.append((self._path(prefix), self.name, fn))
+
+    def action(self, name, validate, heavy=False):
+        if not isinstance(name, str) or not re.match(r"^[a-z][a-z0-9_-]*$", name) or name in CORE_ACTIONS:
+            raise ValueError("tên hành động sai hoặc trùng hành động lõi: %r" % (name,))
+        self.actions[name] = (self.name, validate, heavy if callable(heavy) else bool(heavy))
+
+    def summary(self, fn):
+        self.summaries.append((self.name, fn))
+
+    def on_start(self, fn):
+        """fn(hq) gọi một lần khi server đã mở cổng (vd luồng nền của chỉ mục); lỗi → stderr, server vẫn chạy."""
+        self.starts.append((self.name, fn))
+
+    def tab(self, id, title, order):
+        self.tabs.append({"id": str(id), "title": str(title), "order": order})
+
+    def _merge(self, sub):
+        self.gets.update(sub.gets)
+        self.prefixes += sub.prefixes
+        self.raws += sub.raws
+        self.actions.update(sub.actions)
+        self.summaries += sub.summaries
+        self.starts += sub.starts
+        self.tabs = [t for t in self.tabs if t["id"] not in {x["id"] for x in sub.tabs}] + sub.tabs
+        self.prefixes.sort(key=lambda x: -len(x[0]))
+        self.raws.sort(key=lambda x: -len(x[0]))
+
+    def load(self, ext_dir, names=None):
+        """Nạp hq_<mảng>.py trong ext_dir theo danh sách cố định; thiếu file → bỏ qua; lỗi → self.errors + stderr."""
+        if ext_dir not in sys.path:
+            sys.path.insert(0, ext_dir)   # python3 -I không tự thêm thư mục của script
+        for mod_name in names or EXT:
+            path = os.path.join(ext_dir, mod_name + ".py")
+            if not os.path.isfile(path):
+                continue
+            short_name = mod_name[3:] if mod_name.startswith("hq_") else mod_name
+            try:
+                spec = importlib.util.spec_from_file_location(mod_name, path)
+                mod = importlib.util.module_from_spec(spec)
+                sys.modules[mod_name] = mod
+                spec.loader.exec_module(mod)
+                if not callable(getattr(mod, "register", None)):
+                    raise AttributeError("thiếu hàm register(reg)")
+                sub = Registry(short_name)
+                mod.register(sub)
+            except Exception as e:
+                sys.modules.pop(mod_name, None)
+                self.errors.append({"ext": mod_name, "error": e.__class__.__name__})
+                sys.stderr.write("hq: không nạp được mảng %s: %s\n%s" % (mod_name, e.__class__.__name__, traceback.format_exc()))
+                continue
+            self._merge(sub)
+            self.mods[short_name] = mod
+
+    def find_get(self, path):
+        """Hàm JSON cho path: đúng đường dẫn; không thì get_prefix — trừ khi một raw_prefix dài hơn cũng khớp
+        (prefix dài nhất thắng giữa hai loại, để mảng dùng get_prefix cho chi tiết và raw_prefix cho …/media)."""
+        if path in self.gets:
+            return self.gets[path][1]
+        kind, fn = self._longest(path)
+        return fn if kind == "get" else None
+
+    def find_raw(self, path):
+        if path in self.gets:
+            return None
+        kind, fn = self._longest(path)
+        return fn if kind == "raw" else None
+
+    def _longest(self, path):
+        best = (-1, None, None)
+        for kind, lst in (("get", self.prefixes), ("raw", self.raws)):
+            for prefix, _, fn in lst:
+                if path.startswith(prefix) and len(prefix) > best[0]:
+                    best = (len(prefix), kind, fn)
+        return best[1], best[2]
+
+    def tab_list(self):
+        tabs = [{"id": "home", "title": "Tổng quan", "order": 0}] + [t for t in self.tabs if t["id"] != "home"]
+        return sorted(tabs, key=lambda t: (t["order"] if isinstance(t["order"], (int, float)) else 999, t["id"]))
 
 
 # ---------------------------------------------------------------- che bí mật
@@ -724,7 +917,7 @@ ACCESS = AccessVerifier()
 
 # ---------------------------------------------------------------- đọc workspace
 class HQ:
-    def __init__(self, root, port=None, claude_dir=None, readonly=False):
+    def __init__(self, root, port=None, claude_dir=None, readonly=False, ext_dir=None):
         self.root = os.path.abspath(root)
         self.C = os.path.join(self.root, "company")
         self.jobs_dir = os.path.join(self.C, ".jobs")
@@ -740,6 +933,112 @@ class HQ:
         self.state_cache = (0.0, None)
         self.chrome_cache = (0.0, None)
         self.token = None if readonly else self._token()
+        self.table_cache = {}
+        self.table_lock = threading.Lock()
+        self.post_limit = POST_LIMIT
+        self.post_hits = {}
+        self.post_lock = threading.Lock()
+        self.ui_dir = UI_DIR
+        self.ext_dir = os.path.abspath(ext_dir or os.environ.get("IZI_HQ_EXT_DIR") or HERE)
+        self.reg = Registry()
+        self.reg.load(self.ext_dir)
+
+    # ----- tiện ích cho mảng (CONTROL-SPEC §2.2): mảng chỉ dùng những hàm này + stdlib
+    @staticmethod
+    def now():
+        return int(time.time())
+
+    def ext(self, name):
+        """Module của mảng đã nạp (`ideas` hoặc `hq_ideas`), hoặc None."""
+        name = str(name or "")
+        return self.reg.mods.get(name[3:] if name.startswith("hq_") else name)
+
+    status_word = staticmethod(status_word)
+    md_sections = staticmethod(md_sections)
+
+    def _tables(self, path, cache=True):
+        try:
+            st = os.stat(path)
+        except Exception:
+            return None
+        key = (path, st.st_mtime, st.st_size)
+        if cache:
+            with self.table_lock:
+                hit = self.table_cache.get(path)
+            if hit and hit[0] == key:
+                return hit[1]
+        text = read_text(path, 8 * 1024 * 1024)
+        if text is None:
+            return None
+        tables = parse_md_tables(text)
+        if cache:
+            with self.table_lock:
+                if len(self.table_cache) > 512:
+                    self.table_cache.clear()
+                self.table_cache[path] = (key, tables)
+        return tables
+
+    def md_table(self, path, cache=True):
+        """Bảng markdown ĐẦU TIÊN của file → {"header": [...], "rows": [dict theo tên cột]}; không có file → None.
+        Cache theo (đường dẫn, mtime, cỡ) — không sửa kết quả trả về (dùng chung giữa các yêu cầu)."""
+        t = self._tables(path, cache)
+        if t is None:
+            return None
+        return {"header": t[0]["header"], "rows": t[0]["rows"]} if t else {"header": [], "rows": []}
+
+    def md_tables(self, path, cache=True):
+        """Mọi bảng của file → [{"title": tiêu đề ## gần nhất, "header", "rows"}]; không có file → None."""
+        return self._tables(path, cache)
+
+    def read_masked(self, path, limit=2 * 1024 * 1024):
+        t = read_text(path, limit)
+        return self.masker.text(t) if t is not None else None
+
+    @staticmethod
+    def safe_path(base, rel, exts):
+        """Đường dẫn tuyệt đối của file `rel` trong `base` nếu: realpath nằm trong realpath(base), đuôi thuộc exts
+        (không phân biệt hoa thường, có hay không dấu chấm), không thành phần nào bắt đầu bằng `.`, là file có thật. Không thì None."""
+        if not isinstance(rel, str) or not rel or "\x00" in rel or rel.startswith("/") or "\\" in rel:
+            return None
+        parts = rel.split("/")
+        if any((not x) or x.startswith(".") for x in parts):
+            return None
+        want = {("." + str(e).lstrip(".")).lower() for e in (exts or ())}
+        if os.path.splitext(parts[-1])[1].lower() not in want:
+            return None
+        rb = os.path.realpath(base)
+        p = os.path.realpath(os.path.join(rb, *parts))
+        if not p.startswith(rb + os.sep) or not os.path.isfile(p):
+            return None
+        return p
+
+    def send_file(self, handler, path, ctype=None, extra=None):
+        """Gửi file cho mảng (raw_prefix): Range `bytes=a-b` một khoảng → 206 + Content-Range; Accept-Ranges: bytes;
+        Cache-Control: private, max-age=300; tối đa 200 MB. Chữ (text/*, json) thì đọc cả file và che bí mật."""
+        return handler.send_file(path, ctype, extra)
+
+    def post_allowed(self, who):
+        """Giới hạn POST: post_limit lần / 60 giây mỗi nguồn."""
+        now = time.time()
+        with self.post_lock:
+            q = self.post_hits.setdefault(who or "local", deque())
+            while q and now - q[0] >= 60:
+                q.popleft()
+            if len(q) >= self.post_limit:
+                return False
+            q.append(now)
+            return True
+
+    def summaries(self, now):
+        out = {}
+        for name, fn in self.reg.summaries:
+            try:
+                d = fn(self, now)
+                if isinstance(d, dict):
+                    out.setdefault(name, {}).update(d)
+            except Exception as e:
+                sys.stderr.write("hq: summary của %s lỗi: %s\n" % (name, e.__class__.__name__))
+        return out
 
     # ----- token
     def _token(self):
@@ -1000,6 +1299,7 @@ class HQ:
 
     @staticmethod
     def count_col(path, n, rx):
+        """Như count_col của company.sh: đếm hàng có ô thứ n khớp rx — so cả ô lẫn status_word của ô (`merged (abc)` → merged)."""
         lines = read_lines(path)
         if not lines:
             return None
@@ -1008,7 +1308,7 @@ class HQ:
         for ln in lines[2:]:
             f = ln.split("|")
             # awk -F'|' $(n+1) = phần tử thứ n sau khi tách (phần tử 0 là chuỗi rỗng trước dấu | đầu)
-            if len(f) > 3 and len(f) > n and r.match(f[n].strip()):
+            if len(f) > 3 and len(f) > n and (r.match(f[n].strip()) or r.match(status_word(f[n]))):
                 c += 1
         return c
 
@@ -1383,6 +1683,9 @@ class HQ:
             "decisions": safe(self.decisions, []),
             "report": safe(self.report),
             "staff": safe(self.staff, {"members": [], "reqs": []}),
+            "summary": safe(lambda: self.summaries(now), {}),
+            "tabs": self.reg.tab_list(),
+            "ext_errors": list(self.reg.errors),
         }
 
     def state(self):
@@ -1525,12 +1828,13 @@ class HQ:
         except Exception as e:
             return 127, "không chạy được company.sh: %s" % e.__class__.__name__
 
-    def log_action(self, action, summary, rc, who=None):
+    def log_action(self, action, summary, rc, who=None, heavy=False):
+        """company/runs/hq-actions.log: `YYYY-MM-DD HH:MM:SS <action> <tóm tắt ≤120> rc=<rc>[ nặng][ từ xa: <email>]`."""
         try:
             d = os.path.join(self.C, "runs")
             os.makedirs(d, exist_ok=True)
-            line = "%s %s %s rc=%s%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), action, self.masker.text(short(summary, 120)), rc,
-                                          " từ xa: %s" % who if who else "")
+            line = "%s %s %s rc=%s%s%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), action, self.masker.text(short(summary, 120)), rc,
+                                            " nặng" if heavy else "", " từ xa: %s" % who if who else "")
             with open(os.path.join(d, "hq-actions.log"), "a", encoding="utf-8") as f:
                 f.write(line)
         except Exception:
@@ -1542,6 +1846,9 @@ def clean_ctrl(s, keep_newline):
     if not keep_newline:
         s = s.replace("\n", " ")
     return "".join(ch for ch in s if ch == "\n" or not (ord(ch) < 32 or 127 <= ord(ch) < 160))
+
+
+CORE_ACTIONS = ("pause", "resume", "kick", "answer", "stop", "restart", "msg", "office")
 
 
 def validate_action(body, job_ok=None):
@@ -1601,6 +1908,21 @@ MISSING_HTML = """<!doctype html><html lang="vi"><head><meta charset="utf-8"><ti
 <p>API: <a style="color:#9DBBFF" href="/api/state">/api/state</a></p></body></html>"""
 
 
+def ui_tags(ui_dir):
+    """Thẻ thay cho <!--HQ_UI-->: app.css rồi các *.js có thật theo UI_ORDER (+ *.js khác theo tên, sau cùng)."""
+    try:
+        files = set(f for f in os.listdir(ui_dir) if UI_RE.match(f) and os.path.isfile(os.path.join(ui_dir, f)))
+    except Exception:
+        files = set()
+    out = []
+    if "app.css" in files:
+        out.append('<link rel="stylesheet" href="/ui/app.css">')
+    js = [n + ".js" for n in UI_ORDER if n + ".js" in files]
+    js += sorted(f for f in files if f.endswith(".js") and f not in js)
+    out += ['<script src="/ui/%s"></script>' % f for f in js]
+    return "\n".join(out)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "izi-hq/" + VERSION
     sys_version = ""
@@ -1647,14 +1969,21 @@ class Handler(BaseHTTPRequestHandler):
             return ("https://%s" % self.hq.remote_cfg()[0],)
         return ("http://127.0.0.1:%d" % p, "http://localhost:%d" % p)
 
-    def _send(self, code, body, ctype):
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+    def _sec_headers(self, cache, extra=None):
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
+        for k, v in (extra or {}).items():
+            if isinstance(k, str) and re.match(r"^[A-Za-z][A-Za-z0-9-]*$", k) and k.lower() not in (
+                    "cache-control", "content-length", "content-type", "set-cookie", "access-control-allow-origin"):
+                self.send_header(k, re.sub(r"[\r\n]", " ", str(v)))
+
+    def _send(self, code, body, ctype, extra=None, cache="no-store"):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self._sec_headers(cache, extra)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -1676,7 +2005,10 @@ class Handler(BaseHTTPRequestHandler):
             if path in ("/", "/index.html"):
                 html = read_text(self.hq.html_path, 8 * 1024 * 1024)
                 html = html.replace("__HQ_TOKEN__", self.hq.token or "").replace("__HQ_REMOTE__", self.remote or "") if html is not None else MISSING_HTML
+                html = html.replace("<!--HQ_UI-->", ui_tags(self.hq.ui_dir), 1)
                 return self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
+            if path.startswith("/ui/"):
+                return self.ui(path[4:])
             if path == "/api/ping":
                 d = {"ok": True, "version": VERSION, "name": self.hq.cfg("TÊN", os.path.basename(self.hq.root))}
                 if self.remote:
@@ -1696,6 +2028,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(d) if d else self.err(404, "không có mục %s đang mở" % iid)
             if path == "/api/file":
                 return self.file(q)
+            # mảng: get (đúng đường dẫn) → get_prefix (dài trước) → raw_prefix → 404
+            fn = self.hq.reg.find_get(path)
+            if fn is not None:
+                code, obj = fn(self.hq, q, path)
+                if isinstance(obj, str):
+                    obj = {"ok": code < 400, "error": obj} if code >= 400 else {"ok": True, "text": obj}
+                return self.json(obj if obj is not None else {}, code)
+            fn = self.hq.reg.find_raw(path)
+            if fn is not None:
+                return self.raw(fn(self.hq, q, path, self.headers))
             return self.err(404, "không có")
         except Exception as e:
             try:
@@ -1704,6 +2046,86 @@ class Handler(BaseHTTPRequestHandler):
                 pass
 
     do_HEAD = do_GET
+
+    def ui(self, name):
+        """/ui/<tên>: file js/css của trang trong hq-ui/ (tên khớp UI_RE, không đường dẫn con)."""
+        if not UI_RE.match(name or ""):
+            return self.err(404, "không có")
+        p = os.path.join(self.hq.ui_dir, name)
+        try:
+            with open(p, "rb") as f:
+                body = f.read(4 * 1024 * 1024)
+        except Exception:
+            return self.err(404, "không có")
+        ctype = "text/css; charset=utf-8" if name.endswith(".css") else "text/javascript; charset=utf-8"
+        return self._send(200, body, ctype)
+
+    def raw(self, res):
+        """Kết quả của raw_prefix: (code, bytes|đường dẫn, ctype, extra_headers)."""
+        res = tuple(res) + (None,) * (4 - len(res))
+        code, body, ctype, extra = res[:4]
+        if code != 200 or body is None:
+            return self.err(code if code and code >= 400 else 404, "không có file")
+        if isinstance(body, str):
+            return self.send_file(body, ctype, extra)
+        self._send(200, bytes(body), ctype or "application/octet-stream", extra, cache="private, max-age=300")
+
+    def send_file(self, path, ctype=None, extra=None):
+        try:
+            st = os.stat(path)
+        except Exception:
+            return self.err(404, "không có file")
+        if not os.path.isfile(path):
+            return self.err(404, "không có file")
+        size = st.st_size
+        if size > SEND_MAX:
+            return self.err(413, "file lớn quá 200 MB")
+        ctype = ctype or mimetypes.guess_type(path)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype in ("application/json",):
+            # chữ: che bí mật, gửi cả file (không Range — che làm đổi độ dài)
+            t = self.hq.read_masked(path, SEND_MAX) or ""
+            if ctype.startswith("text/") and "charset" not in ctype:
+                ctype += "; charset=utf-8"
+            return self._send(200, t.encode("utf-8"), ctype, extra, cache="private, max-age=300")
+        start, end = 0, size - 1
+        rng = (self.headers.get("Range") or "").strip()
+        partial = False
+        if rng:
+            m = re.match(r"^bytes=(\d*)-(\d*)$", rng)
+            if m and (m.group(1) or m.group(2)):
+                if m.group(1):
+                    start = int(m.group(1))
+                    end = min(int(m.group(2)), size - 1) if m.group(2) else size - 1
+                else:
+                    n = int(m.group(2))
+                    start, end = max(size - n, 0), size - 1
+                if start > end or start >= size:
+                    self.send_response(416)
+                    self.send_header("Content-Range", "bytes */%d" % size)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                partial = True
+        n = end - start + 1 if size else 0
+        self.send_response(206 if partial else 200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(n))
+        self.send_header("Accept-Ranges", "bytes")
+        if partial:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self._sec_headers("private, max-age=300", extra)
+        self.end_headers()
+        if self.command == "HEAD" or not n:
+            return
+        with open(path, "rb") as f:
+            f.seek(start)
+            left = n
+            while left > 0:
+                chunk = f.read(min(1024 * 1024, left))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
 
     def _job_param(self, q):
         j = q.get("job", "")
@@ -1775,21 +2197,41 @@ class Handler(BaseHTTPRequestHandler):
             if urlparse(self.path).path != "/api/action":
                 return self.err(404, "không có")
             raw = self.rfile.read(n)
+            if not self.hq.post_allowed(self.remote):
+                return self.err(429, "bấm nhanh quá — đợi một phút")
+            heavy = False
             try:
                 body = json.loads(raw.decode("utf-8"))
-                action, args, summary = validate_action(body, self.hq.job_name_ok)
+                a = body.get("action") if isinstance(body, dict) else None
+                ext = self.hq.reg.actions.get(a) if isinstance(a, str) and a not in CORE_ACTIONS else None
+                if ext is None:
+                    action, args, summary = validate_action(body, self.hq.job_name_ok)
+                else:
+                    _, validate, heavy = ext
+                    res = validate(body)
+                    if callable(heavy):
+                        try:
+                            heavy = bool(heavy(body))
+                        except Exception:
+                            heavy = True
+                    if not (isinstance(res, (tuple, list)) and len(res) == 2 and isinstance(res[0], (list, tuple))
+                            and all(isinstance(x, str) for x in res[0]) and res[0]):
+                        raise RuntimeError("validate của mảng trả sai kiểu")
+                    action, args, summary = a, list(res[0]), str(res[1] or "")
             except ValueError as e:
                 return self.err(400, str(e))
+            except RuntimeError:
+                raise
             except Exception:
                 return self.err(400, "JSON sai")
-            return self.action(action, args, summary)
+            return self.action(action, args, summary, heavy)
         except Exception as e:
             try:
                 self.err(500, "lỗi server: %s" % e.__class__.__name__)
             except Exception:
                 pass
 
-    def action(self, action, args, summary):
+    def action(self, action, args, summary, heavy=False):
         hq = self.hq
         if self.remote and action in ("pause", "resume"):
             args = [args[0], "anh (từ xa)"]
@@ -1803,7 +2245,7 @@ class Handler(BaseHTTPRequestHandler):
         if action == "office":
             m = re.search(r"VĂN PHÒNG:\s*(\S+)", out)
             res["url"] = m.group(1) if m and re.match(r"^https?://", m.group(1)) else None
-        hq.log_action(action, summary, rc, self.remote)
+        hq.log_action(action, summary, rc, self.remote, heavy)
         hq.invalidate()
         res["ok"] = rc == 0
         res["output"] = hq.masker.text(out)[-4000:]
@@ -1818,10 +2260,15 @@ class HQServer(ThreadingHTTPServer):
         self.hq = hq
         super().__init__(("127.0.0.1", port), Handler)
         hq.port = self.server_address[1]
+        for name, fn in getattr(hq.reg, "starts", []):
+            try:
+                fn(hq)
+            except Exception as e:
+                sys.stderr.write("hq: on_start của %s lỗi: %s\n" % (name, e.__class__.__name__))
 
 
-def make_server(root, port=0, claude_dir=None):
-    hq = HQ(root, port=port, claude_dir=claude_dir)
+def make_server(root, port=0, claude_dir=None, ext_dir=None):
+    hq = HQ(root, port=port, claude_dir=claude_dir, ext_dir=ext_dir)
     return HQServer(hq, port)
 
 
