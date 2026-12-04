@@ -143,6 +143,19 @@ g() { printf '%s' "$1" | bash "$GUARD"; }
 has "guard: chặn Read file bí mật" "$(g '{"tool_name":"Read","tool_input":{"file_path":"/Users/a/.izi-company/ws/secrets.env"}}')" '"deny"'
 has "guard: chặn cat file bí mật" "$(g '{"tool_name":"Bash","tool_input":{"command":"cat ~/.izi-company/ws/secrets.env"}}')" '"deny"'
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"open -t ~/.izi-company/ws/secrets.env"}}')" ] && ok || no "guard: cho mở editor"
+# quét cả ổ đĩa: chỉ chặn ở phiên nền của công ty
+gc() { printf '%s' "$1" | IZI_COMPANY=1 bash "$GUARD"; }
+has "guard: chặn find /" "$(gc '{"tool_name":"Bash","tool_input":{"command":"find / -name \"SKILL.md\" -path \"*scout-playbook*\" 2>/dev/null | head -2"}}')" '"deny"'
+has "guard: chặn find ~" "$(gc '{"tool_name":"Bash","tool_input":{"command":"cd x; find ~ -name a.md"}}')" '"deny"'
+has "guard: chặn find $HOME" "$(gc '{"tool_name":"Bash","tool_input":{"command":"find $HOME -maxdepth 5 -name a"}}')" '"deny"'
+has "guard: chặn grep -r ~" "$(gc '{"tool_name":"Bash","tool_input":{"command":"grep -rl playbook ~ 2>/dev/null"}}')" '"deny"'
+has "guard: chặn Containers" "$(gc '{"tool_name":"Bash","tool_input":{"command":"ls ~/Library/Containers/com.apple.mail"}}')" '"deny"'
+has "guard: chặn /Users" "$(gc '{"tool_name":"Bash","tool_input":{"command":"find /Users/phuonglh -name x"}}')" '"deny"'
+[ -z "$(gc '{"tool_name":"Bash","tool_input":{"command":"find ~/.claude/plugins/cache -name FORMATS.md"}}')" ] && ok || no "guard: cho find trong plugin cache"
+[ -z "$(gc '{"tool_name":"Bash","tool_input":{"command":"find . -name \"*.md\" | head"}}')" ] && ok || no "guard: cho find ."
+[ -z "$(gc '{"tool_name":"Bash","tool_input":{"command":"ls -d ~/.claude/plugins/cache/*/*/*/skills/scout-playbook"}}')" ] && ok || no "guard: cho ls plugin"
+[ -z "$(gc '{"tool_name":"Bash","tool_input":{"command":"find /Volumes/Code/izi-company/company1/lab -name a"}}')" ] && ok || no "guard: cho find trong workspace"
+[ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"find / -name x"}}')" ] && ok || no "guard: phiên thường không chặn find /"
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"bash company/bin/company.sh secret-has X"}}')" ] && ok || no "guard: cho company.sh"
 has "guard: chặn ghi mật khẩu vào company/" "$(g '{"tool_name":"Write","tool_input":{"file_path":"/w/company/SETUP.md","content":"COMPANY_GMAIL_PASSWORD=hunter2hunter2"}}')" '"deny"'
 [ -z "$(g '{"tool_name":"Write","tool_input":{"file_path":"/w/company/SETUP.md","content":"thiếu POST_FOR_ME_API_KEY → không tự đăng"}}')" ] && ok || no "guard: cho ghi tên biến"
@@ -663,6 +676,26 @@ hasnt "tabsweep: tab đã đóng trong browser_batch không tính" "$out" "10000
 hasnt "tabsweep: việc không dùng Chrome thì im" "$(bash "$SH" tabsweep evt.ops)" "tab"
 [ "$(IZI_TABSWEEP=0 bash "$SH" tabsweep tab.ops)" = "" ] && ok || no "tabsweep: IZI_TABSWEEP=0 tắt"
 has "help có tabsweep" "$(sed -n 1,40p "$SH")" "company.sh tabsweep"
+
+# --- quyền macOS: preflight + tabsweep dừng khi chưa có quyền ---
+if [ "$(uname)" = Darwin ]; then
+  rm -f company/.jobs/.ae-blocked company/.jobs/.ae-granted
+  has "preflight: chưa xin quyền" "$(bash "$SH" preflight)" "chưa xin quyền một lượt"
+  echo "2026-12-05 01:00" > company/.jobs/.ae-blocked
+  has "preflight: bị chặn" "$(bash "$SH" preflight)" "✗ claude chưa được điều khiển Chrome"
+  has "tabsweep: bị chặn thì chỉ liệt kê" "$(IZI_TABSWEEP_DRY=0 bash "$SH" tabsweep tab.ops)" "tab.ops: tab còn sót 1000001 1000003"
+  rm -f company/.jobs/.ae-blocked; echo "2026-12-05 01:05" > company/.jobs/.ae-granted
+  has "preflight: đã xin" "$(bash "$SH" preflight)" "✓ đã xin quyền lúc 2026-12-05 01:05"
+fi
+has "dặn phiên con không dùng osascript" "$(grep -c 'KHÔNG dùng osascript' "$SH")" "1"
+
+# --- sổ tay plugin ghi sẵn vào lời dặn phiên con ---
+mkdir -p "$HOME/.claude/plugins/cache/m/izi-scout/0.2.3/skills/scout-playbook" "$HOME/.claude/plugins/cache/m/izi-scout/0.2.10/skills/scout-playbook" "$HOME/.claude/plugins/cache/n/izi-marketing/0.2.0/skills/mkt-playbook"
+bash "$SH" run pb.ops apps/need "/izi-company:ops need" >/dev/null; sleep 1
+out=$(cat "$(bash "$SH" ps | awk '/^pb.ops /{print $NF}')")
+has "lời dặn có scout-playbook bản mới nhất" "$out" "scout-playbook=$HOME/.claude/plugins/cache/m/izi-scout/0.2.10/skills/scout-playbook"
+has "lời dặn có mkt-playbook" "$out" "mkt-playbook=$HOME/.claude/plugins/cache/n/izi-marketing/0.2.0/skills/mkt-playbook"
+hasnt "không lặp bản cũ" "$out" "0.2.3/skills/scout-playbook"
 
 # --- secret-guard: secret-set qua clipboard/heredoc không bị chặn; Write/Edit vẫn chặn giá trị ---
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"pbpaste | bash company/bin/company.sh secret-set POST_FOR_ME_API_KEY; pbcopy </dev/null"}}')" ] && ok || no "guard: cho pbpaste | secret-set"

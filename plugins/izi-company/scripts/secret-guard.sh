@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # izi-company secret-guard — PreToolUse (Bash/Read/Write/Edit/MultiEdit):
 #   (1) chặn đọc thẳng file bí mật (~/.izi-company/*/secrets.env) bằng Read/cat/grep… — dùng `company.sh secret-has|secret-get`;
-#   (2) chặn ghi giá trị mật khẩu/khoá vào company/, lab/, CLAUDE.md và chặn `git add` file .env / secrets.env.
+#   (2) chặn ghi giá trị mật khẩu/khoá vào company/, lab/, CLAUDE.md và chặn `git add` file .env / secrets.env;
+#   (3) phiên nền của công ty (IZI_COMPANY=1): chặn lệnh quét cả ổ đĩa / thư mục nhà / dữ liệu app khác (find /, find ~,
+#       grep -r ~, ~/Library/Containers…) — macOS bật hộp "would like to access data from other apps" mỗi thư mục, đêm không ai bấm.
 # Chỉ in JSON deny khi chặn, còn lại im lặng, luôn exit 0. Tắt: IZI_COMPANY_GUARD=0.
 [ "${IZI_COMPANY_GUARD:-1}" = 0 ] && exit 0
 IN=$(cat 2>/dev/null) || IN=""
@@ -36,5 +38,14 @@ elif tool == "Bash":
         deny("Không in hay chép file bí mật. Dùng `bash company/bin/company.sh secret-has KEY` / `secret-keys`; mở cho người dùng sửa thì `open -t <đường dẫn>`.")
     if re.search(r"git\s+add\b[^|;&]*(^|[\s/])(\.env(\.\w+)?|secrets\.env)(\s|$)", cmd):
         deny("Không `git add` file .env / secrets.env.")
+    if os.environ.get("IZI_COMPANY") == "1":
+        ROOT = r"(?:/|~/?|\$HOME/?|\"\$HOME\"/?|\$\{HOME\}/?|/Users(?:/[^/\s]+)?/?|/System(?:/Volumes/Data)?/?|/Volumes/?|/private/var/?)"
+        wide = re.search(r"\bfind\s+(?:-[HLPEX]+\s+)*" + ROOT + r"(?=\s|$|;|\|)", cmd) \
+            or re.search(r"\b(?:grep\s+-\w*[rR]\w*|rg|ag|du|ls\s+-\w*R\w*)\b[^|;&]*\s" + ROOT + r"(?=\s|$|;|\|)", cmd) \
+            or re.search(r"Library/(?:Group(?:\\\\ | )Containers|Containers|Mail|Messages|Safari|Calendars|Photos)\b", cmd)
+        if wide:
+            deny("Phiên nền không quét cả ổ đĩa, thư mục nhà hay dữ liệu app khác: macOS bật hộp xin quyền cho từng thư mục và chờ người bấm. "
+                 "File của plugin (playbook, FORMATS, agents…): `ls -d ~/.claude/plugins/cache/*/*/*/skills/<tên-skill>` hoặc "
+                 "`find ~/.claude/plugins/cache -name '<tên file>'`; file của dự án: tìm trong thư mục hiện tại (`find . …`, `rg …`).")
 PY
 exit 0

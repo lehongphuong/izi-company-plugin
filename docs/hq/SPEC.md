@@ -1,4 +1,4 @@
-# Trụ sở (Company HQ) — đặc tả v0.1.6
+# Trụ sở (Company HQ) — đặc tả v0.1.7
 
 Trang web chạy trên máy cho chủ công ty **nhìn thấy** mọi team con đang làm gì, **điều khiển** công ty và **nhắn** cho team đang chạy, không phải mở file hay gõ lệnh. Bản thiết kế giao diện: canvas "Trụ sở izi-company" (3 màn: Trụ sở, Chi tiết việc, Cổng G1).
 
@@ -89,7 +89,7 @@ Giữ nguyên mọi lệnh cũ và định dạng in của chúng (test cũ ph�
 
 ### 2.4 `answer <mã> <trả lời…>`
 
-- `<mã>` khớp `^(G1|G4|G5|G6|H)-[0-9]+$`, trả lời không rỗng, ≤1000 ký tự, đổi xuống dòng thành dấu cách.
+- `<mã>` khớp `^(G1|G4|G5|G6|G7|H)-[0-9]+$`, trả lời không rỗng, ≤1000 ký tự, đổi xuống dòng thành dấu cách.
 - Tìm khối bắt đầu bằng dòng `### <mã> ` trong `INBOX.md`. Không có → `không có mục <mã>`, mã 1. Dòng tiêu đề không chứa `[MỞ]` → `mục <mã> đã xong`, mã 2.
 - Khối = từ dòng tiêu đề tới trước dòng `### ` kế tiếp (hoặc hết file). Trong khối đã có dòng bắt đầu `→ Trả lời:` → thay dòng đó. Chưa có → chèn `→ Trả lời: <trả lời>` ngay sau dòng không rỗng cuối cùng của khối.
 - Ghi qua file tạm rồi `mv` (điều phối có thể đang sửa INBOX).
@@ -313,7 +313,7 @@ Thân `{"action": "...", ...}`. Chạy `bash <company.sh> <args>` bằng `subpro
 | `msg` | `job`, `mode`, `text` | `msg <job> <mode> <text>` | |
 | `office` | `slug` | `office <slug>` | thêm `"url"` lấy từ dòng `VĂN PHÒNG:` |
 
-Kiểm đầu vào: `job` khớp `^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick)$`; `id` khớp `^(G1|G4|G5|G6|H)-[0-9]+$`; `slug` khớp `^[a-z0-9][a-z0-9-]*$`; `mode` ∈ inject/resume/next; `answer` ≤1000, `text` ≤2000 ký tự, bỏ ký tự điều khiển (giữ xuống dòng trong `text`, đổi thành dấu cách trong `answer`). Sai → 400.
+Kiểm đầu vào: `job` khớp `^[a-z0-9][a-z0-9-]*\.(scout|spec|review|setup|build|qa|release|feedback|mkt|mkttick|ops|infra|brand|hr|<vai trong company/STAFF.md>)$`; `id` khớp `^(G1|G4|G5|G6|G7|H)-[0-9]+$`; `slug` khớp `^[a-z0-9][a-z0-9-]*$`; `mode` ∈ inject/resume/next; `answer` ≤1000, `text` ≤2000 ký tự, bỏ ký tự điều khiển (giữ xuống dòng trong `text`, đổi thành dấu cách trong `answer`). Sai → 400.
 Trả `{"ok": rc==0, "rc": rc, "output": "<stdout+stderr đã che, ≤4000 ký tự>"}`. Mỗi lần ghi một dòng vào `company/runs/hq-actions.log`: `YYYY-MM-DD HH:MM:SS <action> <tham số tóm tắt ≤120> rc=<rc>`. Xoá cache state ngay sau hành động.
 
 ### 3.9 Test (`scripts/tests/hq.test.py`, `unittest`)
@@ -447,3 +447,12 @@ PostToolUse, matcher `*`, không bao giờ chặn: luôn `exit 0`, không in gì
   - Có `HQ_PUBLIC_HOST` → `hq serve/start` chỉ dùng đúng `HQ_PORT` (không nhảy +20). `install-cron` cài lại agent đường hầm khi đã có `HQ_TUNNEL_TOKEN`; `uninstall-cron` gỡ cả nó. `hq status` thêm dòng `từ xa: …`.
 - **Test**: `tests/hq_remote.test.py` (JWT thật ký bằng openssl: đúng, khoá lạ, kid lạ, alg, hết hạn, aud, iss, email, thiếu cấu hình, Origin), `tests/hq_tunnel.test.py` (API Cloudflare giả: dựng đủ, chạy lại không trùng, Access trước DNS, Zero Trust chưa bật, DNS xung đột), `company.test.sh` (cổng cố định, tham số, gỡ agent).
 
+
+## 9. Nhân sự (0.1.7 — izi-company 0.3.0)
+
+Hợp đồng đầy đủ: `docs/hr/SPEC.md` §9.
+- Mã mục chờ thêm `G7` (Tuyển nhân sự): thẻ có nút a/b/c; chọn b bắt buộc ghi chú, gửi `answer G7-nnn "b — <ghi chú>"`. Mỗi mục có trường `detail` = đường dẫn đầu tiên ở dòng `Chi tiết:` nếu `/api/file` được phép phục vụ, không thì `null`.
+- Việc: `hr` là vai izi-company ("Nhân sự"); mọi loại việc ngoài danh sách gốc khớp mẫu vai là nhân viên `izi-staff`, nhãn lấy cột Tên trong `company/STAFF.md`, STATE con `.izi-company`. Nút dừng/mở lại/nhắn chấp nhận vai có trong STAFF.md với mọi trạng thái.
+- `/api/state` thêm `staff`: `{"members": [{"id","role","name","plugin","hired","req","status","jobs","pass","fail","note"}], "reqs": [{"id","title","status","app","g7","conclusion"}]}` — REQ chưa kết thúc trước (id tăng), rồi 5 REQ kết thúc gần nhất (mtime). Thiếu/hỏng file → mảng rỗng.
+- `GET /api/file?path=<đường dẫn>`: chỉ `company/STAFF.md` và `company/hr/**` đuôi `.md .json .csv .txt`; kiểm mẫu chặt rồi đường dẫn thật (chặn `..`, tuyệt đối, symlink ra ngoài) → 404 khi không hợp lệ. Trả `{"name": null, "path", "text"}`. `?name=` giữ như §3.7.
+- Trang: route `#/file/<path>`; khối "Nhân sự" ở cột phải (thử việc vàng, chính thức xanh, tạm nghỉ/nghỉ xám; REQ đang mở kèm nút "Mở G7-xxx →"); ẩn khi không có dữ liệu.

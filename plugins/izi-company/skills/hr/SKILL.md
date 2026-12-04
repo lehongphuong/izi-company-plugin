@@ -91,7 +91,7 @@ cd "$WS" && bash company/bin/company.sh hire REQ-<nnn> > "company/hr/REQ-<nnn>/h
 3. Gọi Agent `izi-company:hr`: `CHẾ ĐỘ: review · WS · Giờ · NV: NV-<nnn> · Vai · REQ gốc: <REQ-nnn|trực tiếp> · Việc: <việc> · start · dir · log · mã thoát`. Agent trả `KẾT LUẬN: đạt|trượt — <một câu>`.
 4. Chạy `cd "$WS" && bash company/bin/company.sh staff result NV-<nnn> <đạt|trượt> "<một câu>"`, giữ toàn bộ đầu ra.
 5. Đầu ra có `ĐỀ XUẤT: sửa JD hoặc cho nghỉ` → chạy luôn `revise NV-<nnn> "<một câu>"` (Bước 2 từ mục 1) — tối đa một lần mỗi NV mỗi tuần: trong 7 ngày đã có REQ `Loại: sửa NV-<nnn>` thì không chạy, ghi `đã revise tuần này (REQ-xxx) — CEO quyết` vào dòng cuối.
-6. Dòng cuối: `HR: NV-<nnn> <đạt|trượt> <việc> — <một câu>` + ` · CHÍNH THỨC` khi script in `CHÍNH THỨC:` + ` · <phần sau HR: của dòng revise>` khi có revise. Bước 9.
+6. Script in `CHÍNH THỨC: NV-<nnn>` hoặc `ĐỀ XUẤT: sửa JD hoặc cho nghỉ NV-<nnn>` → in nguyên dòng đó ngay trước dòng cuối (log `company.hr` chỉ giữ câu trả lời cuối của phiên; CEO tìm hai chuỗi này ở đó). Dòng cuối: `HR: NV-<nnn> <đạt|trượt> <việc> — <một câu>` + ` · CHÍNH THỨC` khi script in `CHÍNH THỨC:` + ` · <phần sau HR: của dòng revise>` khi có revise. Bước 9.
 
 # Bước 5 — `revise NV-<nnn> "<lý do>"` (gõ trực tiếp)
 NV phải có trong STAFF.md (không thì `HR: không thấy NV-<nnn>`, dừng). Rồi chạy Bước 2 với `CHẾ ĐỘ: revise`.
@@ -99,8 +99,8 @@ NV phải có trong STAFF.md (không thì `HR: không thấy NV-<nnn>`, dừng).
 # Bước 9 — Commit (mọi chế độ có ghi file) và in
 ```bash
 cd "$WS" && P="company/hr"; [ -e company/STAFF.md ] && P="$P company/STAFF.md"
-git add -A -- $P && { git diff --cached --quiet -- $P || git commit -qm "hr: <tóm tắt ≤60 ký tự, vd REQ-003 đề xuất tuyển content-editor>" -- $P; }
+git add -A -- $P ':(exclude,glob)company/hr/**/ref/**' ':(exclude,glob)company/hr/**/*.gz' && { git diff --cached --quiet -- $P || git commit -qm "hr: <tóm tắt ≤60 ký tự, vd REQ-003 đề xuất tuyển content-editor>" -- $P; }
 ```
-Chỉ hai đường dẫn đó, không push. Lỗi khoá index (CEO hay việc khác đang commit) → bỏ qua, không thử lại vòng lặp. Không `git add` gì khác.
+Chỉ hai đường dẫn đó, không push. Không commit file tham chiếu lớn ứng viên tải về trong phỏng vấn (`trial/ref/`, `*.gz` — vd JMdict của content-editor). Lỗi khoá index (CEO hay việc khác đang commit) → bỏ qua, không thử lại vòng lặp. Không `git add` gì khác.
 
 In tối đa 5 dòng: tên file REQ/bản nháp đã ghi, rồi **dòng cuối cùng** đúng một dòng bắt đầu bằng `HR: ` (CEO đọc dòng này trong log việc `company.hr`).

@@ -20,7 +20,7 @@ Skill giao cho bạn: `CHẾ ĐỘ` (`need` · `revise` · `chấm` · `onboard`
 - Định dạng đúng mẫu `company/hr/REQ-<nnn>.md` (SPEC §4.2, FORMATS.md): dòng đầu `Trạng thái` · `Loại` (`tuyển mới` | `sửa NV-<nnn>`) · `Nguồn: <from> · App: <slug|company>` (không ghi `G7:` hay chỗ trống cho nó — CEO thêm `· G7: G7-<nnn>` khi mở mục G7) · `Vai` · `Tên` · `Model` · `Kết luận`; rồi các mục `## Nhu cầu`, `## Đã soát agent có sẵn`, `## Mô tả việc (JD)`, `## Tiêu chí đạt (chấm thử việc)`, `## Việc thử việc`, `## Phỏng vấn`, `## Chi phí ước tính`, `## Rủi ro`, `## Lịch sử`. Mục chưa tới lượt để `(chưa)`.
 - Bạn chỉ đổi `Trạng thái:` sang `mở`, `phỏng vấn`, `chờ G7`, `dùng <plugin:agent>`, `không tuyển được`. `duyệt`/`không tuyển` là của CEO, `đã tuyển NV-nnn` là của script.
 - Mỗi việc bạn làm một dòng cuối `## Lịch sử`: `- <YYYY-MM-DD HH:MM> HR <việc>` (chỉ thêm, không sửa dòng cũ).
-- Vai: khớp `^[a-z][a-z0-9-]{1,30}$`, tiếng Anh ngắn theo việc (`content-editor`, `translator`, `data-entry`), không trùng loại việc gốc `scout spec review setup build qa release feedback mkt mkttick ops infra brand hr company`, không trùng vai đang làm trong `company/STAFF.md` (trừ `Loại: sửa`). Tên: tiếng Việt 2–4 chữ.
+- Vai: khớp `^[a-z][a-z0-9-]{1,30}$`, tiếng Anh ngắn theo việc (`content-editor`, `translator`, `data-entry`), không trùng loại việc gốc `scout spec review setup build qa release feedback mkt mkttick ops infra brand hr company`, không trùng vai đang làm trong `company/STAFF.md` (trừ `Loại: sửa`), và với `tuyển mới` không trùng vai đã có trong plugin izi-staff (dòng `ROSTER.md` hoặc `agents/<vai>.md` của mọi bản `~/.claude/plugins/cache/*/izi-staff/*/` — `company.sh hire` từ chối `tuyển mới` trùng vai trong ROSTER, thoát 5, sau khi anh đã duyệt G7; trùng thì đặt vai khác). Tên: tiếng Việt 2–4 chữ.
 
 # CHẾ ĐỘ need — lượt 1: soát, kết luận, JD, bản nháp
 1. Tạo REQ, `## Nhu cầu` 3–6 dòng: việc gì, cho app nào, hạn nào (lấy từ hồ sơ app, mục INBOX/`--from`), vì sao đang thiếu. Đọc gọn: dòng `--from` trong `company/INBOX.md` (grep mã), `apps/<slug>/CLAUDE.md` (Quyền tự làm, Quyết định của CEO), `company/apps/<slug>.md`, file đầu vào liên quan.
@@ -97,12 +97,14 @@ for fn in ('agent.md','SKILL.md'):
         if 'Không ghi rằng sản phẩm do người viết hay người kiểm' not in body: print('thiếu câu trung thực'); ok=False
         for s in ('vướng QUYẾT','vướng TAY',f'STAFF-{vai}.md','KẾT QUẢ:','phỏng vấn'):
             if s not in body: print('thiếu',s); ok=False
+    # được: kiểm tồn tại CONFIG.md để tìm WS, gọi script company.sh (secret-has…) — cấm là SỬA hai thứ đó
+    chk=re.sub(r'-f\s+"?\$\{?\w+\}?/company/CONFIG\.md"?','',body).replace('company/bin/company.sh','company.sh')
     for b in BAN:
-        if b in body and not (b=='AskUserQuestion' and fn=='SKILL.md'): print(fn,'chứa',b); ok=False
+        if b in chk and not (b=='AskUserQuestion' and fn=='SKILL.md'): print(fn,'chứa',b); ok=False
 print('KIỂM:','đạt' if ok else 'lỗi')
 PY
 ```
-Chuỗi cấm không được xuất hiện trong thân **kể cả để cấm** (viết chung `không sửa file nào ngoài đầu ra của JD`). Ngoại lệ duy nhất: `secret-get` khi JD nêu trang cần đăng nhập lại — khi đó bỏ dòng đó khỏi `BAN` và ghi lý do ở Lịch sử. SKILL.md được nhắc `AskUserQuestion` để cấm. `KIỂM: lỗi` → sửa tới đạt.
+Chuỗi cấm không được xuất hiện trong thân **kể cả để cấm** (viết chung `không sửa file nào ngoài đầu ra của JD`); script chỉ bỏ qua hai chỗ hợp lệ: kiểm `[ -f "$p/company/CONFIG.md" ]` để tìm WS và gọi `company/bin/company.sh` (vd `secret-has`). Ngoại lệ duy nhất: `secret-get` khi JD nêu trang cần đăng nhập lại — khi đó bỏ dòng đó khỏi `BAN` và ghi lý do ở Lịch sử. SKILL.md được nhắc `AskUserQuestion` để cấm. `KIỂM: lỗi` → sửa tới đạt.
 
 # CHẾ ĐỘ revise — lượt 1 cho nhân viên trượt
 Như `need` nhưng `Loại: sửa NV-<nnn>`, vai và tên giữ nguyên. Đọc REQ gốc (cột REQ của STAFF.md; `trực tiếp` → `NV-<nnn>.md`), bản đang chạy `izi-staff/<ver>/agents/<vai>.md` + `skills/<vai>/SKILL.md` trong cache, các `handoff/STAFF-<vai>.md` và Lịch sử chấm. `## Nhu cầu`: lý do trượt (dẫn số đo). Không soát lại agent có sẵn (bảng ghi `(sửa — không soát)`). Bắt đầu bản nháp từ bản đang chạy, sửa đúng chỗ gây trượt; tiêu chí giữ nguyên trừ khi tiêu chí sai (ghi lý do ở Lịch sử). Rồi mục 6–9 của `need`. REQ sửa luôn đi qua G7 như tuyển mới (đạt phỏng vấn → `Kết luận: ĐỀ XUẤT TUYỂN`, `Trạng thái: chờ G7`), kể cả khi không thêm quyền.
