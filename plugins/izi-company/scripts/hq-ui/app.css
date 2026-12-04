@@ -412,3 +412,10 @@ div.tile{cursor:default}
 .hq-cf{max-height:calc(100vh - 32px);overflow:auto}
 .toast.warn{background:#2A2213;border-color:#5C4A1E;color:var(--amber-ink)}
 @media (max-width:639.98px){ .tabs-in{padding:0 8px} .tab{padding:0 10px} }
+/* tab Nhân sự (staff.js) */
+.grid-staff{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px}
+.staff-card .r1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.staff-card .r1 .pill{margin-left:auto}
+.staff-card .n{font-size:14px;overflow-wrap:anywhere}
+.staff-card .r2{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.flist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:13px}

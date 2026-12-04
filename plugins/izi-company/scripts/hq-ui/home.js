@@ -113,6 +113,7 @@ function HomeView() {
       h('span', { class: 'x', text: o.text }))));
     patch(repBox, st.report || null, renderReportHead);
     const sv = staffVM(st);
+    if (sv) sv.compact = (st.tabs || []).some((t) => t.id === 'staff');   // có tab Nhân sự → khối này chỉ còn một dòng
     staffP.el.hidden = !sv;
     patch(staffBox, sv, (x) => (x ? renderStaff(x) : null));
   }
@@ -417,6 +418,11 @@ function staffVM(st) {
   };
 }
 function renderStaff(v) {
+  if (v.compact) {
+    const trial = v.members.filter((m) => m.status === 'thử việc').length, g7 = v.reqs.filter((r) => r.g7open).length;
+    return [h('span', { class: 'r2', text: v.members.length + ' nhân viên' + (trial ? ' · ' + trial + ' thử việc' : '') + (v.reqs.length ? ' · ' + v.reqs.length + ' đang tuyển' : '') + (g7 ? ' · ' + g7 + ' G7 chờ anh' : '') }),
+      h('a', { href: '#/staff', style: 'font-size:13px', text: 'Mở tab Nhân sự →' })];
+  }
   const out = [];
   if (!v.members.length) out.push(h('p', { class: 'empty', text: 'Chưa có nhân viên.' }));
   for (const m of v.members) out.push(h('div', { class: 'staff-i' },
