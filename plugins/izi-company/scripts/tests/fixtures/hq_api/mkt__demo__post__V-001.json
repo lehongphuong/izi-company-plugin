@@ -1,0 +1,41 @@
+{
+ "id": "V-001",
+ "path": "apps/demo/mkt/videos/V-001.md",
+ "md": "---\nid: V-001\nchannel: tiktok\nformat: video ngắn\nneeds_human: yes (giá gói Pro)\nstatus: approved\n---\n## Nội dung\nVideo: mkt/videos/V-001/out.mp4 (1080x1920, 18s). Cover videos/V-001/cover.png, phụ đề out.srt.\nHook: \"Ghi chép 3 giây mỗi ngày?\" — gói Pro 49k/tháng.\n\n## Nhật ký\n- 2026-12-05 reviewer: 84 APPROVE\n",
+ "media": [
+  {
+   "name": "out.mp4",
+   "path": "videos/V-001/out.mp4",
+   "url": "/api/mkt/demo/media?path=mkt-V-001.mp4",
+   "kind": "video"
+  },
+  {
+   "name": "cover.png",
+   "path": "videos/V-001/cover.png",
+   "url": "/api/mkt/demo/media?path=mkt-V-001-cover.png",
+   "kind": "image"
+  },
+  {
+   "name": "out.srt",
+   "path": "videos/V-001/out.srt",
+   "url": "/api/mkt/demo/media?path=mkt-V-001.srt",
+   "kind": "text"
+  }
+ ],
+ "row": {
+  "id": "V-001",
+  "channel": "tiktok",
+  "format": "video ngắn",
+  "topic": "giới thiệu gói Pro",
+  "phase": "launch",
+  "week": "C3",
+  "status": "approved",
+  "status_raw": "approved",
+  "at": "-",
+  "link": "-",
+  "utm": "utm_campaign=c3_pro",
+  "needs_human": true,
+  "needs_reason": "giá gói Pro 49k — cần anh xác nhận",
+  "has_file": true
+ }
+}

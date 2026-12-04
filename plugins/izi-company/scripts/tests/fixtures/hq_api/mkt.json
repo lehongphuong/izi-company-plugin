@@ -1,0 +1,495 @@
+{
+ "apps": [
+  {
+   "slug": "demo",
+   "name": "Demo App",
+   "dir": "apps/demo",
+   "stage": "build",
+   "state": {
+    "status": "NEED_HUMAN",
+    "phase": "launch",
+    "phase_raw": "launch (đổi 2026-12-05 theo lệnh `/mkt launch`)",
+    "market": "vn",
+    "review_mode": "review-all",
+    "week": "3",
+    "trip": "C3",
+    "wait": "anh duyệt V-001 và A-001 trước khi đăng",
+    "launch_date": "2026-12-20 (dự kiến)",
+    "budget": "0",
+    "reason": "bài chạm giá cần người duyệt",
+    "todo": "/mkt approve V-001 A-001",
+    "last_log": "2026-12-05 09:00 reviewer: V-001 84 APPROVE, needs_human yes (giá)",
+    "app": "Demo App · io.izisoft.demo · chưa có store URL"
+   },
+   "queue": [
+    {
+     "text": "V-001 A-001 needs_human: video có giá gói Pro, ảnh mockup giá",
+     "ids": [
+      "V-001",
+      "A-001"
+     ]
+    },
+    {
+     "text": "P-002 → `rejected` sau 12-06 (hết hạn sự kiện)",
+     "ids": []
+    }
+   ],
+   "pending": [
+    {
+     "id": "V-001",
+     "source": [
+      "queue",
+      "needs_human",
+      "review-all"
+     ],
+     "reason": "V-001 A-001 needs_human: video có giá gói Pro, ảnh mockup giá",
+     "channel": "tiktok",
+     "format": "video ngắn",
+     "topic": "giới thiệu gói Pro",
+     "status": "approved",
+     "kind": "video",
+     "preview": {
+      "image": "/api/mkt/demo/media?path=mkt-V-001-cover.png",
+      "video": "/api/mkt/demo/media?path=mkt-V-001.mp4",
+      "excerpt": "Video: mkt/videos/V-001/out.mp4 (1080x1920, 18s). Cover videos/V-001/cover.png, phụ đề out.srt. Hook: \"Ghi chép 3 giây mỗi ngày?\" — gói Pro 49k/tháng.",
+      "media": 3
+     }
+    },
+    {
+     "id": "A-001",
+     "source": [
+      "queue"
+     ],
+     "reason": "V-001 A-001 needs_human: video có giá gói Pro, ảnh mockup giá",
+     "channel": null,
+     "format": null,
+     "topic": null,
+     "status": null,
+     "kind": "asset",
+     "preview": {
+      "image": "/api/mkt/demo/media?path=mkt-A-001.png",
+      "video": null,
+      "excerpt": null,
+      "media": 1
+     }
+    },
+    {
+     "id": "P-005",
+     "source": [
+      "needs_human"
+     ],
+     "reason": "so sánh đối thủ bằng tên",
+     "channel": "threads",
+     "format": "bài chữ",
+     "topic": "hỏi ý",
+     "status": "review",
+     "kind": "post",
+     "preview": {
+      "image": null,
+      "video": null,
+      "excerpt": null,
+      "media": 0
+     }
+    },
+    {
+     "id": "P-003",
+     "source": [
+      "review-all"
+     ],
+     "reason": "chế độ review-all: chờ anh duyệt trước khi đăng",
+     "channel": "fb-page",
+     "format": "bài chữ",
+     "topic": "mẹo tiết kiệm",
+     "status": "approved",
+     "kind": "post",
+     "preview": {
+      "image": "/api/mkt/demo/media?path=mkt-A-001.png",
+      "video": null,
+      "excerpt": "Ba mẹo tiết kiệm thời gian ghi chép mỗi ngày. Ảnh minh hoạ:",
+      "media": 1
+     }
+    }
+   ],
+   "posts": {
+    "rows": [
+     {
+      "id": "P-001",
+      "channel": "fb-page",
+      "format": "bài ảnh",
+      "topic": "nỗi đau #1",
+      "phase": "pre",
+      "week": "C1",
+      "status": "published",
+      "status_raw": "published",
+      "at": "2026-12-02 19:00",
+      "link": "https://facebook.com/demo/posts/1",
+      "utm": "utm_campaign=c1_pain1",
+      "needs_human": false,
+      "needs_reason": null,
+      "has_file": false
+     },
+     {
+      "id": "P-002",
+      "channel": "threads",
+      "format": "bài chữ",
+      "topic": "hỏi ý sau sự kiện",
+      "phase": "pre",
+      "week": "C2",
+      "status": "rejected",
+      "status_raw": "rejected",
+      "at": "-",
+      "link": "-",
+      "utm": "-",
+      "needs_human": false,
+      "needs_reason": null,
+      "has_file": false
+     },
+     {
+      "id": "P-003",
+      "channel": "fb-page",
+      "format": "bài chữ",
+      "topic": "mẹo tiết kiệm",
+      "phase": "launch",
+      "week": "C3",
+      "status": "approved",
+      "status_raw": "approved",
+      "at": "-",
+      "link": "-",
+      "utm": "utm_campaign=c3_tip",
+      "needs_human": false,
+      "needs_reason": null,
+      "has_file": true
+     },
+     {
+      "id": "P-004",
+      "channel": "fb-page",
+      "format": "carousel",
+      "topic": "before-after",
+      "phase": "launch",
+      "week": "C3",
+      "status": "scheduled",
+      "status_raw": "scheduled",
+      "at": "2026-12-06 19:00",
+      "link": "-",
+      "utm": "utm_campaign=c3_ba",
+      "needs_human": false,
+      "needs_reason": null,
+      "has_file": false
+     },
+     {
+      "id": "V-001",
+      "channel": "tiktok",
+      "format": "video ngắn",
+      "topic": "giới thiệu gói Pro",
+      "phase": "launch",
+      "week": "C3",
+      "status": "approved",
+      "status_raw": "approved",
+      "at": "-",
+      "link": "-",
+      "utm": "utm_campaign=c3_pro",
+      "needs_human": true,
+      "needs_reason": "giá gói Pro 49k — cần anh xác nhận",
+      "has_file": true
+     },
+     {
+      "id": "P-005",
+      "channel": "threads",
+      "format": "bài chữ",
+      "topic": "hỏi ý",
+      "phase": "launch",
+      "week": "C3",
+      "status": "review",
+      "status_raw": "review",
+      "at": "-",
+      "link": "-",
+      "utm": "-",
+      "needs_human": true,
+      "needs_reason": "so sánh đối thủ bằng tên",
+      "has_file": false
+     }
+    ],
+    "by_status": {
+     "published": 1,
+     "rejected": 1,
+     "approved": 2,
+     "scheduled": 1,
+     "review": 1
+    },
+    "by_channel": {
+     "fb-page": 3,
+     "threads": 2,
+     "tiktok": 1
+    }
+   },
+   "channels": [
+    {
+     "name": "Facebook Page",
+     "role": "Chính",
+     "lang": "vn",
+     "cadence": "3/tuần",
+     "via": "Post for Me",
+     "status": "đã nối (acc_1)",
+     "connected": true
+    },
+    {
+     "name": "TikTok",
+     "role": "Chính",
+     "lang": "vn",
+     "cadence": "4/tuần",
+     "via": "Post for Me",
+     "status": "chưa nối",
+     "connected": false
+    },
+    {
+     "name": "Threads",
+     "role": "Phụ",
+     "lang": "vn",
+     "cadence": "2/tuần",
+     "via": "Post for Me",
+     "status": "not connected",
+     "connected": false
+    },
+    {
+     "name": "Nhóm Facebook",
+     "role": "Cộng đồng",
+     "lang": "vn",
+     "cadence": "2/tuần",
+     "via": "người thật",
+     "status": "connected",
+     "connected": true
+    }
+   ],
+   "community_queue": 2,
+   "human": [
+    {
+     "text": "Đăng C-001 vào nhóm Facebook \"Kế toán nhỏ\" (community/QUEUE.md)"
+    },
+    {
+     "text": "Nối kênh TikTok vào Post for Me"
+    }
+   ],
+   "approved_unscheduled": 2,
+   "channels_connected": 2,
+   "calendar": {
+    "milestones": [
+     {
+      "date": "2026-12-06",
+      "what": "Mở bản thử"
+     },
+     {
+      "date": "2026-12-20",
+      "what": "Ra mắt"
+     }
+    ],
+    "weeks": [
+     {
+      "title": "Tuần 1 chi tiết (C1)",
+      "rows": [
+       {
+        "ID dự kiến": "P-001",
+        "Đăng": "12-02 19:00",
+        "Kênh": "fb-page",
+        "Chủ đề": "nỗi đau #1"
+       },
+       {
+        "ID dự kiến": "P-002",
+        "Đăng": "12-04 21:00",
+        "Kênh": "threads",
+        "Chủ đề": "hỏi ý"
+       }
+      ],
+      "md": "Tỷ lệ tuần: V 50%."
+     },
+     {
+      "title": "Tuần 2 chi tiết (C2)",
+      "rows": [],
+      "md": "### W2 · 12-08 → 12-14\n- writer: 3 bài launch\n- video: 2 clip"
+     }
+    ],
+    "overview": {
+     "title": "Tổng quan 12 tuần",
+     "header": [
+      "Tuần",
+      "Ngày",
+      "Giai đoạn",
+      "Chủ đề chính"
+     ],
+     "rows": [
+      {
+       "Tuần": "W1",
+       "Ngày": "12-01 → 12-07",
+       "Giai đoạn": "pre",
+       "Chủ đề chính": "nỗi đau"
+      },
+      {
+       "Tuần": "W2",
+       "Ngày": "12-08 → 12-14",
+       "Giai đoạn": "launch",
+       "Chủ đề chính": "ra mắt"
+      }
+     ]
+    }
+   },
+   "metrics": {
+    "header": [
+     "Tuần",
+     "Kênh",
+     "Định dạng",
+     "Số bài",
+     "View",
+     "Xem hết %",
+     "Bình luận",
+     "Lưu",
+     "Follow mới",
+     "Click store",
+     "Nguồn"
+    ],
+    "rows": [
+     {
+      "Tuần": "W1",
+      "Kênh": "fb-page",
+      "Định dạng": "bài ảnh",
+      "Số bài": "2",
+      "View": "1.200",
+      "Xem hết %": "n/a",
+      "Bình luận": "4",
+      "Lưu": "3",
+      "Follow mới": "10",
+      "Click store": "5",
+      "Nguồn": "PFM"
+     },
+     {
+      "Tuần": "W1",
+      "Kênh": "tiktok",
+      "Định dạng": "video ngắn",
+      "Số bài": "1",
+      "View": "800",
+      "Xem hết %": "41%",
+      "Bình luận": "2",
+      "Lưu": "1",
+      "Follow mới": "6",
+      "Click store": "n/a",
+      "Nguồn": "PFM"
+     },
+     {
+      "Tuần": "W2",
+      "Kênh": "fb-page",
+      "Định dạng": "bài ảnh",
+      "Số bài": "3",
+      "View": "2,5k",
+      "Xem hết %": "n/a",
+      "Bình luận": "9",
+      "Lưu": "6",
+      "Follow mới": "22",
+      "Click store": "14",
+      "Nguồn": "PFM"
+     }
+    ],
+    "by_week": [
+     {
+      "week": "W1",
+      "views": 2000,
+      "follows": 16,
+      "clicks": 5
+     },
+     {
+      "week": "W2",
+      "views": 2500,
+      "follows": 22,
+      "clicks": 14
+     }
+    ],
+    "funnel": {
+     "title": "Phễu sản phẩm",
+     "header": [
+      "Tuần",
+      "Lượt cài",
+      "Chi quảng cáo",
+      "Nguồn"
+     ],
+     "rows": [
+      {
+       "Tuần": "W2",
+       "Lượt cài": "35",
+       "Chi quảng cáo": "0",
+       "Nguồn": "ASC"
+      }
+     ]
+    }
+   },
+   "weekly": {
+    "path": "apps/demo/mkt/WEEKLY_REPORT.md",
+    "head": "# Báo cáo tuần 2 — Demo App\n\n- Top: P-001 (1.200 view), V-001 chưa đăng\n- Đề xuất: tăng video mẹo, bỏ carousel Threads"
+   },
+   "feedback": {
+    "header": [
+     "ID",
+     "Ngày đầu",
+     "Kênh",
+     "Link",
+     "Loại",
+     "Nội dung ≤1 dòng",
+     "Số lần"
+    ],
+    "rows": [
+     {
+      "ID": "FB-001",
+      "Ngày đầu": "2026-12-03",
+      "Kênh": "tiktok",
+      "Link": "https://tiktok.com/x",
+      "Loại": "lỗi",
+      "Nội dung ≤1 dòng": "Bấm lưu ảnh xong app thoát",
+      "Số lần": "4"
+     },
+     {
+      "ID": "FB-002",
+      "Ngày đầu": "2026-12-04",
+      "Kênh": "fb-page",
+      "Link": "https://facebook.com/y",
+      "Loại": "yêu cầu tính năng",
+      "Nội dung ≤1 dòng": "Muốn xuất Excel",
+      "Số lần": "2"
+     }
+    ],
+    "count": 2
+   },
+   "blockers": [
+    {
+     "text": "Nối TikTok — Người thật tạo tài khoản TikTok",
+     "status": "mở",
+     "open": true
+    },
+    {
+     "text": "Khoá Post for Me — Dán khoá vào file bí mật",
+     "status": "đã xong 12-03",
+     "open": false
+    }
+   ],
+   "jobs": [
+    {
+     "name": "demo.mkt",
+     "status": "RUNNING",
+     "exit": null,
+     "start": 1796259000,
+     "end": null,
+     "elapsed_s": 1500,
+     "log": "company/runs/2026-12-05/demo.mkt-0900.log",
+     "prompt": "/izi-marketing:mkt"
+    },
+    {
+     "name": "demo.mkttick",
+     "status": "EXITED",
+     "exit": 0,
+     "start": 1796251500,
+     "end": 1796251550,
+     "elapsed_s": 50,
+     "log": "company/runs/2026-12-05/demo.mkttick-0630.log",
+     "prompt": "/izi-marketing:mkt tick"
+    }
+   ],
+   "running": "demo.mkt"
+  }
+ ],
+ "now": 1796260500
+}
