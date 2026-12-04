@@ -1,0 +1,5 @@
+{
+ "id": "FEAT-001",
+ "path": "apps/demo/qa/features/FEAT-001-dat-don.md",
+ "md": "---\nid: FEAT-001\ntitle: \"Đặt đơn\"\nstatus: in_progress\nwave: B1\n---\n## Mục tiêu\nKhách đặt được đơn từ giỏ hàng.\n## Tiêu chí chấp nhận\n- AC-01 Đặt đơn từ giỏ, nhận mã đơn\n"
+}

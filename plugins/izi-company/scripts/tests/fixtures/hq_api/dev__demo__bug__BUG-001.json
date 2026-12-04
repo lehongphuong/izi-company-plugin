@@ -1,0 +1,15 @@
+{
+ "id": "BUG-001",
+ "path": "apps/demo/qa/bugs/BUG-001-dang-nhap-bam-2-lan.md",
+ "md": "---\nid: BUG-001\ntitle: \"[Bug][Web][Đăng nhập] Bấm Đăng nhập 2 lần tạo 2 phiên\"\ntype: bug\ncomponent: web\npriority: high\nstatus: in_progress\nfound_by: qa-web\nfound_at: 2026-12-02 09:10\nassignee: dev\n---\n\n## Các bước tái hiện\n1. [Web] Mở /login, nhập tài khoản admin\n2. [Web] Bấm **Đăng nhập** hai lần thật nhanh\n\n## Kết quả thực tế\nHai request POST /auth/login, hai phiên.\n\n## Kết quả mong đợi\nNút khoá sau lần bấm đầu, chỉ một phiên.\n\n## Bằng chứng\n- ![form trước khi bấm](../evidence/BUG-001/01-form.png)\n- qa/evidence/BUG-001/02-sau-khi-bam.png — 2 toast hiện ra\n- evidence/BUG-001/khong-co-that.png — ảnh đã xoá\n- ../../../../company/CONFIG.png — đường dẫn thoát ra ngoài, không được hiện\n\n## Nhật ký\n- 2026-12-02 09:10 qa-web: tạo\n- 2026-12-02 09:40 dev: nhận\n",
+ "images": [
+  {
+   "name": "evidence/BUG-001/01-form.png",
+   "url": "/api/dev/demo/media?path=evidence/BUG-001/dev-01-form.png"
+  },
+  {
+   "name": "evidence/BUG-001/02-sau-khi-bam.png",
+   "url": "/api/dev/demo/media?path=evidence/BUG-001/dev-02-sau-khi-bam.png"
+  }
+ ]
+}
