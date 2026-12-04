@@ -1,0 +1,464 @@
+{
+ "apps": [
+  {
+   "slug": "sitestamp",
+   "name": "SiteStamp",
+   "stage": "build",
+   "dir": "apps/sitestamp",
+   "release": "-",
+   "next": "đợt B2 đang làm",
+   "state": {
+    "status": "RUNNING",
+    "fields": {
+     "Đợt": "2",
+     "CHUYẾN": "3",
+     "MỨC FIX": "urgent, high"
+    },
+    "reason": null,
+    "todo": null,
+    "last_log": "10:20 devops deploy chuyến 3 → in_review 4 bug"
+   },
+   "features": {
+    "rows": [
+     {
+      "id": "FEAT-000",
+      "pri": "must",
+      "wave": "B0",
+      "comp": "backend,mobile",
+      "status": "merged",
+      "status_raw": "merged (9f3c2a1)",
+      "title": "Nền móng",
+      "assignee": "dev#1",
+      "depends": null
+     },
+     {
+      "id": "FEAT-001",
+      "pri": "must",
+      "wave": "B1",
+      "comp": "backend,mobile",
+      "status": "merged",
+      "status_raw": "merged (9f3c2a1)",
+      "title": "Đăng nhập OTP",
+      "assignee": "dev#2",
+      "depends": "FEAT-000"
+     },
+     {
+      "id": "FEAT-002",
+      "pri": "must",
+      "wave": "B1",
+      "comp": "backend,mobile",
+      "status": "merged",
+      "status_raw": "merged (9f3c2a1)",
+      "title": "Chấm công GPS",
+      "assignee": "dev#3",
+      "depends": "FEAT-000"
+     },
+     {
+      "id": "FEAT-003",
+      "pri": "must",
+      "wave": "B1",
+      "comp": "backend,mobile",
+      "status": "in_progress",
+      "status_raw": "in_progress",
+      "title": "Bảng công tháng",
+      "assignee": "dev#1",
+      "depends": "FEAT-000"
+     },
+     {
+      "id": "FEAT-004",
+      "pri": "must",
+      "wave": "B1",
+      "comp": "backend,mobile",
+      "status": "in_review",
+      "status_raw": "in_review",
+      "title": "Xuất Excel",
+      "assignee": "dev#2",
+      "depends": "FEAT-000"
+     },
+     {
+      "id": "FEAT-005",
+      "pri": "must",
+      "wave": "B2",
+      "comp": "backend,mobile",
+      "status": "approved",
+      "status_raw": "approved",
+      "title": "Nghỉ phép",
+      "assignee": "dev#3",
+      "depends": "FEAT-000"
+     },
+     {
+      "id": "FEAT-006",
+      "pri": "must",
+      "wave": "B2",
+      "comp": "backend,mobile",
+      "status": "todo",
+      "status_raw": "todo",
+      "title": "Thông báo đẩy",
+      "assignee": null,
+      "depends": "FEAT-000"
+     },
+     {
+      "id": "FEAT-007",
+      "pri": "must",
+      "wave": "B2",
+      "comp": "backend,mobile",
+      "status": "todo",
+      "status_raw": "todo",
+      "title": "Báo cáo",
+      "assignee": null,
+      "depends": "FEAT-000"
+     },
+     {
+      "id": "FEAT-008",
+      "pri": "must",
+      "wave": "B2",
+      "comp": "backend,mobile",
+      "status": "blocked",
+      "status_raw": "blocked",
+      "title": "Đồng bộ offline",
+      "assignee": "dev#3",
+      "depends": "FEAT-000"
+     }
+    ],
+    "by_status": {
+     "merged": 3,
+     "in_progress": 1,
+     "in_review": 1,
+     "approved": 1,
+     "todo": 2,
+     "blocked": 1
+    },
+    "by_wave": {
+     "B0": {
+      "merged": 1,
+      "total": 1
+     },
+     "B1": {
+      "merged": 2,
+      "total": 4
+     },
+     "B2": {
+      "merged": 0,
+      "total": 4
+     }
+    }
+   },
+   "bugs": {
+    "rows": [
+     {
+      "id": "BUG-011",
+      "pri": "high",
+      "type": "bug",
+      "comp": "mobile",
+      "status": "reopened",
+      "title": "Chấm công GPS lệch 300m khi mất mạng",
+      "assignee": "dev#1",
+      "open": true
+     },
+     {
+      "id": "BUG-012",
+      "pri": "medium",
+      "type": "ui",
+      "comp": "mobile",
+      "status": "open",
+      "title": "Nút Chấm công bị che trên iPhone SE",
+      "assignee": null,
+      "open": true
+     },
+     {
+      "id": "BUG-013",
+      "pri": "medium",
+      "type": "ux",
+      "comp": "web",
+      "status": "in_review",
+      "title": "Bảng công không lọc được theo phòng ban",
+      "assignee": "dev#2",
+      "open": true
+     },
+     {
+      "id": "BUG-014",
+      "pri": "low",
+      "type": "ui",
+      "comp": "web",
+      "status": "open",
+      "title": "Sai chính tả 'Chấm cong'",
+      "assignee": null,
+      "open": true
+     },
+     {
+      "id": "BUG-010",
+      "pri": "high",
+      "type": "bug",
+      "comp": "api",
+      "status": "done",
+      "title": "OTP gửi 2 lần",
+      "assignee": "dev#1",
+      "open": false
+     }
+    ],
+    "open": {
+     "urgent": 0,
+     "high": 1,
+     "medium": 2,
+     "low": 1
+    },
+    "by_status": {
+     "reopened": 1,
+     "open": 2,
+     "in_review": 1,
+     "done": 1
+    }
+   },
+   "blockers": [
+    {
+     "id": "BLK-02",
+     "text": "BLK-02 [OPEN] Cần thiết bị Android thật để test GPS nền | chặn: M3-04",
+     "open": true
+    }
+   ],
+   "store": null,
+   "release_notes": null,
+   "handoff": [
+    {
+     "name": "OPS.md",
+     "open": [
+      "play.sa vướng TAY: xác minh số điện thoại — Google Cloud → IAM"
+     ]
+    }
+   ],
+   "final_report": null,
+   "store_review": null,
+   "jobs": [
+    {
+     "name": "sitestamp.build",
+     "kind": "build",
+     "status": "RUNNING",
+     "exit": null,
+     "start": 1796252460,
+     "end": null
+    }
+   ],
+   "mức_fix": "urgent, high",
+   "env_mode": "server-live"
+  },
+  {
+   "slug": "demo",
+   "name": "Demo Đặt Món",
+   "stage": "build",
+   "dir": "apps/demo",
+   "release": "-",
+   "next": "đợt B1 đang làm",
+   "state": {
+    "status": "RUNNING",
+    "fields": {
+     "VÒNG": "2",
+     "CHUYẾN": "1",
+     "MỨC FIX": "mặc định"
+    },
+    "reason": null,
+    "todo": null,
+    "last_log": "09:05 giao dev#1 BUG-001, dev#2 BUG-002"
+   },
+   "features": {
+    "rows": [
+     {
+      "id": "FEAT-000",
+      "pri": "must",
+      "wave": "B0",
+      "comp": "all",
+      "status": "merged",
+      "status_raw": "merged",
+      "title": "nền",
+      "assignee": "dev",
+      "depends": null
+     },
+     {
+      "id": "FEAT-001",
+      "pri": "must",
+      "wave": "B1",
+      "comp": "m",
+      "status": "in_progress",
+      "status_raw": "in_progress",
+      "title": "a",
+      "assignee": "dev",
+      "depends": null
+     },
+     {
+      "id": "FEAT-002",
+      "pri": "must",
+      "wave": "B1",
+      "comp": "m",
+      "status": "in_review",
+      "status_raw": "in_review",
+      "title": "b",
+      "assignee": "dev",
+      "depends": null
+     },
+     {
+      "id": "FEAT-003",
+      "pri": "must",
+      "wave": "B1",
+      "comp": "m",
+      "status": "todo",
+      "status_raw": "todo",
+      "title": "c",
+      "assignee": null,
+      "depends": null
+     },
+     {
+      "id": "FEAT-004",
+      "pri": "should",
+      "wave": "B2",
+      "comp": "m",
+      "status": "dropped",
+      "status_raw": "dropped",
+      "title": "d",
+      "assignee": null,
+      "depends": null
+     }
+    ],
+    "by_status": {
+     "merged": 1,
+     "in_progress": 1,
+     "in_review": 1,
+     "todo": 1,
+     "dropped": 1
+    },
+    "by_wave": {
+     "B0": {
+      "merged": 1,
+      "total": 1
+     },
+     "B1": {
+      "merged": 0,
+      "total": 3
+     }
+    }
+   },
+   "bugs": {
+    "rows": [
+     {
+      "id": "BUG-001",
+      "pri": "high",
+      "type": "bug",
+      "comp": "web",
+      "status": "in_progress",
+      "title": "a",
+      "assignee": "dev",
+      "open": true
+     },
+     {
+      "id": "BUG-002",
+      "pri": "urgent",
+      "type": "bug",
+      "comp": "mobile",
+      "status": "open",
+      "title": "b",
+      "assignee": null,
+      "open": true
+     },
+     {
+      "id": "BUG-003",
+      "pri": "medium",
+      "type": "ux",
+      "comp": "web",
+      "status": "reopened",
+      "title": "c",
+      "assignee": null,
+      "open": true
+     },
+     {
+      "id": "BUG-004",
+      "pri": "medium",
+      "type": "bug",
+      "comp": "web",
+      "status": "done",
+      "title": "d",
+      "assignee": "dev",
+      "open": false
+     },
+     {
+      "id": "BUG-005",
+      "pri": "low",
+      "type": "bug",
+      "comp": "web",
+      "status": "done",
+      "title": "e",
+      "assignee": "dev",
+      "open": false
+     }
+    ],
+    "open": {
+     "urgent": 1,
+     "high": 1,
+     "medium": 1,
+     "low": 0
+    },
+    "by_status": {
+     "in_progress": 1,
+     "open": 1,
+     "reopened": 1,
+     "done": 2
+    }
+   },
+   "blockers": [
+    {
+     "id": "BLK-01",
+     "text": "BLK-01 [OPEN] Thiếu APNs key cho push iOS | chặn: M4-06",
+     "open": true
+    },
+    {
+     "id": "BLK-02",
+     "text": "BLK-02 [RESOLVED 2026-12-03] DB test chưa seed",
+     "open": false
+    },
+    {
+     "id": "BLK-03",
+     "text": "[x] BLK-03 cổng 8080 bị chiếm — đã xong",
+     "open": false
+    },
+    {
+     "id": "BLK-04",
+     "text": "BLK-04 | Cần tài khoản demo cho reviewer | release | mở",
+     "open": true
+    },
+    {
+     "id": "BLK-05",
+     "text": "BLK-05 | Emulator Android treo | devops | ✅",
+     "open": false
+    }
+   ],
+   "store": {
+    "platforms": "iOS + Android",
+    "lines": [
+     "## Cập nhật 2026-12-04 (release)",
+     "- Build 3 upload TestFlight, nộp App Review: IN_REVIEW",
+     "- Android: bản internal đã lên",
+     "## Trạng thái store",
+     "- 2026-12-05 08:00 iOS 1.0 (3): WAITING_FOR_REVIEW · Android 1.0 (3): internal"
+    ],
+    "updated": "2026-12-05",
+    "status_guess": "WAITING_FOR_REVIEW"
+   },
+   "release_notes": {
+    "path": "apps/demo/qa/release/RELEASE_NOTES.md",
+    "head": "# RELEASE NOTES — Demo\nNgày 2026-12-04 · nguồn develop@abc1234 · version 1.0 (build 3)\n\n## Có gì mới\n- Đặt đơn, giỏ hàng, đăng nhập"
+   },
+   "handoff": [],
+   "final_report": null,
+   "store_review": null,
+   "jobs": [
+    {
+     "name": "demo.store",
+     "kind": "store",
+     "status": "EXITED",
+     "exit": 0,
+     "start": 1796250000,
+     "end": 1796250300
+    }
+   ],
+   "mức_fix": "mặc định",
+   "env_mode": "local"
+  }
+ ]
+}

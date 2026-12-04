@@ -1,0 +1,5 @@
+{
+ "name": "STORE",
+ "path": "apps/demo/qa/STORE.md",
+ "md": "# STORE — thông tin phát hành (không chứa bí mật)\nCập nhật 2026-12-03 (release)\n\n- Nền tảng: iOS + Android\n- Bundle id: io.izisoft.demo · Play package io.izisoft.demo\n\n## Cập nhật 2026-12-04 (release)\n- Build 3 upload TestFlight, nộp App Review: IN_REVIEW\n- Android: bản internal đã lên\n\n## Trạng thái store\n- 2026-12-05 08:00 iOS 1.0 (3): WAITING_FOR_REVIEW · Android 1.0 (3): internal\n"
+}
