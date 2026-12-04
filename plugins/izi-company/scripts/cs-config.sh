@@ -304,13 +304,43 @@ cfgx_set() {
   echo "ĐÃ ĐỔI: $key = $new"
 }
 
+# cfgx_from_hq — mã 0 khi lệnh do chính server Trụ sở gọi (hq.py chạy `bash company.sh …` → $PPID là pid trong .jobs/hq.pid)
+cfgx_from_hq() {
+  local p; p=$(hq_pid) || return 1
+  [ -n "$p" ] && [ "$PPID" = "$p" ]
+}
+# cfgx_cron_hq PHÚT — `config cron` bấm từ Trụ sở trên macOS: install-cron tắt rồi bật lại Trụ sở (hq_kill) — tức là giết đúng
+# server đang chờ kết quả lệnh này, anh chỉ thấy "mất kết nối". Nên: Trụ sở đã chạy qua launchd → chỉ cài lại agent tick
+# (như install-cron, bỏ phần Trụ sở); chưa có agent Trụ sở → chạy install-cron đầy đủ ở nền sau 2 giây, trả lời ngay.
+cfgx_cron_hq() {
+  local m="$1" label plist
+  label=$(cron_label)
+  if [ "$(uname)" != Darwin ]; then ( cmd_install_cron "$m" ); return $?; fi
+  [ -f "$C/bin/company.sh" ] || { echo "chưa có $C/bin/company.sh — chạy /company-setup (hoặc company.sh init) trước"; return 1; }
+  if [ -f "$HOME/Library/LaunchAgents/$label.hq.plist" ]; then
+    echo "$m" | write_atomic "$J/.cron-interval"
+    mkdir -p "$C/runs" "$HOME/Library/LaunchAgents"
+    plist="$HOME/Library/LaunchAgents/$label.plist"
+    tick_plist "$label" "$C/bin/company.sh" "$m" > "$plist"
+    la_load "$label" "$plist"
+    echo "đã cài launchd $label: mỗi $m phút chạy company.sh tick · log company/runs/cron.log"
+    echo "Trụ sở: giữ nguyên (đang chạy qua launchd)"
+  else
+    mkdir -p "$C/runs"
+    ( sleep 2; cmd_install_cron "$m" ) >> "$C/runs/cron-install.log" 2>&1 </dev/null &
+    echo "đang cài lịch tick mỗi $m phút và cho Trụ sở chạy qua launchd — trang sẽ mất kết nối vài giây rồi tự nối lại"
+    echo "(kết quả: company/runs/cron-install.log)"
+  fi
+}
+
 cfgx_cron() {
   local m="${1:-}" rc
   case "$m" in ''|*[!0-9]*) echo "số phút không hợp lệ: $m (5–240)"; return 1 ;; esac
   [ "${#m}" -le 3 ] || { echo "số phút không hợp lệ: $m (5–240)"; return 1; }
   m=$((10#$m))
   if [ "$m" -lt 5 ] || [ "$m" -gt 240 ]; then echo "số phút không hợp lệ: $m (5–240)"; return 1; fi
-  ( cmd_install_cron "$m" ); rc=$?
+  if cfgx_from_hq; then cfgx_cron_hq "$m"; rc=$?
+  else ( cmd_install_cron "$m" ); rc=$?; fi
   [ "$rc" = 0 ] && decision anh - "lịch tick mỗi $m phút" "qua Trụ sở"
   return "$rc"
 }

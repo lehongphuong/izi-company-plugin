@@ -144,6 +144,30 @@ if [ "$(uname)" = Darwin ]; then has "cron in lại đầu ra install-cron" "$ou
 has "cron ghi DECISIONS" "$(cat company/DECISIONS.md)" "lịch tick mỗi 15 phút"
 out=$(IZI_LAUNCHCTL="$T/bin/launchctl" bash "$SH" config cron 090); [ "$(cat "$JJ/.cron-interval")" = 90 ] && ok || no "cron 090 → 90"
 
+# --- cron bấm từ Trụ sở (macOS): không được tắt chính server đang chờ kết quả ---
+if [ "$(uname)" = Darwin ]; then
+  label="io.izisoft.company.ws"; LA="$HOME/Library/LaunchAgents"; mkdir -p "$LA"
+  # Trụ sở giả: tiến trình tên *hq.py* ghi pid của nó vào .jobs/hq.pid rồi gọi company.sh như hq.py (run_cs)
+  cat > "$T/fake_hq.py" <<'EOF'
+import os, subprocess, sys
+open(os.path.join(sys.argv[1], "hq.pid"), "w").write(str(os.getpid()))
+r = subprocess.run(["bash", sys.argv[2], "config", "cron", sys.argv[3]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+sys.stdout.write(r.stdout.decode("utf-8") + "rc=%d\n" % r.returncode)
+EOF
+  : > "$T/launchctl.log"; touch "$LA/$label.hq.plist"
+  out=$(IZI_LAUNCHCTL="$T/bin/launchctl" python3 "$T/fake_hq.py" "$JJ" "$SH" 20)
+  has "cron từ Trụ sở: mã 0" "$out" "rc=0"; has "cron từ Trụ sở: giữ Trụ sở" "$out" "Trụ sở: giữ nguyên"
+  [ "$(cat "$JJ/.cron-interval")" = 20 ] && ok || no "cron từ Trụ sở ghi .cron-interval"
+  has "cron từ Trụ sở: plist tick mới" "$(cat "$LA/$label.plist")" "<integer>1200</integer>"
+  hasnt "cron từ Trụ sở: không đụng agent Trụ sở" "$(cat "$T/launchctl.log")" "$label.hq"
+  has "cron từ Trụ sở: DECISIONS" "$(cat company/DECISIONS.md)" "lịch tick mỗi 20 phút"
+  rm -f "$LA/$label.hq.plist"
+  out=$(IZI_LAUNCHCTL="$T/bin/launchctl" python3 "$T/fake_hq.py" "$JJ" "$SH" 25)
+  has "cron từ Trụ sở chưa có agent: trả lời ngay" "$out" "đang cài lịch tick mỗi 25 phút"
+  wait_for 8 grep -qx 25 "$JJ/.cron-interval" && ok || no "cron từ Trụ sở chưa có agent: install-cron chạy nền"
+  rm -f "$JJ/hq.pid"
+fi
+
 # --- cách dùng ---
 bash "$SH" config >/dev/null; rc=$?; [ $rc = 1 ] && ok || no "config không lệnh con → mã 1"
 out=$(bash "$SH" config set MAX_BUILDS); rc=$?; [ $rc = 1 ] && ok || no "set thiếu giá trị → mã 1"; has "set thiếu: cách dùng" "$out" "dùng: company.sh config"
