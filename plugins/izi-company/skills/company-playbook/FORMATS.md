@@ -190,7 +190,7 @@ Bộ nhận diện: company/brand/ (logo.svg, logo-512.png, avatar-<nền tảng
 | Nền tảng | Phạm vi | Handle | Tên hiển thị | Avatar | Bio | Link | Số bài | Trạng thái | Kiểm lần cuối |
 |---|---|---|---|---|---|---|---|---|---|
 | TikTok | chung | @izisoftware | IZI Software | brand/avatar-tiktok.png | VN | https://izisoft.app | 0 | khớp | 2026-12-03 |
-| TikTok | sitestamp | @chuyenluongthang | SiteStamp by IZI Software | brand/sitestamp/avatar-tiktok.png | EN | https://sitestamp.izisoft.app | 12 | đề xuất handle @sitestamp.app (kênh đã có bài nên không tự đổi) | 2026-12-03 |
+| TikTok | sitestamp | @chuyenluongthang | SiteStamp by IZI Software | brand/sitestamp/avatar-tiktok.png | EN | https://sitestamp.izisoft.app | 12 | đề xuất handle @sitestamp.app (4 biến thể đều bị chiếm) | 2026-12-03 |
 | YouTube | chung | — | IZI Software | — | — | — | — | thiếu (TAY) | 2026-12-03 |
 ```
 `Phạm vi`: `chung` hoặc slug app. `Trạng thái`: `khớp` · `đã sửa` · `lệch (<ô>)` · `đề xuất handle <@mới>` · `chưa kiểm` · `chưa rõ` · `thiếu (TAY)` · `bỏ` (không áp dụng). Handle đề xuất nằm ngay trong ô Trạng thái, không có mục riêng; báo cáo ngày nhắc các dòng này. Kênh `thiếu (TAY)` gom vào một mục H "tạo kênh"; trong lúc chờ marketing bỏ kênh đó.
@@ -402,8 +402,8 @@ nào khác, không in lại.
   chung dưới `/srv/izi/_proxy/` và cài PostgreSQL (đã có thì dùng cái đang có, chỉ tạo DB + user mới cho app). Chấp nhận
   điều khoản ACME của Let's Encrypt (`certbot --agree-tos`) được phép, không phải hợp đồng cấp tài khoản.
 - Thiếu `SUPPORT_EMAIL` → dùng `COMPANY_GMAIL`, không ghi vướng TAY.
-- Mạng xã hội của công ty: sửa tên hiển thị, avatar, ảnh bìa, bio, link, category của kênh có trong `<WS>/company/BRAND.md`;
-  đổi handle chỉ khi kênh chưa có bài nào.
+- Mạng xã hội của công ty: mọi tài khoản đăng nhập trong profile Chrome của công ty là của công ty, dù tên đang là gì —
+  đổi tên hiển thị, handle (kể cả kênh đã có bài), avatar, ảnh bìa, bio, link, category cho khớp `<WS>/company/BRAND.md`; không hỏi.
 - Không bao giờ xoá hoặc thu hồi chứng chỉ, khoá đang dùng.
 
 Luôn cần chủ công ty (không tự làm, không lách; ghi NEED_HUMAN `Loại: TAY` kèm `Dự phòng`, riêng chi tiền ghi `QUYẾT`):

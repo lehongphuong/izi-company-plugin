@@ -633,6 +633,17 @@ out=$(IZI_SSH="$T/bin/ssh" bash "$SH" preflight); has "preflight: ssh vào đư�
 hasnt "preflight: không in host" "$out" "host.example.invalid"
 out=$(FAKE_SSH_EXIT=255 IZI_SSH="$T/bin/ssh" bash "$SH" preflight); has "preflight: ssh không vào được" "$out" "✗ ssh tới server"
 
+# --- brand_brief: bảng Kênh của company/BRAND.md + dòng TAY của lượt company.brand gần nhất ---
+hasnt "brand: chưa có BRAND.md thì không in" "$(bash "$SH" status)" "THƯƠNG HIỆU"
+printf '# Thương hiệu\n\n## Kênh\n| Nền tảng | Phạm vi | Handle | Tên hiển thị | Avatar | Bio | Link | Số bài | Trạng thái | Kiểm lần cuối |\n|---|---|---|---|---|---|---|---|---|---|\n| Facebook Page | chung | @izi | IZI | a | VN | - | 3 | đã sửa | 2026-12-04 |\n| TikTok | chung | @x | X | a | VN | - | 1 | chưa rõ | 2026-12-04 |\n| LinkedIn | chung | — | — | — | — | — | — | bỏ | 2026-12-04 |\n\nTrạng thái: `khớp` · `chưa rõ`\n' > company/BRAND.md
+out=$(bash "$SH" status)
+has "brand: đếm kênh" "$out" "    kênh: 1 khớp · 1 chưa xong (TikTok/chung chưa rõ) · 1 bỏ"
+FAKE_SLEEP=0 bash "$SH" run company.brand . "/izi-company:brand" >/dev/null; sleep 1
+printf 'TAY: quét QR Zalo OA\nBRAND: 1 kênh đã đồng bộ · 1 đã sửa · 1 việc TAY\n' >> "$(bash "$SH" ps | awk '/^company.brand /{print $NF}')"
+has "brand: in dòng TAY của log" "$(bash "$SH" status)" "    brand TAY: quét QR Zalo OA"
+printf 'TAY: không\n' >> "$(bash "$SH" ps | awk '/^company.brand /{print $NF}')"
+hasnt "brand: TAY không thì không in" "$(bash "$SH" status)" "brand TAY:"
+
 # --- secret-guard: secret-set qua clipboard/heredoc không bị chặn; Write/Edit vẫn chặn giá trị ---
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"pbpaste | bash company/bin/company.sh secret-set POST_FOR_ME_API_KEY; pbcopy </dev/null"}}')" ] && ok || no "guard: cho pbpaste | secret-set"
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"bash company/bin/company.sh secret-set CLOUDFLARE_API_TOKEN <<'"'"'EOF'"'"'\nabcdEFGH12345678\nEOF"}}')" ] && ok || no "guard: cho heredoc vào secret-set"

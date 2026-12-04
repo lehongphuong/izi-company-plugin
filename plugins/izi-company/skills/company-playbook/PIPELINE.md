@@ -110,7 +110,8 @@ Lúc: <YYYY-MM-DD HH:MM>                      (giờ ghi NEED_HUMAN)
 | team/mkt: thiếu app record, service account, APNs key, khoá Post for Me, kênh chưa nối hoặc `disconnected` | mở `<app>.ops <mã việc>` (`asc.app`, `play.app`, `play.sa`, `asc.apns`, `pfm.key`, `pfm.channels`…); ops thoát → `restart` team đang chờ; thành TAY khi ops báo `vướng TAY`, hoặc đã giao một lần mà team vẫn hỏi cùng lý do |
 | team: thiếu server, URL production, trang chính sách | mở `<app>.infra`; infra thoát → `restart` team đang chờ; đã giao một lần mà vẫn hỏi cùng lý do → TAY |
 | infra: `QUYẾT` (`status` in `infra QUYẾT: <Lý do>`, khối ở mục `## Cần CEO quyết` của `handoff/INFRA.md`) | CEO trả lời như một QUYẾT, ghi vào `CLAUDE.md` app, rồi mở lại `<app>.infra` |
-| ops/infra/brand: `vướng TAY` (digest in `ops: … vướng TAY (…)`; brand: kênh `thiếu (TAY)` trong `company/BRAND.md`) | gom vào **một** mục H mỗi app "Việc tay cho <app>" (đúng trang + nút cho từng việc), kèm `Trong lúc chờ:`; vướng vì tiền (thuê server, mua tên miền) → mục G5 |
+| brand: kênh `chưa xong` hoặc `brand TAY:` có câu hỏi (status mục `== THƯƠNG HIỆU`) | CEO quyết thay: tài khoản trong profile công ty = của công ty, đổi hết; ghi DECISIONS rồi `restart company.brand` (một lần mỗi ngày). Không INBOX |
+| ops/infra/brand: `vướng TAY` (digest in `ops: … vướng TAY (…)`; status in `brand TAY:` — chỉ QR / mã 2 bước / captcha) | gom vào **một** mục H mỗi app "Việc tay cho <app>" (đúng trang + nút cho từng việc), kèm `Trong lúc chờ:`; vướng vì tiền (thuê server, mua tên miền) → mục G5 |
 | scout: 0 thẻ KEEP (`DONE` hoặc `NEED_HUMAN` mà 0 thẻ `validated`) | "Scout không ra ý tưởng" bên dưới |
 | bất kỳ: phiên/token hết hạn | việc tương ứng đăng nhập lại (`secret-get` cho đúng trang) hoặc ops tạo khoá mới; vướng mã 2 bước/xác minh → TAY, `notify` ngay |
 | bất kỳ: tài khoản bị hạn chế | TAY (xác minh/khiếu nại): mục "Việc tay cho <app>" + `notify` ngay; việc khác vẫn chạy |
@@ -138,7 +139,7 @@ Cho Platform Ops, Infra, Brand và agent `release`/`devops`/`publisher` của te
 - **Cloudflare** (có `CLOUDFLARE_API_TOKEN`): DNS record trong zone của `DEPLOY_DOMAIN`; Pages project + `wrangler pages deploy`; proxy/SSL cho subdomain của app. Không đổi nameserver, không xoá record không do công ty tạo (record của công ty có comment `izi-company:<slug>`).
 - **Server** (có `SERVER_SSH_HOST`): backend của app công ty dưới `/srv/izi/<slug>/` (docker compose hoặc pm2), reverse proxy theo subdomain `<slug>-api.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác trên máy. Chỉ khi server chưa có: được dựng một reverse proxy chung dưới `/srv/izi/_proxy/` và cài PostgreSQL (đã có thì dùng cái đang có, chỉ tạo DB + user mới cho app); chấp nhận điều khoản ACME của Let's Encrypt (`certbot --agree-tos`) là được phép.
 - **Thiếu `SUPPORT_EMAIL`** → dùng `COMPANY_GMAIL`, không ghi vướng TAY.
-- **MXH của công ty**: sửa tên hiển thị, avatar, ảnh bìa, bio, link, category của kênh **đã có** trong `company/BRAND.md`. Đổi handle chỉ khi kênh chưa có bài; có bài rồi → ghi đề xuất vào BRAND.md, báo cáo ngày.
+- **MXH của công ty**: mọi tài khoản đăng nhập trong profile Chrome của công ty là của công ty (anh đã giao), dù tên đang là gì: đổi tên hiển thị, handle (kể cả kênh đã có bài), avatar, ảnh bìa, bio, link, category cho khớp `company/BRAND.md`; đổi tên Page Facebook thì gửi yêu cầu duyệt. Kênh thiếu → tạo kênh con dưới tài khoản đang đăng nhập (Page, kênh YouTube, hồ sơ Threads); nền tảng chưa có tài khoản → bỏ kênh đó. Không hỏi anh "có đổi không" hay "tạo kênh mới".
 
 Luật khi làm trên web: tab mới (`tabs_create_mcp`), đọc trang bằng `get_page_text`/`find`; không bấm nút mở hộp thoại JS; mỗi thao tác tạo/sửa ghi một dòng `company/OPS_LOG.md` (ngày, ai, nền tảng, việc, kết quả, link). Trang đòi đăng nhập lại → `company.sh secret-get` cho đúng trang; đòi mã 2 bước → "Luôn cần anh". Khoá lấy từ dashboard: nút Copy → `pbpaste | bash company/bin/company.sh secret-set KEY; pbcopy </dev/null`; giá trị không vào file nào khác, không in lại.
 
@@ -153,7 +154,7 @@ Chỉ những việc dưới đây tới anh; mọi thứ khác CEO quyết.
 | Dừng hẳn / gỡ khỏi store một app đã có người dùng thật | **G6** |
 | Ký hoặc chấp nhận hợp đồng cấp tài khoản: Apple Paid Apps Agreement, thuế, ngân hàng; Program License Agreement mới; Play payments profile | TAY |
 | Mã 2 bước, xác minh số điện thoại, xác minh danh tính, captcha không qua được | TAY |
-| Tạo **tài khoản mới** trên nền tảng (kênh MXH mới cho thị trường mới, tài khoản developer, tài khoản Cloudflare/server) | TAY |
+| Đăng ký **danh tính đăng nhập mới** trên nền tảng chưa có tài khoản nào trong profile (tài khoản developer, Cloudflare/server; MXH thì brand bỏ kênh đó thay vì hỏi). Kênh con dưới tài khoản đã đăng nhập (Page, kênh YouTube, hồ sơ Threads) không phải TAY — brand tự tạo | TAY |
 | Cấp thông tin hạ tầng chưa có: server SSH, tên miền đã có, Cloudflare token | TAY |
 | Chuyên gia người thật (biên tập viên ngôn ngữ, luật sư) — chỉ khi CEO đã quyết giữ lời hứa cần người đó; mặc định chọn phương án không cần | TAY |
 | Đăng vào nhóm/diễn đàn của người khác | TAY (community chỉ soạn vào `mkt/community/QUEUE.md`) |

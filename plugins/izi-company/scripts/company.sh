@@ -537,6 +537,30 @@ infra_brief() {
   return 0
 }
 
+# brand_brief — bảng `## Kênh` của company/BRAND.md + dòng `TAY:` của lượt company.brand gần nhất, để CEO thấy
+# kênh chưa khớp (không chỉ dựa vào dòng đếm của agent). Cột: | Nền tảng | Phạm vi | … | Trạng thái (ô 9) | Kiểm lần cuối |
+brand_brief() {
+  local f="$C/BRAND.md" lg t
+  [ -f "$f" ] || return 0
+  echo "== THƯƠNG HIỆU company/BRAND.md"
+  awk -F'|' '
+    function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+    /^## Kênh/ { k = 1; next } /^## / { k = 0 }
+    k && /^\|/ && NF >= 11 {
+      p = trim($2); st = trim($10)
+      if (p == "" || p ~ /^-+$/ || p == "Nền tảng") next
+      if (st ~ /^(khớp|đã sửa|đề xuất handle)/) ok++
+      else if (st ~ /^bỏ/) skip++
+      else { bad++; bl = bl (bl == "" ? "" : ", ") p "/" trim($3) " " st }
+    }
+    END { printf "    kênh: %d khớp · %d chưa xong", ok, bad; if (bad) printf " (%s)", bl; if (skip) printf " · %d bỏ", skip; printf "\n" }' "$f"
+  lg=$(job_field company.brand log)
+  if [ -n "$lg" ] && [ -f "$ROOT/$lg" ]; then
+    t=$(grep -E '^TAY:' "$ROOT/$lg" | tail -1 | cut -c1-400)
+    case "$t" in ''|'TAY: không'*) ;; *) printf '    brand %s\n' "$t" ;; esac
+  fi
+}
+
 cmd_status() {
   local stable="${1:-}" inbox=0
   STABLE=0; [ "$stable" = "--stable" ] && STABLE=1
@@ -560,6 +584,7 @@ cmd_status() {
     fi
     [ -f "$ld/mkt/STATE.md" ] && state_brief "$ld/mkt/STATE.md" "thử ý tưởng (mkt t0)"
   done
+  brand_brief
   apps | while IFS='|' read -r slug idea stage mkt dir; do app_brief "$slug" "$idea" "$stage" "$mkt" "$dir"; done
   return 0
 }
