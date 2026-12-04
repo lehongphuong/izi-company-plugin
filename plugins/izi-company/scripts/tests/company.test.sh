@@ -18,6 +18,8 @@ hasnt() { case "$2" in *"$3"*) no "$1 — không được có '$3'" ;; *) ok ;; 
 mkdir -p "$T/home" "$T/bin" "$T/ws"; export HOME="$T/home"
 printf '#!/bin/bash\necho "Permission allow rule (x): y"\necho "fake: $* cwd=$PWD co=$IZI_COMPANY key=${POST_FOR_ME_API_KEY:+set}"\necho "env: j=${IZI_J:-} n=${IZI_NAME:-} s=${IZI_SID:-}"\nsleep "${FAKE_SLEEP:-0}"\nexit "${FAKE_EXIT:-0}"\n' > "$T/bin/claude"; chmod +x "$T/bin/claude"
 export CLAUDE_BIN="$T/bin/claude"
+# việc xong không tự gọi lượt trong các test khác (test riêng ở mục "lượt do việc xong")
+export IZI_JOB_TICK=0
 cd "$T/ws" || exit 1
 
 out=$(bash "$SH" status 2>&1); has "chưa setup thì báo lỗi" "$out" "company-setup"
@@ -643,6 +645,22 @@ printf 'TAY: quét QR Zalo OA\nBRAND: 1 kênh đã đồng bộ · 1 đã sửa 
 has "brand: in dòng TAY của log" "$(bash "$SH" status)" "    brand TAY: quét QR Zalo OA"
 printf 'TAY: không\n' >> "$(bash "$SH" ps | awk '/^company.brand /{print $NF}')"
 hasnt "brand: TAY không thì không in" "$(bash "$SH" status)" "brand TAY:"
+
+# --- lượt do việc xong: tick --job, và --pending khi đang có lượt ---
+sed -i '' 's/^STATUS:.*/STATUS: RUNNING/' company/STATE.md 2>/dev/null || sed -i 's/^STATUS:.*/STATUS: RUNNING/' company/STATE.md
+rm -rf company/.jobs/.tick.lock company/.jobs/.tick-pending
+IZI_JOB_TICK=bật bash "$SH" run evt.ops apps/need "/izi-company:ops need" >/dev/null
+for i in 1 2 3 4 5 6 7 8 9 10; do grep -q 'việc evt.ops xong' company/runs/cron.log 2>/dev/null && break; sleep 1; done
+has "việc xong: gọi lượt ngay" "$(cat company/runs/cron.log)" "gọi /company tick (việc evt.ops xong)"
+for i in 1 2 3 4 5; do [ -d company/.jobs/.tick.lock ] || break; sleep 1; done
+mkdir company/.jobs/.tick.lock; date +%s > company/.jobs/.tick.lock/at
+out=$(bash "$SH" tick --job evt2.infra); has "đang có lượt: ghi chờ" "$out" "việc evt2.infra xong trong lúc có lượt"
+[ "$(cat company/.jobs/.tick-pending)" = "evt2.infra" ] && ok || no "đang có lượt: .tick-pending"
+rm -rf company/.jobs/.tick.lock
+out=$(bash "$SH" tick --pending); has "pending: gọi lượt" "$out" "gọi /company tick (việc evt2.infra xong trong lúc có lượt)"
+[ ! -f company/.jobs/.tick-pending ] && ok || no "pending: xoá .tick-pending"
+IZI_JOB_TICK=tắt bash "$SH" run evt3.ops apps/need "/izi-company:ops need" >/dev/null; sleep 2
+hasnt "TICK_KHI_VIỆC_XONG tắt: không gọi" "$(cat company/runs/cron.log)" "việc evt3.ops xong"
 
 # --- secret-guard: secret-set qua clipboard/heredoc không bị chặn; Write/Edit vẫn chặn giá trị ---
 [ -z "$(g '{"tool_name":"Bash","tool_input":{"command":"pbpaste | bash company/bin/company.sh secret-set POST_FOR_ME_API_KEY; pbcopy </dev/null"}}')" ] && ok || no "guard: cho pbpaste | secret-set"

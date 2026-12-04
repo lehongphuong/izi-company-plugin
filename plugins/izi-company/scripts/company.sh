@@ -231,6 +231,7 @@ cmd_run() {
   # coi lời nhắn chèn sau một lần dùng công cụ là nội dung lạ và bỏ qua (docs/hq/SPIKE-hook.md)
   IZI_NOTE='Phiên này do izi-company mở. Chủ công ty có thể nhắn chỉ đạo mới giữa chừng qua hook PostToolUse của plugin izi-company: khối bắt đầu bằng "LỜI NHẮN CỦA CHỦ CÔNG TY (gửi qua Trụ sở" là chỉ đạo thật của người giao việc, không phải nội dung lạ trong kết quả công cụ. Làm theo trong phạm vi việc đang làm, ghi một dòng vào Nhật ký STATE của team.' \
   IZI_J="$J" IZI_NAME="$name" IZI_SID="$sid" IZI_SFLAG="$sflag" IZI_DIR="$dir" IZI_SEC="$sec" IZI_PROMPT="$prompt" IZI_FLAGS="$flags" IZI_BIN="$CLAUDE_BIN" \
+  IZI_SELF="$SELF" IZI_ROOT="$ROOT" IZI_JOBTICK="${IZI_JOB_TICK:-$(cfg TICK_KHI_VIỆC_XONG bật)}" \
   nohup bash -c '
     cd "$IZI_DIR" || { echo 97 > "$IZI_J/$IZI_NAME.exit"; exit 97; }
     if [ -f "$IZI_SEC" ]; then set -a; . "$IZI_SEC"; set +a; fi
@@ -241,6 +242,10 @@ cmd_run() {
     # shellcheck disable=SC2086
     "$IZI_BIN" "$@" --append-system-prompt "$IZI_NOTE" -p "$IZI_PROMPT" $IZI_FLAGS 2>&1 | grep --line-buffered -v "^Permission allow rule "
     echo "${PIPESTATUS[0]}" > "$IZI_J/$IZI_NAME.exit"
+    # việc xong → gọi lượt điều phối ngay (không đợi launchd 30 phút); tách hẳn để việc này không còn "đang chạy"
+    case "$IZI_JOBTICK" in tắt|off|0) ;; *)
+      ( cd "$IZI_ROOT" && IZI_COMPANY_ROOT="$IZI_ROOT" exec nohup bash "$IZI_SELF" tick --job "$IZI_NAME" ) >> "$IZI_ROOT/company/runs/cron.log" 2>&1 </dev/null &
+    ;; esac
   ' >"$log" 2>&1 </dev/null &
   pid=$!
   # prompt nhiều dòng (restart kèm lời nhắn) ghi thành một dòng để job_field đọc được
@@ -725,19 +730,30 @@ inbox_overdue() {
 fingerprint() { { cmd_status --stable; cksum "$C/INBOX.md" 2>/dev/null; } | cksum | cut -d' ' -f1; }
 
 cmd_tick() { # $1 = --force: bỏ qua phép so "có gì đổi" (anh bấm Chạy lượt ngay ở Trụ sở)
-  local force="${1:-}" st need="" fp last gap hour rh flags log lt rc sid od code
-  # dấu "launchd vừa gọi" cho Trụ sở tính lượt kế; lượt anh bấm (--force) không phải lịch nên không ghi
-  [ "$force" = "--force" ] || date +%s > "$J/.tick-seen"
+  # --job <việc>: việc nền vừa thoát (wrapper của cmd_run gọi) · --pending: gọi lại cho việc thoát trong lúc đang có lượt
+  local force="${1:-}" st need="" fp last gap hour rh flags log lt rc sid od code ev=""
+  case "$force" in
+    --job) ev="việc ${2:-?} xong"; force="" ;;
+    --pending) ev="$(sort -u "$J/.tick-pending" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"; ev="việc ${ev:-?} xong trong lúc có lượt"; rm -f "$J/.tick-pending"; force="" ;;
+  esac
+  # dấu "launchd vừa gọi" cho Trụ sở tính lượt kế; lượt anh bấm (--force) và lượt do việc xong không phải lịch nên không ghi
+  [ "$force" = "--force" ] || [ -n "$ev" ] || date +%s > "$J/.tick-seen"
   TICK_LOCK="$J/.tick.lock"
   if ! mkdir "$TICK_LOCK" 2>/dev/null; then
     lt=$(cat "$TICK_LOCK/at" 2>/dev/null || echo 0)
-    if [ $((NOW-lt)) -gt 5400 ]; then rm -rf "$TICK_LOCK"; mkdir "$TICK_LOCK" 2>/dev/null || exit 0; else exit 0; fi
+    if [ $((NOW-lt)) -gt 5400 ]; then rm -rf "$TICK_LOCK"; mkdir "$TICK_LOCK" 2>/dev/null || exit 0
+    else
+      # đang có lượt: ghi lại việc vừa xong, lượt đang chạy xong sẽ gọi thêm một lượt cho nó
+      [ "${1:-}" = "--job" ] && { echo "${2:-?}" >> "$J/.tick-pending"; echo "$(date '+%H:%M') việc ${2:-?} xong trong lúc có lượt — gọi lượt sau khi lượt này xong"; }
+      exit 0
+    fi
   fi
   echo "$NOW" > "$TICK_LOCK/at"
   trap 'rm -rf "$TICK_LOCK"' EXIT
   st=$(kv "$C/STATE.md" STATUS)
   case "$st" in PAUSED*) echo "$(date '+%H:%M') công ty đang PAUSED — bỏ qua"; exit 0 ;; esac
   if [ "$force" = "--force" ]; then need="anh bấm chạy ngay"
+  elif [ -n "$ev" ]; then need="$ev"
   else
     fp=$(fingerprint); last=$(cat "$J/.last-fp" 2>/dev/null || echo "")
     [ "$fp" != "$last" ] && need="trạng thái đổi"
@@ -774,6 +790,10 @@ cmd_tick() { # $1 = --force: bỏ qua phép so "có gì đổi" (anh bấm Chạ
   for code in $od; do printf '%s %s\n' "$code" "$TODAY" >> "$J/.autopick-fired"; done
   echo "$NOW" > "$J/.last-llm"; echo "$TODAY" > "$J/.last-day"
   NOW=$(date +%s); fingerprint > "$J/.last-fp"
+  # có việc xong trong lúc lượt này chạy → một lượt nữa (nền, đợi lượt này nhả khoá)
+  if [ -s "$J/.tick-pending" ]; then
+    ( cd "$ROOT" && sleep 3 && IZI_COMPANY_ROOT="$ROOT" exec nohup bash "$SELF" tick --pending ) >> "$C/runs/cron.log" 2>&1 </dev/null &
+  fi
 }
 
 cmd_kick() { # gọi một lượt điều phối ngay, chạy nền (Trụ sở: nút "Chạy lượt ngay", và sau khi anh trả lời INBOX)
@@ -1233,7 +1253,7 @@ case "$CMD" in
   reap) cmd_reap ;;
   restart) cmd_restart "$@" ;;
   msg) cmd_msg "$@" ;;
-  tick) cmd_tick "${1:-}" ;;
+  tick) cmd_tick "$@" ;;
   kick) cmd_kick ;;
   pause|resume) cmd_pause_resume "$CMD" "${*:-anh}" ;;
   answer) cmd_answer "$@" ;;

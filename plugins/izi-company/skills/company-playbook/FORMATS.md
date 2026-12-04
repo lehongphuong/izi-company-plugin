@@ -62,6 +62,8 @@ GIỜ_BÁO_CÁO: 08
 HQ: bật                            (bật | tắt — trang Trụ sở luôn chạy qua launchd)
 HQ_PORT: 7710
 TICK_MAX_GAP_HOURS: 6
+TICK_KHI_VIỆC_XONG: bật            (bật | tắt — việc nền thoát là gọi lượt điều phối ngay, không đợi lịch 30 phút)
+KHI_RẢNH: bật                      (bật | tắt — máy rảnh thì CEO tự lấp: sửa bug còn lại của app đang chờ anh, scout sớm tối đa một vòng/ngày)
 MAX_JOB_HOURS: 12
 CHILD_FLAGS: --dangerously-skip-permissions
 CHILD_MODEL: (trống)               (trống = theo cài đặt của máy)
