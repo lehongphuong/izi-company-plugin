@@ -65,7 +65,7 @@ Dự phòng: <chữ cái tự làm được nếu phương án khuyên cần tay
 
 **Server** (có `SERVER_SSH_HOST`): cài/chạy backend của app của công ty dưới thư mục `/srv/izi/<slug>/`, docker compose hoặc pm2, reverse proxy theo subdomain `<slug>-api.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác đang chạy trên máy.
 
-**Mạng xã hội của công ty**: sửa tên hiển thị, avatar, ảnh bìa, bio, link, category của kênh **đã có** trong `company/BRAND.md`. Đổi handle/username chỉ khi kênh chưa có bài nào; kênh đã có bài → ghi đề xuất handle vào BRAND.md, báo cáo ngày.
+**Mạng xã hội của công ty** (sửa 0.2.1): mọi tài khoản đăng nhập trong profile Chrome của công ty là của công ty, dù tên đang là gì. Đổi tên hiển thị, handle/username (kể cả kênh đã có bài), avatar, ảnh bìa, bio, link, category cho khớp `company/BRAND.md`; không hỏi. Kênh thiếu → tạo kênh con dưới tài khoản đang đăng nhập; nền tảng chưa có tài khoản → bỏ kênh.
 
 **Luật chung khi làm trên web**: tab mới (`tabs_create_mcp`), đọc trang bằng `get_page_text`/`find`; không bấm nút mở hộp thoại JS; mỗi thao tác tạo/sửa ghi một dòng vào `company/OPS_LOG.md` (ngày, ai, nền tảng, việc, kết quả, link). Trang đòi đăng nhập lại → `company.sh secret-get` cho đúng trang đó; đòi mã 2 bước → mục 4.
 
@@ -113,7 +113,8 @@ Cả ba chạy bằng `company.sh run <app>.<việc> <thư mục> "/izi-company:
   - Kênh riêng của app (chỉ khi `chung+riêng` và app có thị trường/ngôn ngữ khác kênh chung, hoặc `riêng`): tên `<Tên app> by <TÊN>` (cắt theo giới hạn ký tự nền tảng), avatar = icon app.
 - Bước: (1) dựng bộ nhận diện nếu chưa có: `company/brand/` — `logo.svg`, `logo-512.png`, `avatar-<nền tảng>.png`, `cover-<nền tảng>.png` đúng kích thước (FB 820×312, YouTube 2560×1440, X 1500×500, LinkedIn 1584×396, TikTok/IG/Threads avatar 320+), làm bằng HTML/CSS → PNG (Chrome headless) theo màu trong `BRAND.md`; app: `company/brand/<slug>/` từ icon app. (2) Soát từng kênh trong profile Chrome: đọc tên, handle, avatar, bio, link, số bài. (3) Sửa cho khớp BRAND.md (quyền ở mục 3). (4) Kênh cần mà chưa có → mục TAY "tạo kênh" (một mục gom mọi kênh thiếu), trong lúc chờ marketing bỏ kênh đó.
 - Kết quả: `company/BRAND.md` (mẫu ở FORMATS.md: tên, màu, giọng một câu, bio chuẩn VN/EN, bảng kênh), dòng `OPS_LOG.md`. Kênh của app ghi thêm vào `apps/<slug>/mkt/CHANNELS.md` nếu file có (chỉ thêm dòng handle/link, không sửa phần khác).
-- In cuối phiên: `BRAND: <n> kênh đã đồng bộ · <m> đã sửa · <k> thiếu (TAY)`.
+- In cuối phiên: `BRAND: <n> kênh đã đồng bộ · <m> đã sửa · <k> việc TAY` (k = số việc trên dòng `TAY:`; chỉ QR / mã 2 bước / captcha).
+- (0.2.1) Tài khoản đăng nhập trong profile Chrome của công ty = của công ty: brand đổi tên, handle (kể cả kênh đã có bài), avatar, bio, link mà không hỏi; nhiều tài khoản → tự chọn; kênh thiếu → tự tạo kênh con dưới tài khoản đang đăng nhập, nền tảng chưa có tài khoản → `bỏ`. Brand không bao giờ trả câu hỏi.
 - Chạy: lượt đầu sau setup (`company.brand`), mỗi app mới vào `setup` khi cần kênh riêng (`<slug>.brand`), và mỗi 30 ngày soát lại.
 
 ### 5.4 Finance — `company/LEDGER.md` (CEO ghi, không phải agent)

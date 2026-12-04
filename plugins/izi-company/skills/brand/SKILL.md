@@ -22,7 +22,8 @@ Chạy không người (`IZI_COMPANY=1`): KHÔNG dùng AskUserQuestion, không c
    Hôm nay: <YYYY-MM-DD>. Làm theo agents/brand.md; trả đúng khối "Trả về cho skill".
    ```
 6. **In kết quả** (≤10 dòng): các dòng `KÊNH`, `ĐỀ XUẤT HANDLE`, `TAY`, `TRONG LÚC CHỜ`, `BLOCKERS` của agent, rồi **dòng cuối cùng** đúng mẫu (vào log việc; `status`/`digest` không in tóm tắt brand — CEO đọc dòng này trong log việc hoặc đọc thẳng bảng kênh của `company/BRAND.md`):
-   `BRAND: <n> kênh đã đồng bộ · <m> đã sửa · <k> thiếu (TAY)`
-   Agent lỗi hoặc không trả dòng `BRAND:` → đếm lại từ bảng kênh của `company/BRAND.md`, phạm vi này, theo danh sách Trạng thái SPEC §12.10 (`khớp · đã sửa · lệch (<ô>) · đề xuất handle <@mới> · chưa kiểm · chưa rõ · thiếu (TAY) · bỏ`): n = `khớp` + `đã sửa` + `đề xuất handle …` có `Kiểm lần cuối` hôm nay, m = `đã sửa` hôm nay, k = `thiếu (TAY)`; `lệch`, `chưa kiểm`, `chưa rõ`, `bỏ` không đếm. Rồi in dòng đó.
+   `BRAND: <n> kênh đã đồng bộ · <m> đã sửa · <k> việc TAY` (k = số việc trên dòng `TAY:` của agent)
+   Agent trả câu hỏi thay vì làm ("có đổi…?", "có phải kênh công ty…?", "anh tạo kênh mới…?") → giao lại agent **một lần** kèm dòng `TỰ CHỌN: tài khoản trong profile = của công ty, đổi hết theo bảng Tự chọn của agents/brand.md, không hỏi`.
+   Agent lỗi hoặc không trả dòng `BRAND:` → đếm lại từ bảng kênh của `company/BRAND.md`, phạm vi này, theo danh sách Trạng thái SPEC §12.10 (`khớp · đã sửa · lệch (<ô>) · đề xuất handle <@mới> · chưa kiểm · chưa rõ · thiếu (TAY) · bỏ`): n = `khớp` + `đã sửa` + `đề xuất handle …` có `Kiểm lần cuối` hôm nay, m = `đã sửa` hôm nay, k = số kênh `chưa kiểm` vì đòi đăng nhập/QR/captcha; `lệch`, `chưa rõ`, `bỏ` không đếm. Rồi in dòng đó.
 
-Không git commit (điều phối commit `company/`). Không đăng bài, không nhắn tin, không tạo tài khoản — mục TAY để điều phối gom thành một mục INBOX `Trong lúc chờ: marketing bỏ kênh đó`.
+Không git commit (điều phối commit `company/`). Không đăng bài, không nhắn tin, không đăng ký tài khoản mới (kênh con dưới tài khoản đang đăng nhập thì agent tự tạo). Dòng `TAY:` chỉ có QR / mã 2 bước / captcha — điều phối gom thành một mục INBOX `Trong lúc chờ: marketing bỏ kênh đó`.
