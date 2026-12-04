@@ -188,8 +188,9 @@ def check(host):
         def redirect_request(self, *a, **k):
             return None
     op = urllib.request.build_opener(NoRedirect)
+    req = urllib.request.Request("https://%s/api/ping" % host, headers={"User-Agent": "Mozilla/5.0 (izi-company hq check)"})
     try:
-        r = op.open("https://%s/api/ping" % host, timeout=15)
+        r = op.open(req, timeout=15)
         code, loc = r.status, ""
     except urllib.error.HTTPError as e:
         code, loc = e.code, e.headers.get("Location") or ""
