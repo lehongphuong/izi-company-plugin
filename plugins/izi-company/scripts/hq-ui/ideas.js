@@ -307,7 +307,13 @@
       }
     }
     function chipsFrom(f) {
-      const opt = (k, lab) => Object.keys((f && f[k]) || {}).filter((v) => v !== '—').map((v) => ({ v, label: lab ? lab(v) : v, n: f[k][v] }));
+      const cur = fl.value();
+      const opt = (k, lab) => {
+        const o = Object.keys((f && f[k]) || {}).filter((v) => v !== '—').map((v) => ({ v, label: lab ? lab(v) : v, n: f[k][v] }));
+        // lựa chọn đang giữ (nhớ từ lần trước) mà không còn trong facets vẫn hiện, để bỏ chọn được
+        if (cur[k] && !o.some((x) => String(x.v) === String(cur[k]))) o.push({ v: cur[k], label: lab ? lab(cur[k]) : cur[k], n: 0 });
+        return o;
+      };
       return [
         { key: 'lab', label: 'Lab', options: opt('lab') },
         { key: 'track', label: 'Track', options: opt('track') },
