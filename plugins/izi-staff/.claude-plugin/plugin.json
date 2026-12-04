@@ -1,0 +1,9 @@
+{
+  "name": "izi-staff",
+  "version": "0.1.0",
+  "description": "Nhân viên agent của izi-company: bộ phận Nhân sự (HR) tuyển khi công ty thiếu người làm một việc mà agent làm được nhưng chưa ai được giao. Mỗi vai một agent + một skill (/izi-staff:<vai>), CEO giao việc theo company/STAFF.md, kết quả ghi handoff/STAFF-<vai>.md của app. Nhân viên đầu tiên: content-editor (Biên tập nội dung) — soạn nội dung dữ liệu theo schema app, đối chiếu nguồn có giấy phép bằng script, tự soát hai lượt, nhập ở trạng thái chưa kiểm cho người kiểm thật.",
+  "author": { "name": "IZI Software", "url": "https://izisoft.io" },
+  "homepage": "https://github.com/lehongphuong/izi-company-plugin",
+  "license": "MIT",
+  "keywords": ["staff", "hr", "subagents", "content-editor", "content", "izi-company"]
+}
