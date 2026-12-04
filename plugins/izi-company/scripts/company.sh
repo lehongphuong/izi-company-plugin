@@ -933,11 +933,8 @@ cmd_hq_tunnel() {
       [ $rc = 0 ] || exit $rc
       cf_py token --name "$(tunnel_name)" | cmd_secret_set HQ_TUNNEL_TOKEN >/dev/null || { echo "không lấy được token đường hầm"; exit 4; }
       decide "anh" "-" "mở Trụ sở ra mạng: https://$host/ (Cloudflare Access: $emails)" "hq tunnel setup"
-      # Trụ sở phải nghe đúng cổng đường hầm trỏ tới
-      if hq_running && [ "$(hq_port)" != "$port" ]; then
-        echo "Trụ sở đang ở cổng $(hq_port), đường hầm trỏ $port — khởi động lại Trụ sở"
-        hq_kill >/dev/null
-      fi
+      # khởi động lại Trụ sở: nạp hq.py mới (biết xác minh Access) và nghe đúng cổng đường hầm trỏ tới
+      hq_kill >/dev/null && echo "khởi động lại Trụ sở (cổng $port)"
       if [ -f "$HOME/Library/LaunchAgents/$(cron_label).hq.plist" ]; then
         while [ $i -lt 40 ] && ! hq_running; do sleep 0.5; i=$((i+1)); done   # launchd tự bật lại
       fi
