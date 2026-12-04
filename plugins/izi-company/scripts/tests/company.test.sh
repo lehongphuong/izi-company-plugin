@@ -438,6 +438,23 @@ has "hq status sau stop" "$(bash "$SH" hq status)" "tắt"
 sleep 30 & other=$!; echo "$other" > "$JJ/hq.pid"
 out=$(bash "$SH" hq stop); has "hq stop: pid lạ" "$out" "Trụ sở vốn đang tắt"
 kill -0 "$other" 2>/dev/null && ok || no "hq stop không được giết tiến trình lạ"; { kill "$other"; wait "$other"; } 2>/dev/null
+# --- Trụ sở từ xa: chưa mở / thiếu tham số / đã mở thì cổng cố định ---
+has "hq tunnel status: chưa mở" "$(bash "$SH" hq tunnel status)" "từ xa: chưa mở"
+out=$(bash "$SH" hq tunnel setup 2>&1); rc=$?; [ $rc = 1 ] && ok || no "hq tunnel setup thiếu host trả 1"; has "hq tunnel setup: dùng" "$out" "dùng: hq tunnel setup"
+out=$(bash "$SH" hq tunnel setup hq.example.test 2>&1); has "hq tunnel setup: cần email" "$out" "cần email được vào Trụ sở"
+printf 'HQ_PUBLIC_HOST: hq.example.test\n' >> company/CONFIG.md
+python3 company/bin/hq.py --port "$HQP" >/dev/null 2>&1 & OCC=$!
+wait_for 5 curl -s -m 1 "http://127.0.0.1:$HQP/api/ping" >/dev/null
+out=$(bash "$SH" hq start); rc=$?; [ $rc = 1 ] && ok || no "đã mở ra mạng: cổng bận thì không nhảy cổng (đang $rc: $out)"
+has "hq status: dòng từ xa" "$(bash "$SH" hq status)" "từ xa: đường hầm"
+{ kill "$OCC"; wait "$OCC"; } 2>/dev/null; OCC=""
+out=$(bash "$SH" hq start); has "đã mở ra mạng: đúng cổng cấu hình" "$out" "TRỤ SỞ: http://127.0.0.1:$HQP/"
+bash "$SH" hq stop >/dev/null
+sed -i.bak '/^HQ_PUBLIC_HOST:/d' company/CONFIG.md
+out=$(bash "$SH" hq tunnel setup hq.example.test a@b.co 2>&1); rc=$?
+case "$(bash "$SH" secret-has CLOUDFLARE_API_TOKEN >/dev/null 2>&1; echo $?)" in *) ;; esac
+has "hq tunnel setup: thiếu khoá Cloudflare" "$out" "thiếu CLOUDFLARE_API_TOKEN"
+[ $rc = 2 ] && ok || no "hq tunnel setup thiếu khoá trả 2 (đang $rc)"
 
 # --- install-cron / uninstall-cron với launchctl giả (không đụng launchd thật) ---
 if [ "$(uname)" = Darwin ]; then
@@ -460,6 +477,9 @@ if [ "$(uname)" = Darwin ]; then
   has "hq stop khi có agent launchd" "$(bash "$SH" hq stop)" "launchd sẽ bật lại; gỡ hẳn: company.sh uninstall-cron"
   out=$(IZI_LAUNCHCTL="$T/bin/launchctl" bash "$SH" uninstall-cron); has "uninstall-cron" "$out" "đã gỡ $label"; has "uninstall-cron: gỡ hq" "$out" "đã gỡ $label.hq"
   [ ! -f "$LA/$label.plist" ] && [ ! -f "$LA/$label.hq.plist" ] && ok || no "uninstall-cron xoá cả hai plist"
+  printf '<plist/>\n' > "$LA/$label.tunnel.plist"
+  out=$(IZI_LAUNCHCTL="$T/bin/launchctl" bash "$SH" uninstall-cron); has "uninstall-cron: gỡ đường hầm" "$out" "đã gỡ $label.tunnel"
+  [ ! -f "$LA/$label.tunnel.plist" ] && ok || no "uninstall-cron xoá plist đường hầm"
   has "uninstall-cron: bootout hq" "$(cat "$T/launchctl.log")" "bootout gui/$(id -u)/$label.hq"
   printf 'HQ: tắt\n' >> company/CONFIG.md
   out=$(IZI_LAUNCHCTL="$T/bin/launchctl" bash "$SH" install-cron 30); has "install-cron: HQ tắt" "$out" "Trụ sở: không cài"

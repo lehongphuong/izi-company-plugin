@@ -202,7 +202,7 @@ class HQTest(unittest.TestCase):
     def test_ping_and_page(self):
         st, d, h = self.get("/api/ping")
         self.assertEqual(st, 200)
-        self.assertEqual(d, {"ok": True, "version": "0.1.5", "name": "Công ty Thử"})
+        self.assertEqual(d, {"ok": True, "version": "0.1.6", "name": "Công ty Thử"})
         self.assertNotIn("access-control-allow-origin", h)
         st, raw, h = self.req("GET", "/")
         self.assertEqual(st, 200)
@@ -217,7 +217,7 @@ class HQTest(unittest.TestCase):
     def test_state(self):
         st, s, _ = self.get("/api/state")
         self.assertEqual(st, 200)
-        self.assertEqual(s["version"], "0.1.5")
+        self.assertEqual(s["version"], "0.1.6")
         c = s["company"]
         self.assertEqual((c["name"], c["status"], c["workspace"], c["last_report"]), ("Công ty Thử", "RUNNING", "ws", "2026-12-02"))
         self.assertTrue(c["last_turn"].startswith("2026-12-02 23:14"))

@@ -2,7 +2,8 @@
 """izi-company — Trụ sở (HQ): server cục bộ cho chủ công ty xem và điều khiển công ty.
 
 Python 3 stdlib, một file, chạy được bằng `python3 -I`. Chỉ nghe 127.0.0.1.
-Hợp đồng: docs/hq/SPEC.md mục 3.
+Hợp đồng: docs/hq/SPEC.md mục 3. Truy cập từ xa (mục 8): Cloudflare Tunnel nối HQ_PUBLIC_HOST về đây;
+mọi yêu cầu mang Host đó phải có JWT Cloudflare Access hợp lệ (RS256, đúng aud/iss) của email trong HQ_ALLOW_EMAIL.
 
   hq.py --root <workspace> [--port 7710] [--claude-dir ~/.claude]
   hq.py --root <workspace> --dump-state      in JSON của /api/state rồi thoát (chỉ đọc, không mở cổng)
@@ -13,7 +14,10 @@ POST /api/action   → gọi `company.sh <lệnh>` (không bao giờ tự sửa 
 Không bao giờ in hay trả giá trị bí mật: mọi chuỗi trả ra đi qua bộ che (Masker).
 """
 import argparse
+import base64
 import glob
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -23,12 +27,13 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from collections import deque
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "0.1.5"
+VERSION = "0.1.6"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 STATE_FIELDS = ["BƯỚC", "Bước", "VÒNG", "Vòng", "Đợt", "GIAI ĐOẠN", "TUẦN", "CHUYẾN", "MỨC FIX", "PHÁT HÀNH", "NGÀY RA MẮT"]
@@ -615,6 +620,97 @@ class JobFeed:
         return sel, seq
 
 
+# ---------------------------------------------------------------- truy cập từ xa (Cloudflare Access)
+_SHA256_PREFIX = bytes.fromhex("3031300d060960864801650304020105000420")
+
+
+def b64url(s):
+    s = s.encode("ascii") if isinstance(s, str) else s
+    return base64.urlsafe_b64decode(s + b"=" * (-len(s) % 4))
+
+
+def rsa_verify_sha256(n, e, sig, data):
+    """RSASSA-PKCS1-v1_5 + SHA-256 (RS256) thuần Python: so khối giải mã với khối mong đợi."""
+    k = (n.bit_length() + 7) // 8
+    if k < 256 or len(sig) != k:     # khoá dưới 2048 bit hoặc chữ ký sai độ dài → không nhận
+        return False
+    s = int.from_bytes(sig, "big")
+    if s >= n:
+        return False
+    em = pow(s, e, n).to_bytes(k, "big")
+    want = b"\x00\x01" + b"\xff" * (k - 3 - len(_SHA256_PREFIX) - 32) + b"\x00" + _SHA256_PREFIX + hashlib.sha256(data).digest()
+    return hmac.compare_digest(em, want)
+
+
+class AccessVerifier:
+    """Xác minh JWT `Cf-Access-Jwt-Assertion` theo khoá công khai của đội Access (có cache)."""
+    TTL = 3600
+    MIN_REFETCH = 60
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.keys = {}          # team → {kid: (n, e)}
+        self.fetched = {}       # team → epoch lần lấy gần nhất
+
+    def certs_url(self, team):
+        return os.environ.get("IZI_HQ_CERTS_URL") or "https://%s/cdn-cgi/access/certs" % team
+
+    def _fetch(self, team):
+        with urllib.request.urlopen(self.certs_url(team), timeout=5) as r:
+            d = json.loads(r.read(256 * 1024).decode("utf-8"))
+        keys = {}
+        for k in d.get("keys") or []:
+            if k.get("kty") == "RSA" and k.get("kid") and k.get("n") and k.get("e"):
+                keys[k["kid"]] = (int.from_bytes(b64url(k["n"]), "big"), int.from_bytes(b64url(k["e"]), "big"))
+        return keys
+
+    def key(self, team, kid):
+        with self.lock:
+            now = time.time()
+            got = self.keys.get(team) or {}
+            age = now - self.fetched.get(team, 0)
+            if (kid not in got and age > self.MIN_REFETCH) or age > self.TTL:
+                try:
+                    got = self._fetch(team)
+                    self.keys[team] = got
+                    self.fetched[team] = now
+                except Exception:
+                    self.fetched[team] = now - self.TTL + self.MIN_REFETCH   # lỗi mạng: thử lại sau 1 phút, giữ khoá cũ
+            return got.get(kid)
+
+    def verify(self, token, team, aud, allow):
+        """→ email (chữ thường) nếu hợp lệ, không thì ném ValueError(lý do)."""
+        parts = (token or "").split(".")
+        if len(parts) != 3:
+            raise ValueError("thiếu JWT Access")
+        try:
+            head = json.loads(b64url(parts[0]))
+            body = json.loads(b64url(parts[1]))
+            sig = b64url(parts[2])
+        except Exception:
+            raise ValueError("JWT hỏng")
+        if head.get("alg") != "RS256":
+            raise ValueError("JWT sai thuật toán")
+        k = self.key(team, head.get("kid"))
+        if not k or not rsa_verify_sha256(k[0], k[1], sig, (parts[0] + "." + parts[1]).encode("ascii")):
+            raise ValueError("chữ ký JWT không hợp lệ")
+        now = time.time()
+        if to_int(body.get("exp"), 0) < now - 30 or to_int(body.get("nbf"), 0) > now + 30:
+            raise ValueError("JWT hết hạn")
+        if body.get("iss") != "https://" + team:
+            raise ValueError("JWT sai iss")
+        auds = body.get("aud") if isinstance(body.get("aud"), list) else [body.get("aud")]
+        if aud not in auds:
+            raise ValueError("JWT sai aud")
+        email = str(body.get("email") or "").strip().lower()
+        if not email or email not in allow:
+            raise ValueError("email không được phép")
+        return email
+
+
+ACCESS = AccessVerifier()
+
+
 # ---------------------------------------------------------------- đọc workspace
 class HQ:
     def __init__(self, root, port=None, claude_dir=None, readonly=False):
@@ -661,6 +757,15 @@ class HQ:
             v = re.sub(r"\s+\(.*$", "", v).rstrip()
             return v if v else default
         return default
+
+    def remote_cfg(self):
+        """(host công khai, [email được phép], aud, đội Access) — thiếu gì thì truy cập từ xa bị chặn."""
+        host = (self.cfg("HQ_PUBLIC_HOST", "") or "").strip().lower()
+        allow = [e for e in re.split(r"[,;\s]+", (self.cfg("HQ_ALLOW_EMAIL", "") or "").lower()) if "@" in e]
+        aud = (self.cfg("HQ_ACCESS_AUD", "") or "").strip()
+        team = (self.cfg("HQ_ACCESS_TEAM", "") or "").strip().lower()
+        team = re.sub(r"^https?://", "", team).rstrip("/")
+        return host, allow, aud, team
 
     def secrets_path(self):
         s = self.cfg("SECRETS", "") or os.path.join(os.path.expanduser("~"), ".izi-company", os.path.basename(self.root), "secrets.env")
@@ -1308,11 +1413,12 @@ class HQ:
         except Exception as e:
             return 127, "không chạy được company.sh: %s" % e.__class__.__name__
 
-    def log_action(self, action, summary, rc):
+    def log_action(self, action, summary, rc, who=None):
         try:
             d = os.path.join(self.C, "runs")
             os.makedirs(d, exist_ok=True)
-            line = "%s %s %s rc=%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), action, self.masker.text(short(summary, 120)), rc)
+            line = "%s %s %s rc=%s%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), action, self.masker.text(short(summary, 120)), rc,
+                                          " từ xa: %s" % who if who else "")
             with open(os.path.join(d, "hq-actions.log"), "a", encoding="utf-8") as f:
                 f.write(line)
         except Exception:
@@ -1397,9 +1503,36 @@ class Handler(BaseHTTPRequestHandler):
         return self.server.server_address[1]
 
     def _host_ok(self):
-        h = self.headers.get("Host", "")
+        """Cục bộ (127.0.0.1/localhost đúng cổng) → True; Host công khai có JWT Access hợp lệ → True (ghi self.remote).
+        Còn lại → False, lý do ở self.deny_reason."""
+        self.remote = None
+        self.deny_reason = "Host không hợp lệ"
+        h = (self.headers.get("Host", "") or "").strip().lower()
         p = self._port()
-        return h in ("127.0.0.1:%d" % p, "localhost:%d" % p)
+        if h in ("127.0.0.1:%d" % p, "localhost:%d" % p):
+            return True
+        host, allow, aud, team = self.hq.remote_cfg()
+        if not host or h not in (host, host + ":443"):
+            return False
+        if not (allow and aud and team):
+            self.deny_reason = "chưa cấu hình truy cập từ xa (HQ_ALLOW_EMAIL, HQ_ACCESS_AUD, HQ_ACCESS_TEAM)"
+            return False
+        tok = self.headers.get("Cf-Access-Jwt-Assertion", "")
+        if not tok:
+            m = re.search(r"(?:^|;\s*)CF_Authorization=([^;\s]+)", self.headers.get("Cookie", "") or "")
+            tok = m.group(1) if m else ""
+        try:
+            self.remote = ACCESS.verify(tok, team, aud, allow)
+        except ValueError as e:
+            self.deny_reason = "từ xa: %s" % e
+            return False
+        return True
+
+    def _origins(self):
+        p = self._port()
+        if self.remote:
+            return ("https://%s" % self.hq.remote_cfg()[0],)
+        return ("http://127.0.0.1:%d" % p, "http://localhost:%d" % p)
 
     def _send(self, code, body, ctype):
         self.send_response(code)
@@ -1423,16 +1556,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             if not self._host_ok():
-                return self.err(403, "Host không hợp lệ")
+                return self.err(403, self.deny_reason)
             u = urlparse(self.path)
             q = {k: v[-1] for k, v in parse_qs(u.query).items()}
             path = u.path
             if path in ("/", "/index.html"):
                 html = read_text(self.hq.html_path, 8 * 1024 * 1024)
-                html = html.replace("__HQ_TOKEN__", self.hq.token or "") if html is not None else MISSING_HTML
+                html = html.replace("__HQ_TOKEN__", self.hq.token or "").replace("__HQ_REMOTE__", self.remote or "") if html is not None else MISSING_HTML
                 return self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
             if path == "/api/ping":
-                return self.json({"ok": True, "version": VERSION, "name": self.hq.cfg("TÊN", os.path.basename(self.hq.root))})
+                d = {"ok": True, "version": VERSION, "name": self.hq.cfg("TÊN", os.path.basename(self.hq.root))}
+                if self.remote:
+                    d["remote"] = self.remote
+                return self.json(d)
             if path == "/api/state":
                 return self.json(self.hq.state())
             if path == "/api/feed":
@@ -1505,13 +1641,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             if not self._host_ok():
-                return self.err(403, "Host không hợp lệ")
-            p = self._port()
+                return self.err(403, self.deny_reason)
             tok = self.headers.get("X-HQ-Token", "")
             if not self.hq.token or not _secrets.compare_digest(tok.encode("utf-8", "replace"), self.hq.token.encode()):
                 return self.err(403, "thiếu hoặc sai token")
             origin = self.headers.get("Origin")
-            if origin is not None and origin not in ("http://127.0.0.1:%d" % p, "http://localhost:%d" % p):
+            if (origin is not None or self.remote) and origin not in self._origins():
                 return self.err(403, "Origin không hợp lệ")
             if "application/json" not in (self.headers.get("Content-Type") or "").lower():
                 return self.err(403, "Content-Type phải là application/json")
@@ -1537,17 +1672,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def action(self, action, args, summary):
         hq = self.hq
+        if self.remote and action in ("pause", "resume"):
+            args = [args[0], "anh (từ xa)"]
         rc, out = hq.run_cs(args)
         res = {"rc": rc}
         if action == "answer" and rc == 0:
             krc, kout = hq.run_cs(["kick"])
             out = out.rstrip("\n") + "\n" + kout
             res["kick_rc"] = krc
-            hq.log_action("kick", "sau answer " + args[1], krc)
+            hq.log_action("kick", "sau answer " + args[1], krc, self.remote)
         if action == "office":
             m = re.search(r"VĂN PHÒNG:\s*(\S+)", out)
             res["url"] = m.group(1) if m and re.match(r"^https?://", m.group(1)) else None
-        hq.log_action(action, summary, rc)
+        hq.log_action(action, summary, rc, self.remote)
         hq.invalidate()
         res["ok"] = rc == 0
         res["output"] = hq.masker.text(out)[-4000:]
