@@ -190,6 +190,26 @@ class MktTest(unittest.TestCase):
         ch = {c["name"]: c["state"] for c in hq_mkt.read_channels(self.srv.hq, d)}
         self.assertEqual(ch, {"YouTube Shorts": "on", "YouTube 게시물": "wait"})
 
+    def test_channels_pfm_match_by_account(self):
+        # Hai tài khoản TikTok (bộ vn và bộ kr): kênh chỉ "đã nối" khi đúng handle/id, không vì cùng nền tảng
+        import tempfile, json as _j
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, "evidence"))
+        with open(os.path.join(d, "evidence", "accounts-2026-12-06.json"), "w") as f:
+            _j.dump({"data": [{"platform": "tiktok", "status": "connected", "id": "spc_vn", "username": "izisoftware"},
+                              {"platform": "tiktok", "status": "connected", "id": "spc_kr", "username": "izisoftware.kr"},
+                              {"platform": "instagram", "status": "connected", "id": "spc_ig", "username": "izi.vn"}]}, f)
+        with open(os.path.join(d, "CHANNELS.md"), "w") as f:
+            f.write("| Kênh | Tài khoản | Đăng qua | Trạng thái |\n|---|---|---|---|\n"
+                    "| TikTok KR | @izisoftware.kr | Post for Me `tiktok` | chờ nối |\n"
+                    "| TikTok JP | @izisoftware.jp | Post for Me `tiktok` | chờ tài khoản |\n"
+                    "| TikTok (không ghi handle) | — | Post for Me `tiktok` | chờ nối |\n"
+                    "| Instagram Reels KR | @izi.kr | Post for Me `instagram` | chờ tài khoản |\n"
+                    "| Instagram Reels | — | Post for Me `instagram` | chờ nối |\n")
+        ch = {c["name"]: c["state"] for c in hq_mkt.read_channels(self.srv.hq, d)}
+        self.assertEqual(ch, {"TikTok KR": "on", "TikTok JP": "wait", "TikTok (không ghi handle)": "wait",
+                              "Instagram Reels KR": "wait", "Instagram Reels": "on"})
+
     def test_calendar(self):
         c = self.app()["calendar"]
         self.assertEqual(c["milestones"], [{"date": "2026-12-06", "what": "Mở bản thử"}, {"date": "2026-12-20", "what": "Ra mắt"}])

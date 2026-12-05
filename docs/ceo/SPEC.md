@@ -107,15 +107,20 @@ Cả ba chạy bằng `company.sh run <app>.<việc> <thư mục> "/izi-company:
 - In cuối phiên: `INFRA: trang tĩnh <url> · backend <url|không cần|thiếu server> · vướng TAY: <…|không>`.
 
 ### 5.3 Brand/Social — `agents/brand.md`, `skills/brand/SKILL.md`
-- Lệnh: `/izi-company:brand` (cấp công ty, chạy ở gốc workspace, việc `company.brand`) hoặc `/izi-company:brand <slug>` (kênh riêng của app, chạy ở `apps/<slug>/`, việc `<slug>.brand`).
+- Lệnh: `/izi-company:brand` (cấp công ty, chạy ở gốc workspace, việc `company.brand`) hoặc `/izi-company:brand <slug>` (bộ kênh của app, chạy ở `apps/<slug>/`, việc `<slug>.brand`).
 - `BRAND_MODE` trong CONFIG: `chung+riêng` (mặc định) · `chung` · `riêng`.
   - Kênh chung: tên hiển thị = `TÊN` của CONFIG (vd `IZI Software`), avatar = logo công ty.
   - Kênh riêng của app (chỉ khi `chung+riêng` và app có thị trường/ngôn ngữ khác kênh chung, hoặc `riêng`): tên `<Tên app> by <TÊN>` (cắt theo giới hạn ký tự nền tảng), avatar = icon app.
 - Bước: (1) dựng bộ nhận diện nếu chưa có: `company/brand/` — `logo.svg`, `logo-512.png`, `avatar-<nền tảng>.png`, `cover-<nền tảng>.png` đúng kích thước (FB 820×312, YouTube 2560×1440, X 1500×500, LinkedIn 1584×396, TikTok/IG/Threads avatar 320+), làm bằng HTML/CSS → PNG (Chrome headless) theo màu trong `BRAND.md`; app: `company/brand/<slug>/` từ icon app. (2) Soát từng kênh trong profile Chrome: đọc tên, handle, avatar, bio, link, số bài. (3) Sửa cho khớp BRAND.md (quyền ở mục 3). (4) Kênh cần mà chưa có → mục TAY "tạo kênh" (một mục gom mọi kênh thiếu), trong lúc chờ marketing bỏ kênh đó.
 - Kết quả: `company/BRAND.md` (mẫu ở FORMATS.md: tên, màu, giọng một câu, bio chuẩn VN/EN, bảng kênh), dòng `OPS_LOG.md`. Kênh của app ghi thêm vào `apps/<slug>/mkt/CHANNELS.md` nếu file có (chỉ thêm dòng handle/link, không sửa phần khác).
-- In cuối phiên: `BRAND: <n> kênh đã đồng bộ · <m> đã sửa · <k> việc TAY` (k = số việc trên dòng `TAY:`; chỉ QR / mã 2 bước / captcha).
+- In cuối phiên: `BRAND: <n> kênh đã đồng bộ · <m> đã sửa · <k> việc TAY` (k = số việc trên dòng `TAY:`; QR / mã 2 bước / captcha, và từ 0.5.0 tạo tài khoản cho một bộ kênh kèm SIGNUP.md).
 - (0.2.1) Tài khoản đăng nhập trong profile Chrome của công ty = của công ty: brand đổi tên, handle (kể cả kênh đã có bài), avatar, bio, link mà không hỏi; nhiều tài khoản → tự chọn; kênh thiếu → tự tạo kênh con dưới tài khoản đang đăng nhập, nền tảng chưa có tài khoản → `bỏ`. Brand không bao giờ trả câu hỏi.
-- Chạy: lượt đầu sau setup (`company.brand`), mỗi app mới vào `setup` khi cần kênh riêng (`<slug>.brand`), và mỗi 30 ngày soát lại.
+- Chạy: lượt đầu sau setup (`company.brand`), mỗi app mới vào `setup` khi `BRAND_MODE` ≠ `chung` (`<slug>.brand`), và mỗi 30 ngày soát lại.
+- (0.5.0) **Bộ kênh theo thị trường.** Thuật toán phân phối theo người đang theo dõi kênh, nên một tài khoản đăng lẫn nhiều nước thì bài nước nào cũng bị đẩy sai người. Luật mới:
+  - Cột `Phạm vi` của bảng Kênh là **bộ kênh**: `chung` · `tt:<nước>` (bộ thị trường `<TÊN> <Nước>`, mọi app cùng nước dùng chung — mặc định của `chung+riêng` cho app ở nước khác kênh chung) · `<slug>` (bộ riêng: `riêng`, app có `Kênh riêng: có` trong hồ sơ, hoặc đã có từ trước). Thêm ba cột cuối `Nước | Ngôn ngữ | Post for Me` (sau `Kiểm lần cuối`, script đọc cột Trạng thái như cũ) và bảng `## App → bộ kênh`.
+  - Mỗi tài khoản thuộc đúng một bộ: brand không đổi tên/handle/bio tài khoản đã thuộc bộ khác, không mượn kênh nước khác.
+  - Nền tảng phải đăng ký tài khoản mới → brand soạn `company/brand/<bộ>/SIGNUP.md` (email bí danh, mật khẩu sinh sẵn lưu file bí mật `SOCIAL_PW_<BỘ>_<NỀN_TẢNG>`, handle còn trống, bio đúng ngôn ngữ, avatar, lưu ý vùng TikTok) và **một** dòng TAY mỗi bộ (thay cho `bỏ` không báo của 0.2.1).
+  - Ops `pfm.channels` nối theo bộ của app và so theo `username`/handle, ghi id vào cột `Post for Me`; chưa có dòng App → bộ kênh → `chờ brand`. izi-marketing (publisher, mkt-setup, Trụ sở) chỉ đăng/coi là đã nối theo handle/id của bộ app, không theo tên nền tảng.
 
 ### 5.4 Finance — `company/LEDGER.md` (CEO ghi, không phải agent)
 - Mỗi khoản G5 được duyệt: một dòng `| <ngày> | G5-xxx | <khoản> | duyệt <USD> | đã chi <USD|—> | mốc dừng | app |`.

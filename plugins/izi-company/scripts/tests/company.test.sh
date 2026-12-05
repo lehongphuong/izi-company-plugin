@@ -633,9 +633,9 @@ out=$(FAKE_SSH_EXIT=255 IZI_SSH="$T/bin/ssh" bash "$SH" preflight); has "preflig
 
 # --- brand_brief: bảng Kênh của company/BRAND.md + dòng TAY của lượt company.brand gần nhất ---
 hasnt "brand: chưa có BRAND.md thì không in" "$(bash "$SH" status)" "THƯƠNG HIỆU"
-printf '# Thương hiệu\n\n## Kênh\n| Nền tảng | Phạm vi | Handle | Tên hiển thị | Avatar | Bio | Link | Số bài | Trạng thái | Kiểm lần cuối |\n|---|---|---|---|---|---|---|---|---|---|\n| Facebook Page | chung | @izi | IZI | a | VN | - | 3 | đã sửa | 2026-12-04 |\n| TikTok | chung | @x | X | a | VN | - | 1 | chưa rõ | 2026-12-04 |\n| LinkedIn | chung | — | — | — | — | — | — | bỏ | 2026-12-04 |\n\nTrạng thái: `khớp` · `chưa rõ`\n' > company/BRAND.md
+printf '# Thương hiệu\n\n## Kênh\n| Nền tảng | Phạm vi | Handle | Tên hiển thị | Avatar | Bio | Link | Số bài | Trạng thái | Kiểm lần cuối |\n|---|---|---|---|---|---|---|---|---|---|\n| Facebook Page | chung | @izi | IZI | a | VN | - | 3 | đã sửa | 2026-12-04 |\n| TikTok | chung | @x | X | a | VN | - | 1 | chưa rõ | 2026-12-04 |\n| LinkedIn | chung | — | — | — | — | — | — | bỏ | 2026-12-04 |\n| TikTok | tt:kr | — | IZI Korea | — | — | — | — | thiếu (TAY) | 2026-12-04 | kr | ko | — |\n\n## App → bộ kênh\n| App | Nước | Bộ kênh | Ghi lúc |\n|---|---|---|---|\n| han | kr | tt:kr | 2026-12-04 |\n\nTrạng thái: `khớp` · `chưa rõ`\n' > company/BRAND.md
 out=$(bash "$SH" status)
-has "brand: đếm kênh" "$out" "    kênh: 1 khớp · 1 chưa xong (TikTok/chung chưa rõ) · 1 bỏ"
+has "brand: đếm kênh" "$out" "    kênh: 1 khớp · 2 chưa xong (TikTok/chung chưa rõ, TikTok/tt:kr thiếu (TAY)) · 1 bỏ"
 FAKE_SLEEP=0 bash "$SH" run company.brand . "/izi-company:brand" >/dev/null; sleep 1
 printf 'TAY: quét QR Zalo OA\nBRAND: 1 kênh đã đồng bộ · 1 đã sửa · 1 việc TAY\n' >> "$(bash "$SH" ps | awk '/^company.brand /{print $NF}')"
 has "brand: in dòng TAY của log" "$(bash "$SH" status)" "    brand TAY: quét QR Zalo OA"
