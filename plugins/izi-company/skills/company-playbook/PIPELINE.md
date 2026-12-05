@@ -40,6 +40,12 @@ Luôn qua `bash company/bin/company.sh run <app>.<việc> <thư mục> "<lệnh>
 
 **Vì sao `qa` là một giai đoạn riêng sau `build`.** `/team-build` chỉ test theo tiêu chí chấp nhận của yêu cầu: designer không chấm lại màn, QA không chạy checklist toàn hệ thống. Lượt `/team` riêng mới có QA đủ (chức năng, edge case, UI, UX), designer chấm giao diện, store-review soát luật store. Không bao giờ đi từ `build` thẳng sang `release`, kể cả khi `/team-build` đã báo `DONE` sạch bug.
 
+**Ngày ra mắt dự kiến** (một nguồn: dòng `Ra mắt dự kiến` trong hồ sơ app; CEO chép sang `NGÀY RA MẮT` của `mkt/STATE.md` cùng lượt). App build bằng agent: yêu cầu → app chạy được mất 1–2 ngày (geomsu-jlpt, vao-ca), nên không đặt ngày ra mắt theo tuần:
+- vào `setup`: hôm nay + 4 ngày;
+- `build` thoát DONE: ngày đó + 2 ngày (qa ~1 ngày, release nộp store);
+- `release` nộp store xong: ngày nộp + 1 ngày (iOS duyệt thường ≤24–48 giờ); store báo đã lên → `Phát hành: <ngày>`.
+Mỗi lần dời: sửa hồ sơ app và `mkt/STATE.md` `NGÀY RA MẮT`, ghi một dòng nhật ký STATE. Không bao giờ dời ra xa hơn chỉ vì `MVP TỐI ĐA` còn dư.
+
 **Marketing** (cột `Marketing`):
 
 | Trạng thái | Việc | Lệnh | Khi nào |
