@@ -34,7 +34,7 @@ Hỏi lúc setup lần đầu; về sau chọn lại bằng `/company-setup reco
 6. Mức phát hành mặc định: Android `production`, iOS `review` (gửi xét duyệt, lên store công khai). Lựa chọn khác: Android `internal` · `closed`; iOS `testflight`.
 7. Quyền của team con: `--dangerously-skip-permissions` (tự động hoàn toàn; chỉ nên dùng trên máy riêng cho việc này) · allowlist của từng plugin (an toàn hơn, sẽ có lúc việc dừng vì bị chặn quyền).
 8. Giờ nhận báo cáo ngày và chu kỳ lượt điều phối (mặc định 08:00, 30 phút).
-9. Kênh mạng xã hội (`BRAND_MODE`): `chung+riêng` (khuyên: kênh chung tên `TÊN` công ty, app có thị trường/ngôn ngữ khác kênh chung thì thêm kênh riêng `<Tên app> by <TÊN>`) · `chung` (mọi app đăng trên kênh công ty) · `riêng` (mỗi app một bộ kênh).
+9. Kênh mạng xã hội (`BRAND_MODE`): `chung+riêng` (khuyên: kênh chung tên `TÊN` công ty; app ở nước khác kênh chung dùng **bộ kênh thị trường** `<TÊN> <Nước>`, mọi app cùng nước dùng chung một bộ, nên mỗi nước anh chỉ tạo tài khoản một lần; app đánh dấu `Kênh riêng: có` mới có bộ riêng `<Tên app> by <TÊN>`) · `chung` (mọi app đăng trên kênh công ty, kể cả khác nước — phân phối kém) · `riêng` (mỗi app một bộ kênh). Chi tiết: FORMATS.md mục "Bộ kênh theo thị trường".
 
 ## C. Tài khoản và khoá (file bí mật)
 
@@ -89,18 +89,18 @@ Không cần nối kênh trong Post for Me lúc setup: Platform Ops (`pfm.channe
 
 ## E. Mỗi app một lần — Platform Ops tự làm
 
-Không hỏi lúc setup, không thành việc `H`. Khi app vào `setup`, CEO mở `<slug>.ops`, `<slug>.infra` (và `<slug>.brand` khi `BRAND_MODE` cần kênh riêng). Kết quả nằm ở `apps/<slug>/handoff/OPS.md` và `handoff/INFRA.md` (mẫu trong FORMATS.md).
+Không hỏi lúc setup, không thành việc `H`. Khi app vào `setup`, CEO mở `<slug>.ops`, `<slug>.infra` (và `<slug>.brand` khi `BRAND_MODE` ≠ `chung`, để chọn bộ kênh đúng nước). Kết quả nằm ở `apps/<slug>/handoff/OPS.md` và `handoff/INFRA.md` (mẫu trong FORMATS.md).
 
 - **Platform Ops** (qua Chrome profile của công ty hoặc API): Bundle ID, app record App Store Connect, subscription, APNs key (`asc.*`); tạo app Play, App content, service account (`play.*`); API key và nối kênh Post for Me (`pfm.*`); app AdMob (`admob.app`); project RevenueCat (`rc.project`).
 - **Infra**: trang tĩnh chính sách/điều khoản/hỗ trợ (miễn phí), backend lên server của công ty nếu có, DNS qua Cloudflare.
-- **Brand**: kênh riêng của app (tên, avatar, bio, link) theo `BRAND_MODE`.
+- **Brand**: bộ kênh của app theo `BRAND_MODE` — dùng bộ có sẵn của nước đó, hoặc dựng bộ mới (tên, avatar, bio đúng ngôn ngữ, link; tự tạo Page Facebook, kênh YouTube, Threads); nền tảng phải đăng ký tài khoản mới (TikTok, Instagram, X) thì soạn sẵn `SIGNUP.md` (email bí danh, mật khẩu đã lưu file bí mật, handle còn trống, bio, avatar) để anh chỉ bấm đăng ký và nhập mã.
 - **Nhóm dùng thử** (Zalo/FB/Discord): marketing tạo bằng tài khoản công ty đã đăng nhập.
 
 Việc tay còn lại (mục 4 của SPEC; CEO gom thành **một** mục H "Việc tay cho <app>", có dòng `Trong lúc chờ:` và không chặn app):
 - **Apple**: ký Paid Apps Agreement, thuế, ngân hàng trước khi bán subscription; chấp nhận Program License Agreement mới. Lần đầu ký bản build, Keychain hỏi mật khẩu → anh chọn Always Allow.
 - **Google Play**: payments profile (app có trả tiền); xác minh danh tính khi Play đòi.
 - Mã 2 bước, xác minh số điện thoại, captcha không qua được khi phiên đăng nhập hết hạn.
-- **Tạo tài khoản mới**: kênh mạng xã hội chưa tồn tại cho thị trường mới (Brand gom một mục "tạo kênh"; trong lúc chờ marketing bỏ kênh đó), tài khoản developer, tài khoản Cloudflare/server.
+- **Tạo tài khoản mới**: tài khoản mạng xã hội cho bộ kênh của nước mới (Brand gom một mục "tạo tài khoản cho bộ tt:<nước>" kèm `SIGNUP.md`, mỗi nước một lần, khoảng 10–15 phút; trong lúc chờ marketing đăng các kênh đã có của bộ, không đăng sang bộ nước khác), tài khoản developer, tài khoản Cloudflare/server.
 - **Hạ tầng chưa có**: server SSH, tên miền, Cloudflare token (Infra gom một mục kèm phương án miễn phí đang chạy; mua là G5).
 - Chi tiền dưới mọi hình thức là G5, không phải việc tay.
 

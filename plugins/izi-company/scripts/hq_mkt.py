@@ -274,7 +274,7 @@ def read_channels(hq, m):
     k = {"role": _col(h, "vai", "role"), "lang": _col(h, "ngôn ngữ", "lang", "thị trường", "market"),
          "cadence": _col(h, "nhịp", "cadence", "tần suất"), "via": _col(h, "đăng qua", "via", "công cụ"),
          "status": _col(h, "trạng thái", "status", "trạng thái*")}
-    live = pfm_connected(m)
+    live = pfm_accounts(m)
     out = []
     for r in t["rows"]:
         name = _cell(r, kname)
@@ -284,10 +284,8 @@ def read_channels(hq, m):
         via = _cell(r, k["via"]) or ""
         state = channel_state(st, via)
         # Post for Me là nguồn thật: tài khoản đã `connected` thì kênh đăng qua Post for Me coi như đã nối, dù chữ trong CHANNELS.md còn cũ
-        if state != "on" and live and re.search(r"post\s*for\s*me", via, re.I):
-            low = (name + " " + via).lower()
-            if any(re.search(PFM_WORD.get(p, r"\b%s\b" % re.escape(p)), low) for p in live):
-                state = "on"
+        if state != "on" and live and re.search(r"post\s*for\s*me", via, re.I) and pfm_match(" ".join(str(v) for v in r.values() if v), name + " " + via, live):
+            state = "on"
         out.append({"name": name[:200], "role": _clean(_cell(r, k["role"]), 80) or None, "lang": _cell(r, k["lang"]),
                     "cadence": _clean(_cell(r, k["cadence"]), 160) or None, "via": _clean(via, 200) or None,
                     "status": st[:300] or None, "state": state, "connected": state == "on"})
@@ -318,6 +316,36 @@ def channel_state(st, via=""):
     if not re.search(r"post\s*for\s*me|chrome|api", v) and re.search(r"người thật|người đăng|console|app store connect|play console|chủ công ty", v):
         return "manual"
     return "wait"
+
+
+def pfm_match(row_text, kind_text, accounts):
+    """Dòng kênh có khớp một tài khoản `connected` không — theo tài khoản, không theo nền tảng (izi-company 0.5.0:
+    mỗi nước một bộ kênh, cùng nền tảng có nhiều tài khoản). Khớp khi dòng chứa id tài khoản hoặc @username;
+    dòng không ghi handle/id nào thì chỉ khớp khi nền tảng đó có đúng một tài khoản (dự án độc lập, một kênh)."""
+    low = (row_text or "").lower()
+    kind = (kind_text or "").lower()
+    same = [a for a in accounts if re.search(PFM_WORD.get(a["platform"], r"\b%s\b" % re.escape(a["platform"])), kind)]
+    for a in same:
+        if (a["id"] and a["id"].lower() in low) or (a["username"] and re.search(r"@%s(?![\w.])" % re.escape(a["username"].lower()), low)):
+            return True
+    has_ref = re.search(r"@[\w.]+|\b(spc|sa)_\w+", low)
+    return not has_ref and len(same) == 1
+
+
+def pfm_accounts(m):
+    """Tài khoản `connected` trong lần `pfm.sh accounts` mới nhất: [{platform, username, id}]."""
+    ev = os.path.join(m, "evidence")
+    names = sorted(x for x in _listdir(ev) if x.startswith("accounts") and x.endswith(".json"))
+    if not names:
+        return []
+    try:
+        data = json.loads(_read(os.path.join(ev, names[-1]), 2 * 1024 * 1024) or "{}")
+    except ValueError:
+        return []
+    rows = data.get("data") if isinstance(data, dict) else data
+    return [{"platform": str(a.get("platform")).lower(), "username": str(a.get("username") or "").lstrip("@"),
+             "id": str(a.get("id") or "")} for a in (rows or []) if isinstance(a, dict)
+            and str(a.get("status") or "connected").lower() == "connected" and a.get("platform")]
 
 
 def pfm_connected(m):

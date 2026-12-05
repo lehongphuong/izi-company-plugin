@@ -11,7 +11,7 @@
     ORDERS.md                lời dặn của anh cho lượt sau (anh gửi từ Trụ sở; điều phối xử lý ở Bước 2)
     DECISIONS.md             nhật ký quyết định (của anh và của CEO; quyết định của CEO có mã D-<n>)
     BRAND.md                 nhận diện công ty và bảng kênh mạng xã hội (Brand ghi)
-    brand/                   logo, avatar-<nền tảng>.png, cover-<nền tảng>.png; brand/<slug>/ cho kênh riêng của app
+    brand/                   logo, avatar-<nền tảng>.png, cover-<nền tảng>.png; brand/tt-<nước>/ cho bộ kênh thị trường, brand/<slug>/ cho bộ riêng của app; SIGNUP.md hồ sơ đăng ký tài khoản còn thiếu
     LEDGER.md                sổ chi: mỗi khoản G5 đã duyệt một dòng (CEO ghi)
     OPS_LOG.md               mỗi thao tác tạo/sửa trên console/web một dòng (Ops, Infra, Brand, agent team con)
     STAFF.md                 nhân sự: mỗi agent do HR tuyển một dòng NV-<nnn> (`company.sh staff` ghi)
@@ -286,16 +286,46 @@ Giọng: <một câu, vd "nói như người làm nghề, ngắn, có số, khô
 Bio VN: <≤150 ký tự>
 Bio EN: <≤150 ký tự>
 Link: https://izisoft.app
-Bộ nhận diện: company/brand/ (logo.svg, logo-512.png, avatar-<nền tảng>.png, cover-<nền tảng>.png) · app: company/brand/<slug>/
+Bộ nhận diện: company/brand/ (logo.svg, logo-512.png, avatar-<nền tảng>.png, cover-<nền tảng>.png) · bộ thị trường: company/brand/tt-<nước>/ · app: company/brand/<slug>/
+
+## Bộ tt:kr
+Tên kênh: IZI Software Korea · Ngôn ngữ: ko · Bio: <≤150 ký tự tiếng Hàn> (nghĩa: <bản tiếng Việt>) · Hồ sơ đăng ký: company/brand/tt-kr/SIGNUP.md
 
 ## Kênh
-| Nền tảng | Phạm vi | Handle | Tên hiển thị | Avatar | Bio | Link | Số bài | Trạng thái | Kiểm lần cuối |
-|---|---|---|---|---|---|---|---|---|---|
-| TikTok | chung | @izisoftware | IZI Software | brand/avatar-tiktok.png | VN | https://izisoft.app | 0 | khớp | 2026-12-03 |
-| TikTok | sitestamp | @chuyenluongthang | SiteStamp by IZI Software | brand/sitestamp/avatar-tiktok.png | EN | https://sitestamp.izisoft.app | 12 | đề xuất handle @sitestamp.app (4 biến thể đều bị chiếm) | 2026-12-03 |
-| YouTube | chung | — | IZI Software | — | — | — | — | thiếu (TAY) | 2026-12-03 |
+| Nền tảng | Phạm vi | Handle | Tên hiển thị | Avatar | Bio | Link | Số bài | Trạng thái | Kiểm lần cuối | Nước | Ngôn ngữ | Post for Me |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| TikTok | chung | @izisoftware | IZI Software | brand/avatar-tiktok.png | VN | https://izisoft.app | 0 | khớp | 2026-12-03 | vn | vi | spc_123 |
+| YouTube | tt:kr | @izisoftware.kr | IZI Software Korea | brand/tt-kr/avatar-youtube.png | KO | https://izisoft.app | 0 | đã sửa (tạo mới) | 2026-12-03 | kr | ko | — |
+| TikTok | tt:kr | — | IZI Software Korea | — | — | — | — | thiếu (TAY) | 2026-12-03 | kr | ko | — |
+| TikTok | sitestamp | @chuyenluongthang | SiteStamp by IZI Software | brand/sitestamp/avatar-tiktok.png | EN | https://sitestamp.izisoft.app | 12 | đề xuất handle @sitestamp.app (4 biến thể đều bị chiếm) | 2026-12-03 | us | en | spc_456 |
+
+## App → bộ kênh
+| App | Nước | Bộ kênh | Ghi lúc |
+|---|---|---|---|
+| sitestamp | us | sitestamp | 2026-12-03 |
+| hanjaflash | kr | tt:kr | 2026-12-03 |
 ```
-`Phạm vi`: `chung` hoặc slug app. `Trạng thái`: `khớp` · `đã sửa` · `lệch (<ô>)` · `đề xuất handle <@mới>` · `chưa kiểm` · `chưa rõ` · `thiếu (TAY)` · `bỏ` (không áp dụng). Handle đề xuất nằm ngay trong ô Trạng thái, không có mục riêng; báo cáo ngày nhắc các dòng này. Kênh `thiếu (TAY)` gom vào một mục H "tạo kênh"; trong lúc chờ marketing bỏ kênh đó.
+`Phạm vi` = **bộ kênh**: `chung` · `tt:<nước>` · slug app. `Trạng thái`: `khớp` · `đã sửa` · `lệch (<ô>)` · `đề xuất handle <@mới>` · `chưa kiểm` · `chưa rõ` · `thiếu (TAY)` · `bỏ` (không áp dụng). Handle đề xuất nằm ngay trong ô Trạng thái, không có mục riêng; báo cáo ngày nhắc các dòng này. Kênh `thiếu (TAY)` có hồ sơ đăng ký `company/brand/<thư mục bộ>/SIGNUP.md`, gom vào một mục H "tạo tài khoản cho bộ <bộ>"; trong lúc chờ marketing đăng các kênh đã có của bộ, không đăng sang bộ khác. Ba cột cuối thêm từ 0.5.0, nằm **sau** `Kiểm lần cuối` để script đọc cột Trạng thái như cũ; bảng cũ thiếu ba cột thì Brand thêm khi soát lại (dòng `chung`: nước theo `THỊ TRƯỜNG` của CONFIG). `Post for Me` = id tài khoản `connected` (Ops `pfm.channels` ghi), `—` khi chưa nối.
+
+### Bộ kênh theo thị trường
+Thuật toán TikTok/Reels/Shorts/Facebook phân phối theo người đang theo dõi và tương tác với kênh: một kênh đăng lẫn nhiều nước/ngôn ngữ thì bài của nước nào cũng bị đẩy cho sai người, tương tác thấp, cả kênh tụt. Vì vậy **mỗi tài khoản thuộc đúng một bộ kênh, mỗi bộ một nước (một ngôn ngữ)**, và app chỉ đăng lên bộ của mình.
+- `chung` — kênh công ty, nước theo `THỊ TRƯỜNG` của CONFIG: `vn` → `vn`; `global` → `us`; `both` → `vn,us` (bài VN và EN tách theo kênh như CHANNELS.md của izi-marketing).
+- `tt:<nước>` — bộ thị trường, tên `<TÊN> <Tên nước tiếng Anh>`, **mọi app cùng nước dùng chung** (mỗi nước tạo tài khoản một lần). Mặc định cho app ở nước khác kênh chung khi `BRAND_MODE: chung+riêng`.
+- `<slug>` — bộ riêng `<Tên app> by <TÊN>`: khi `BRAND_MODE: riêng`, hoặc `company/apps/<slug>.md` có dòng `Kênh riêng: có` (app cược lớn, ngách khác hẳn các app cùng nước), hoặc app đã có bộ riêng từ trước (giữ).
+- `BRAND_MODE: chung` — mọi app dùng `chung` (chấp nhận đăng lẫn nước).
+- Nước của app: dòng `Thị trường:` của `company/apps/<slug>.md` (mã nước đầu tiên; `global` → `us`). Ngôn ngữ và múi giờ mặc định theo nước:
+
+| Nước | Ngôn ngữ | Múi giờ | | Nước | Ngôn ngữ | Múi giờ |
+|---|---|---|---|---|---|---|
+| vn | vi | Asia/Ho_Chi_Minh | | in | en (hi khi brief ghi) | Asia/Kolkata |
+| us | en | America/New_York | | id | id | Asia/Jakarta |
+| gb | en | Europe/London | | th | th | Asia/Bangkok |
+| kr | ko | Asia/Seoul | | ph | en | Asia/Manila |
+| jp | ja | Asia/Tokyo | | br | pt | America/Sao_Paulo |
+| tw | zh-Hant | Asia/Taipei | | de/fr/es/mx | de/fr/es/es | múi giờ thủ đô |
+
+Nước không có trong bảng → ngôn ngữ chính thức đầu tiên của nước, múi giờ thủ đô.
+- Ai đọc sổ này: Ops `pfm.channels` (nối đúng tài khoản, ghi id), mkt-setup (kênh của app = các dòng của bộ app, không phải mọi tài khoản đã nối), publisher (đăng theo handle/id, không theo tên nền tảng), Trụ sở.
 
 ## apps/<slug>/handoff/OPS.md — chuẩn bị store (Platform Ops ghi)
 ```
