@@ -210,6 +210,20 @@ class MktTest(unittest.TestCase):
         self.assertEqual(ch, {"TikTok KR": "on", "TikTok JP": "wait", "TikTok (không ghi handle)": "wait",
                               "Instagram Reels KR": "wait", "Instagram Reels": "on"})
 
+    def test_calendar_subtables(self):
+        # Mục tuần có bảng tổng 3 cột và bảng con 4 cột dưới ### W2: rows chỉ lấy bảng cùng cột, bảng con nằm trong md
+        import tempfile
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "CALENDAR.md"), "w") as f:
+            f.write("# Lịch\n\n## Tuần 2–5 chi tiết\n| Tuần | Blog | ASO |\n|---|---|---|\n| W2 | b1 | a1 |\n| W3 | b2 | a2 |\n\n"
+                    "### W2 · 12-10\n| ID | Kênh | Ngày | Chủ đề |\n|---|---|---|---|\n| V-1 | yt | 12-10 | x |\n\nghi chú W2\n")
+        c = hq_mkt.read_calendar(self.srv.hq, d)
+        w = c["weeks"][0]
+        self.assertEqual(len(w["rows"]), 2)
+        self.assertIn("| V-1 | yt | 12-10 | x |", w["md"])
+        self.assertNotIn("| W2 | b1 | a1 |", w["md"])
+        self.assertIn("ghi chú W2", w["md"])
+
     def test_calendar(self):
         c = self.app()["calendar"]
         self.assertEqual(c["milestones"], [{"date": "2026-12-06", "what": "Mở bản thử"}, {"date": "2026-12-20", "what": "Ra mắt"}])
