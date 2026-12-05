@@ -208,6 +208,7 @@ python3 plugins/izi-company/scripts/tests/hq_mock.py --port 7799   # trang Trụ
 - [x] 0.2.3 — Trụ sở từ xa: `company.sh hq tunnel` dựng Cloudflare Tunnel + Access bằng API, `hq.py` xác minh JWT Access
 - [x] 0.3.0 — bộ phận **Nhân sự (HR)**: thiếu người làm thì HR soát agent có sẵn, viết JD, phỏng vấn bản nháp, đề xuất cổng **G7**; duyệt → agent vào plugin mới `izi-staff`, push + PR + merge, cập nhật máy, `company/STAFF.md` (thử việc → chính thức); `company.sh hire`, `company.sh staff`; Trụ sở có khối Nhân sự; nhân viên đầu tiên `content-editor`. Thiết kế: `docs/hr/SPEC.md`
 - [x] 0.4.0 — **Trụ sở điều khiển**: tab Ý tưởng / Dev / Marketing / Nhân sự / Nhật ký / Cài đặt, chạy scout theo track, duyệt/loại/hồi sinh thẻ, test–fix/phát hành/kiểm store, lệnh marketing, sửa CONFIG, xu hướng 30 ngày (SQLite dẫn xuất), sao lưu lên repo GitHub private; tách `hq.py`/`company.sh`/`hq.html` theo mảng. Thiết kế: `docs/hq/CONTROL-SPEC.md`
+- [x] 0.4.1 — **Việc tay tự kiểm**: dòng việc tay có `mở khoá:`, CEO tự chạy lại việc mở khoá mỗi 6 giờ thay vì chờ anh `done` (anh tạo tài khoản/đăng nhập mà quên báo thì team vẫn đi tiếp); `done H-xxx "mục 2, 3"` đóng từng dòng. Trụ sở tab Marketing: kênh có 4 trạng thái (đã nối · người đăng · chờ tài khoản · tạm bỏ) thay vì luôn "chưa nối", đối chiếu `mkt/evidence/accounts-*.json` của Post for Me
 - [ ] 0.4 — trả lời cổng duyệt ngay trên Lark
 - [ ] 0.5 — nhiều app song song, tự nâng mức tự chủ theo kết quả các app trước
 

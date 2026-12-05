@@ -160,6 +160,35 @@ class MktTest(unittest.TestCase):
         self.assertEqual((ch["TikTok"]["cadence"], ch["TikTok"]["via"], ch["TikTok"]["lang"], ch["TikTok"]["role"]),
                          ("4/tuần", "Post for Me", "vn", "Chính"))
         self.assertEqual(self.app()["channels_connected"], 2)
+        self.assertEqual([c["state"] for c in ch.values()], ["on", "wait", "wait", "on"])
+
+    def test_channel_state(self):
+        cs = hq_mkt.channel_state
+        # kênh chạy bằng tay/console không phải "chưa nối"
+        self.assertEqual(cs("1.0(2) WAITING_FOR_REVIEW", "aso soạn; người thật nộp trên App Store Connect"), "manual")
+        self.assertEqual(cs("nội quy chưa đọc", "**chỉ người thật** — community/QUEUE.md"), "manual")
+        self.assertEqual(cs("người đăng — QUEUE"), "manual")
+        self.assertEqual(cs("đăng qua Chrome (profile công ty)"), "on")
+        self.assertEqual(cs("chờ tài khoản — H-016 mục 3"), "wait")
+        self.assertEqual(cs("bỏ tới khi có tài khoản (CEO 01:17)", "người thật (không có API)"), "wait")
+        self.assertEqual(cs("chưa có; cần Advanced features", "tay trên YouTube Studio"), "wait")
+        self.assertEqual(cs("`held` (QUYẾT G5)", "người thật"), "off")
+        self.assertEqual(cs("bỏ"), "off")
+
+    def test_channels_pfm_evidence(self):
+        # Post for Me có youtube `connected` → kênh đăng qua Post for Me hiện đã nối dù CHANNELS.md còn ghi "chờ"
+        import tempfile, json as _j
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, "evidence"))
+        with open(os.path.join(d, "evidence", "accounts-2026-12-06.json"), "w") as f:
+            _j.dump({"data": [{"platform": "youtube", "status": "connected", "id": "spc_1"}]}, f)
+        self.assertEqual(hq_mkt.pfm_connected(d), {"youtube"})
+        with open(os.path.join(d, "CHANNELS.md"), "w") as f:
+            f.write("| Kênh | Đăng qua | Trạng thái |\n|---|---|---|\n"
+                    "| YouTube Shorts | Post for Me `youtube` | chờ người tạo kênh |\n"
+                    "| YouTube 게시물 | tay trên YouTube Studio | chưa có |\n")
+        ch = {c["name"]: c["state"] for c in hq_mkt.read_channels(self.srv.hq, d)}
+        self.assertEqual(ch, {"YouTube Shorts": "on", "YouTube 게시물": "wait"})
 
     def test_calendar(self):
         c = self.app()["calendar"]
