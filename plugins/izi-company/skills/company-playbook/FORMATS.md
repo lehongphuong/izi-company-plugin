@@ -149,12 +149,12 @@ Trả lời: /company approve G7-002 a   ·   /company approve G7-002 b "…"   
 ### H-012 [MỞ] Việc tay cho SiteStamp — 2026-12-03
 App: sitestamp · Team: ops
 Cần anh làm (không chặn):
-- asc.subs: ký Paid Apps Agreement — App Store Connect → Business → Agreements → Paid Apps → View and Agree; thêm thuế và ngân hàng
-- play.app: xác minh danh tính — Play Console → Settings → Developer account → Verify identity
+- asc.subs: ký Paid Apps Agreement — App Store Connect → Business → Agreements → Paid Apps → View and Agree; thêm thuế và ngân hàng · mở khoá: sitestamp.ops asc.subs
+- play.app: xác minh danh tính — Play Console → Settings → Developer account → Verify identity · mở khoá: sitestamp.ops play.app · thử lại 12-03 14:10
 Trong lúc chờ: iOS nộp bản chưa bật subscription (paywall ẩn), Android dừng ở bản build; mọi việc khác vẫn chạy (D-14)
 Trả lời: /company done H-012      (làm xong phần nào thì ghi rõ: /company done H-012 "xong asc.subs")
 ```
-Mục loại H chỉ dành cho việc tay, không bao giờ cho tiền (chi tiền luôn là mục G5) (danh sách "Luôn cần chủ công ty" trong mẫu `## Quyền tự làm (izi-company)` cuối file này; PIPELINE.md mục "Luôn cần anh" có cùng danh sách) và luôn có dòng `Trong lúc chờ: <phương án dự phòng CEO đã cho chạy>`; không có dự phòng thì ghi `Trong lúc chờ: <việc X> đứng yên, việc khác vẫn chạy`. Mỗi app chỉ một mục "Việc tay cho <app>" đang `[MỞ]`; việc tay mới của app đó thêm dòng vào mục đang mở. Câu hỏi chọn cách làm (`Loại: QUYẾT`) không vào INBOX khi `CEO: tự quyết`, trừ phương án cần tiền (G5) hoặc dừng app có người dùng (G6).
+Mục loại H chỉ dành cho việc tay, không bao giờ cho tiền (chi tiền luôn là mục G5) (danh sách "Luôn cần chủ công ty" trong mẫu `## Quyền tự làm (izi-company)` cuối file này; PIPELINE.md mục "Luôn cần anh" có cùng danh sách) và luôn có dòng `Trong lúc chờ: <phương án dự phòng CEO đã cho chạy>`; không có dự phòng thì ghi `Trong lúc chờ: <việc X> đứng yên, việc khác vẫn chạy`. Mỗi app chỉ một mục "Việc tay cho <app>" đang `[MỞ]`; việc tay mới của app đó thêm dòng vào mục đang mở. Dòng việc nào có kết quả agent nhìn thấy được (tài khoản/kênh đã tạo, đã đăng nhập, đã ký, đã upload, đã xuất bản) phải kèm `· mở khoá: <việc> [<mã>]` — đúng việc CEO sẽ chạy khi việc tay xong, việc đó tự kiểm "đã có" trước khi làm. CEO tự thử lại theo PIPELINE "Việc tay tự kiểm" và thêm `· thử lại <MM-DD HH:MM>`; việc đó thấy đã xong thì dòng thành `- ✓ <MM-DD HH:MM> tự thấy xong — <dòng cũ>`; mọi dòng ✓ (hoặc anh `done`) → `[XONG <ngày>: …]`. Câu hỏi chọn cách làm (`Loại: QUYẾT`) không vào INBOX khi `CEO: tự quyết`, trừ phương án cần tiền (G5) hoặc dừng app có người dùng (G6).
 
 Mục G7 (tuyển nhân sự) chỉ CEO ghi, khi việc `company.hr` kết luận `ĐỀ XUẤT TUYỂN` (REQ `Trạng thái: chờ G7`); dòng `G7:` trong REQ trỏ về mã mục. G7 không tắt được và không bao giờ tự chọn khi anh im lặng. Anh trả lời → CEO đổi REQ: `a`/`b` → `duyệt` (rồi mở `company.hr` `onboard`, ghi chú của `b` đi kèm lệnh), `c` → `không tuyển`, mục TAY gốc giữ nguyên.
 

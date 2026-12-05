@@ -274,17 +274,65 @@ def read_channels(hq, m):
     k = {"role": _col(h, "vai", "role"), "lang": _col(h, "ngôn ngữ", "lang", "thị trường", "market"),
          "cadence": _col(h, "nhịp", "cadence", "tần suất"), "via": _col(h, "đăng qua", "via", "công cụ"),
          "status": _col(h, "trạng thái", "status", "trạng thái*")}
+    live = pfm_connected(m)
     out = []
     for r in t["rows"]:
         name = _cell(r, kname)
         if not name:
             continue
         st = _cell(r, k["status"]) or ""
-        conn = bool(re.search(r"connected|đã nối", st, re.I)) and not re.search(r"(chưa|not|dis|un)[\s-]*(connected|nối)", st, re.I)
+        via = _cell(r, k["via"]) or ""
+        state = channel_state(st, via)
+        # Post for Me là nguồn thật: tài khoản đã `connected` thì kênh đăng qua Post for Me coi như đã nối, dù chữ trong CHANNELS.md còn cũ
+        if state != "on" and live and re.search(r"post\s*for\s*me", via, re.I):
+            low = (name + " " + via).lower()
+            if any(re.search(PFM_WORD.get(p, r"\b%s\b" % re.escape(p)), low) for p in live):
+                state = "on"
         out.append({"name": name[:200], "role": _clean(_cell(r, k["role"]), 80) or None, "lang": _cell(r, k["lang"]),
-                    "cadence": _clean(_cell(r, k["cadence"]), 160) or None, "via": _clean(_cell(r, k["via"]), 200) or None,
-                    "status": st[:300] or None, "connected": conn})
+                    "cadence": _clean(_cell(r, k["cadence"]), 160) or None, "via": _clean(via, 200) or None,
+                    "status": st[:300] or None, "state": state, "connected": state == "on"})
     return out
+
+
+# Trạng thái kênh (mkt-playbook TRACKER: cột Trạng thái mở đầu bằng một từ khoá):
+#   on     = đăng tự động được (đã nối Post for Me, hoặc agent đăng qua Chrome)
+#   manual = chạy bằng tay người/console (ASO, cộng đồng nhóm người khác) — không phải "chưa nối"
+#   wait   = chờ tài khoản/kênh/nối
+#   off    = bỏ, tạm dừng, chờ duyệt chi
+PFM_WORD = {"x": r"\bx\b|twitter", "youtube": r"youtube|shorts", "instagram": r"instagram|reels", "facebook": r"facebook"}
+
+
+def channel_state(st, via=""):
+    s = (st or "").strip().strip("*_` ").lower()
+    if re.search(r"(chưa|not|dis|un)[\s-]*(connected|nối)", s):
+        return "wait"
+    if re.search(r"connected|đã nối|đăng qua chrome", s):
+        return "on"
+    if re.search(r"^(bỏ|tạm bỏ|tạm dừng|dừng|paused|held|chờ duyệt chi)", s) and not re.search(r"^bỏ\s+(tới|đến) khi", s) or "`held`" in (st or ""):
+        return "off"
+    if re.search(r"^(chờ|chưa|khi có|cần|bỏ\s+(tới|đến) khi)", s):
+        return "wait"
+    if re.search(r"^(người đăng|người thật|console|thủ công|tay)\b", s):
+        return "manual"
+    v = (via or "").lower()
+    if not re.search(r"post\s*for\s*me|chrome|api", v) and re.search(r"người thật|người đăng|console|app store connect|play console|chủ công ty", v):
+        return "manual"
+    return "wait"
+
+
+def pfm_connected(m):
+    """Nền tảng có tài khoản `connected` trong lần `pfm.sh accounts` mới nhất (mkt/evidence/accounts-*.json)."""
+    ev = os.path.join(m, "evidence")
+    names = sorted(x for x in _listdir(ev) if x.startswith("accounts") and x.endswith(".json"))
+    if not names:
+        return set()
+    try:
+        data = json.loads(_read(os.path.join(ev, names[-1]), 2 * 1024 * 1024) or "{}")
+    except ValueError:
+        return set()
+    rows = data.get("data") if isinstance(data, dict) else data
+    return {str(a.get("platform") or "").lower() for a in (rows or []) if isinstance(a, dict)
+            and str(a.get("status") or "connected").lower() == "connected" and a.get("platform")}
 
 
 def read_calendar(hq, m):

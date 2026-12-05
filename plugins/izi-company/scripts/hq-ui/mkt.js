@@ -231,13 +231,17 @@
     const a = v.a, ch = a.channels || [];
     if (!ch.length) return [h('p', { class: 'empty', text: 'CHANNELS.md chưa có bảng kênh (cột Kênh + Trạng thái).' })];
     const n = a.channels_connected || 0;
+    const st = (c) => c.state || (c.connected ? 'on' : 'wait');
+    const manual = ch.filter((c) => st(c) === 'manual').map((c) => c.name);
     const rel = (a.human || []).filter((x) => /kênh|nối|tài khoản|channel|post for me/i.test(x.text));
+    const PILL = { on: ['t-run', 'đã nối'], manual: ['t-idle', 'người đăng'], wait: ['t-human', 'chờ tài khoản'], off: ['t-dead', 'tạm bỏ'] };
     return [
       n === 0 ? h('div', { class: 'band amber', role: 'status' }, HQ.icon(HQ.IC.warn, 18, 'var(--amber)'),
-        h('strong', { text: 'Chưa nối kênh nào — bài dừng ở approved.' }),
-        rel.length ? h('ul', { class: 'mk-list' }, rel.map((x) => h('li', { text: x.text }))) : h('span', { class: 'sub', text: 'Nối tài khoản trong Post for Me rồi bấm Chạy tick ngay.' })) : null,
-      h('div', { class: 'mk-chgrid' }, ch.map((c) => h('div', { class: 'card mk-ch ' + (c.connected ? 'on' : 'off') },
-        h('div', { class: 'r1 mk-meta' }, h('span', { class: 'n', text: c.name }), pill(c.connected ? 't-run' : 't-human', c.connected ? 'đã nối' : 'chưa nối')),
+        h('strong', { text: 'Chưa kênh nào đăng tự động được — bài mạng xã hội dừng ở approved.' }),
+        manual.length ? h('span', { class: 'sub', text: 'Vẫn chạy bằng tay/console: ' + manual.join(' · ') + '.' }) : null,
+        rel.length ? h('ul', { class: 'mk-list' }, rel.map((x) => h('li', { text: x.text }))) : h('span', { class: 'sub', text: 'Anh đã tạo/đăng nhập tài khoản thì bấm Chạy tick ngay: marketing tự kiểm và nối.' })) : null,
+      h('div', { class: 'mk-chgrid' }, ch.map((c) => h('div', { class: 'card mk-ch ' + (st(c) === 'on' || st(c) === 'manual' ? 'on' : 'off') },
+        h('div', { class: 'r1 mk-meta' }, h('span', { class: 'n', text: c.name }), pill((PILL[st(c)] || PILL.wait)[0], (PILL[st(c)] || PILL.wait)[1])),
         h('span', { class: 'lbl', text: [c.role, c.lang, c.cadence].filter(Boolean).join(' · ') }),
         c.via ? h('span', { class: 'lbl', text: 'Đăng qua: ' + cut(c.via, 120) }) : null,
         c.status ? h('span', { class: 'st', text: cut(c.status, 200) }) : null))),
@@ -416,7 +420,7 @@
       const notes = (a.queue || []).filter((q) => !(q.ids || []).length);
       patch(qNotes, notes, (ns) => ns.length ? h('div', null, h('span', { class: 'lbl', text: 'Ghi chú trong Hàng đợi duyệt:' }),
         h('ul', { class: 'mk-list' }, ns.map((q) => h('li', { class: 'muted' }, HQ.inline(q.text))))) : null);
-      patch(chBox, { ch: a.channels, n: a.channels_connected, hu: a.human }, () => renderChannels({ a }));
+      patch(chBox, { ch: a.channels, n: a.channels_connected, hu: a.human, s: (a.channels || []).map((c) => c.state) }, () => renderChannels({ a }));
       const rows = (a.posts || {}).rows || [];
       if (fBar._sig !== JSON.stringify(rows.map((r) => [r.status, r.channel, r.week]))) {
         fBar._sig = JSON.stringify(rows.map((r) => [r.status, r.channel, r.week]));

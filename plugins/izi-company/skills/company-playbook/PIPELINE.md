@@ -189,7 +189,17 @@ Chỉ những việc dưới đây tới anh; mọi thứ khác CEO quyết.
 | Đăng vào nhóm/diễn đàn của người khác | TAY (community chỉ soạn vào `mkt/community/QUEUE.md`) |
 | Thao tác trên tài khoản/app không thuộc công ty (team Apple khác, app ngoài PORTFOLIO, `server-live` của khách) | TAY |
 
-Mục TAY không chặn: luôn có dòng `Trong lúc chờ: <phương án dự phòng CEO đã cho chạy>`; không có dự phòng thì ghi rõ "việc X đứng yên, việc khác vẫn chạy". Anh làm xong thì `done` → CEO mở lại việc để nâng lên phương án tốt hơn.
+Mục TAY không chặn: luôn có dòng `Trong lúc chờ: <phương án dự phòng CEO đã cho chạy>`; không có dự phòng thì ghi rõ "việc X đứng yên, việc khác vẫn chạy". Anh làm xong thì `done` → CEO mở lại việc để nâng lên phương án tốt hơn. Anh **không bắt buộc** phải `done`: CEO tự kiểm theo mục dưới.
+
+## Việc tay tự kiểm (không chờ anh gõ `done`)
+
+Anh hay làm xong việc tay (tạo tài khoản, đăng nhập trong profile Chrome công ty, tạo kênh, upload file) mà không báo. Chờ `done` thì team đứng ở phương án dự phòng mãi, Trụ sở vẫn báo "chưa nối". Nên:
+
+- Mỗi dòng việc tay có kết quả nhìn thấy được ghi kèm `· mở khoá: <việc> [<mã>]` (FORMATS.md) — đúng việc CEO sẽ chạy khi anh `done`: `<app>.ops pfm.channels` (kênh đã có → nối Post for Me), `$SH restart <app>.mkt` (tài khoản blog/kênh không có API: marketing tự kiểm qua Chrome rồi đăng), `<app>.ops <mã>`, `<app>.infra`, `<app>.release`… Việc đó luôn **kiểm "đã có" trước khi làm**, nên chạy thử khi anh chưa làm cũng vô hại: nó trả lại `vướng TAY` như cũ.
+- Mỗi lượt, với mục H `[MỞ]`: dòng chưa ✓ có `mở khoá:`, đã ghi ≥ 2 giờ và lần `thử lại` gần nhất ≥ 6 giờ trước (chưa có thì coi như chưa thử) → mở đúng việc mở khoá (việc đang chạy thì `msg <việc> inject "Kiểm lại: anh có thể đã làm <việc tay>; thấy có thì làm tiếp"`), sửa đuôi dòng thành `· thử lại <MM-DD HH:MM>`. Tối đa 3 việc thử lại mỗi lượt, ưu tiên dòng cũ nhất; Chrome dùng chung một profile nên các việc thử lại dùng Chrome chạy lần lượt, không song song.
+- Việc mở khoá thoát mà thấy đã xong (ops: mã đó `xong`/`đã có`; mkt: kênh trong `mkt/CHANNELS.md` chuyển `đã nối`/`đăng qua Chrome`; infra/release: không còn `vướng TAY` cùng lý do) → đổi dòng thành `- ✓ <MM-DD HH:MM> tự thấy xong — <dòng cũ>`, chạy tiếp như anh vừa `done` dòng đó (vd `pfm.channels` xong → `restart <app>.mkt`), một dòng DECISIONS (`Ai` = `điều phối`, lý do `việc tay tự kiểm`). Mọi dòng ✓ → mục thành `[XONG <ngày>: tự kiểm — anh đã làm xong]`. Còn `vướng TAY` → để nguyên, không thêm dòng mới, không `notify` lại.
+- Dòng không có kết quả nhìn thấy được (người thật đăng vào nhóm người khác, người soát nội dung chưa bấm xuất bản mà không có API đếm) không có `mở khoá:` → chỉ đóng khi anh `done`.
+- `done <mã> "<ghi chú>"` nêu số dòng (`"mục 2, 3"`) → chỉ đánh ✓ các dòng đó và chạy việc mở khoá của chúng; mục giữ `[MỞ]` tới khi hết dòng.
 
 ## Sổ chi (Finance)
 
