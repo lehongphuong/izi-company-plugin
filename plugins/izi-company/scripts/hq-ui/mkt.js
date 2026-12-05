@@ -182,7 +182,7 @@
         job ? h('a', { class: 'chip ok', href: jobHref(job.name) }, h('span', { class: 'dot blink', style: '--dot:var(--green)' }), job.name + ' đang chạy') : null),
       h('div', { class: 'mk-meta' },
         h('span', { class: 'chip', title: s.phase_raw || '', text: 'Giai đoạn: ' + (s.phase || '?') }),
-        h('span', { class: 'chip', text: 'Thị trường: ' + (s.market || '?') }),
+        h('span', { class: 'chip', text: 'Thị trường: ' + (s.market || '?') + (s.country ? ' · nước ' + s.country + (s.lang ? ' (' + s.lang + ')' : '') : '') }),
         h('span', { class: 'chip', text: 'Duyệt: ' + (s.review_mode || '?') }),
         s.week || s.trip ? h('span', { class: 'chip', text: 'Tuần ' + (s.week || '?') + (s.trip ? ' · ' + s.trip : '') }) : null,
         s.launch_date ? h('span', { class: 'chip', text: 'Ra mắt: ' + s.launch_date }) : null,

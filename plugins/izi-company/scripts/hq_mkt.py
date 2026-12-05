@@ -186,7 +186,8 @@ def read_state(m):
     app = kv.get("APP")
     return {
         "status": first("STATUS"), "phase": (first("GIAI ĐOẠN") or "").lower() or None, "phase_raw": kv.get("GIAI ĐOẠN") or None,
-        "market": (first("THỊ TRƯỜNG") or "").lower() or None, "review_mode": (first("REVIEW_MODE") or "").lower() or None,
+        "market": (first("THỊ TRƯỜNG") or "").lower() or None, "country": (first("NƯỚC") or "").lower() or None,
+        "lang": (first("NGÔN NGỮ") or "").lower() or None, "review_mode": (first("REVIEW_MODE") or "").lower() or None,
         "week": first("TUẦN"), "trip": first("CHUYẾN"), "wait": kv.get("Chờ") or None,
         "launch_date": kv.get("NGÀY RA MẮT") or None, "budget": kv.get("NGÂN SÁCH") or None,
         "reason": kv.get("Lý do") or None, "todo": kv.get("Cần làm") or None,
@@ -363,6 +364,31 @@ def pfm_connected(m):
             and str(a.get("status") or "connected").lower() == "connected" and a.get("platform")}
 
 
+def _drop_tables(body):
+    """Dòng của body, bỏ bảng markdown đầu tiên và các bảng cùng hàng tiêu đề với nó (đã đưa vào rows);
+    bảng khác cột (vd bảng con dưới ### W2…) giữ nguyên để md hiện đúng."""
+    out, block, first = [], [], [None]
+
+    def key(ln):
+        return [c.strip() for c in ln.strip().strip("|").split("|")]
+
+    def flush():
+        if block:
+            if first[0] is None:
+                first[0] = key(block[0])
+            elif key(block[0]) != first[0]:
+                out.extend(block)
+            block.clear()
+    for ln in body.splitlines():
+        if ln.lstrip().startswith("|"):
+            block.append(ln)
+        else:
+            flush()
+            out.append(ln)
+    flush()
+    return out
+
+
 def read_calendar(hq, m):
     path = os.path.join(m, "CALENDAR.md")
     text = _read(path)
@@ -381,11 +407,15 @@ def read_calendar(hq, m):
     for title, body in _sections(text):
         tl = (title or "").lower()
         if tl.startswith("tuần") or tl.startswith("week"):
+            # Bảng đầu của mục là bảng chính (hàng → rows); bảng khác cột (vd bảng con dưới ### W2…) giữ nguyên trong md,
+            # không gộp vào rows — gộp thì cột lệch, Trụ sở hiện hàng loạt dòng "– – –"
+            same = [t for t in tables if t.get("title") == title]
+            head = same[0]["header"] if same else None
             rows = []
-            for t in tables:
-                if t.get("title") == title:
+            for t in same:
+                if t["header"] == head:
                     rows += t["rows"]
-            prose = "\n".join(ln for ln in body.splitlines() if not ln.lstrip().startswith("|")).strip()
+            prose = "\n".join(_drop_tables(body)).strip()
             weeks.append({"title": _clean(title), "rows": rows[:60], "md": prose[:6000]})
         elif tl.startswith("tổng quan") and overview is None:
             for t in tables:
