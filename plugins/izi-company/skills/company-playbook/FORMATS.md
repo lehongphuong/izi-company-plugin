@@ -403,7 +403,7 @@ Việc cấp công ty (không thuộc app) ghi cùng mẫu vào `company/hr/out/
 ```
 # SiteStamp (IDEA-007) — apps/sitestamp
 Một câu: …
-Track: sub · Thị trường: us · Bắt đầu: 2026-12-02 · Phát hành: -
+Track: sub · Thị trường: us · Bắt đầu: 2026-12-02 · Phát hành: - · Ra mắt dự kiến: 2026-12-06
 Dự đoán của scout: <KPI và mốc D14/D30 chép từ MARKETING_BRIEF mục 8>
 
 ## 2026-12-03
@@ -487,7 +487,8 @@ ghi vào STATE của team mình rồi dừng. Không làm việc trong danh sác
 
 ## Trả lời sẵn cho izi-marketing
 - App, người dùng, thị trường, ngân sách: lấy từ handoff/MARKETING_BRIEF.md
-- Giai đoạn: pre · Ngày ra mắt dự kiến: <hôm nay + MVP TỐI ĐA + 1 tuần>
+- Giai đoạn: pre · Ngày ra mắt dự kiến: <hôm nay + 4 ngày> (app build bằng agent xong trong 1–2 ngày: build ~2 ngày + qa ~1 ngày + nộp store; `MVP TỐI ĐA` là trần của phạm vi, không phải lịch. CEO dời lại theo "Ngày ra mắt dự kiến" trong PIPELINE)
+- Lịch đăng: bài/video đầu tiên lên ngay trong ngày mở marketing (không chờ thứ Hai, không chờ tuần sau); tuần 1 tính từ hôm nay
 - Chế độ duyệt: auto · Ngân sách KOC/Ads: <NGÂN SÁCH MARKETING>
 - Thông điệp tuần 1: chọn phương án strategist khuyên
 - Kênh: các tài khoản `connected` trong Post for Me; chưa có kênh nào thì vẫn soạn và duyệt bài, để ở approved
