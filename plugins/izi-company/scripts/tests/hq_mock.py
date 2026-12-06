@@ -105,6 +105,8 @@ class World:
             row["date"] = shift_text_time(row["date"], self.delta)
         for row in state["orders"]:
             row["date"] = shift_text_time(row["date"], self.delta)
+        for row in state.get("ceo", []):
+            row["date"] = shift_text_time(row["date"], self.delta)
         self.state = state
         self.feeds = {}  # job → {"seq": n, "events": [...]}
         self.timers = []  # (khi, hàm) — việc hẹn giờ, chạy lúc đọc state
@@ -272,6 +274,25 @@ class World:
                     self.add_log("anh trả lời %s: %s → điều phối đã xử lý" % (item["id"], ans[:80]))
             self.later(6, finish)
             return res(0, "ĐÃ GHI: %s → %s\n%s" % (iid, ans, out))
+
+        if a == "ceo":
+            text = str(body.get("text", ""))
+            text = re.sub(r"[\x00-\x09\x0b-\x1f\x7f]+", " ", text).strip()
+            if not text or len(text) > 2000:
+                return bad("text rỗng hoặc quá 2000 ký tự")
+            n = 1 + max([int(o["id"][2:]) for o in s["orders"] + s.setdefault("ceo", [])] or [0])
+            o = {"id": "O-%d" % n, "date": time.strftime("%Y-%m-%d %H:%M"), "status": "open", "result": None, "result_date": None, "text": text}
+            s["ceo"].insert(0, o)
+            del s["ceo"][8:]
+            self.add_decision("company", "giao CEO O-%d: %s" % (n, text[:120].replace("|", "/")))
+            krc, kout = self.kick()
+
+            def reply(o=o):
+                o.update(status="done", result_date=time.strftime("%Y-%m-%d"),
+                         result="(mock) đã đọc lời giao, mở việc phù hợp và ghi DECISIONS")
+                self.add_log("CEO xử lý lời giao %s" % o["id"])
+            self.later(8, reply)
+            return res(0, "ĐÃ GIAO CEO O-%d\n%s" % (n, kout), kick_rc=krc)
 
         if a in ("stop", "restart"):
             name = body.get("job", "")

@@ -160,6 +160,24 @@
       "text": "Vòng vn này tránh mọi ngách giáo dục và trường học."
     }
   ],
+  "ceo": [
+    {
+      "id": "O-4",
+      "date": "2026-12-03 08:10",
+      "status": "open",
+      "result": null,
+      "result_date": null,
+      "text": "Sao sitestamp chưa có video nào trên TikTok? Kiểm tra giúp anh rồi cho chạy marketing."
+    },
+    {
+      "id": "O-3",
+      "date": "2026-12-02 21:40",
+      "status": "done",
+      "result": "đã mở lab-vn.scout vòng mới, tránh ngách giáo dục; ghi D-14",
+      "result_date": "2026-12-02",
+      "text": "Tuần này ưu tiên tìm ý tưởng cho thị trường VN."
+    }
+  ],
   "portfolio": [
     {
       "slug": "sitestamp",

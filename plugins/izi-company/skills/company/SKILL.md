@@ -46,6 +46,12 @@ Rồi đọc lời dặn cho lượt sau: `grep -n '^### .*\[MỞ\]' company/ORD
 - việc `<slug>.qa` mà không có việc nặng nào của app đang chạy (lời nhắn dev / đổi ưu tiên bug từ tab Dev) → ghi vào `apps/<slug>/handoff/CHANGE-<hôm nay>.md` như trên, áp ở lượt `/izi-team:team` kế;
 rồi đổi thành `[XONG <ngày>: <đã làm gì>]` và ghi một dòng DECISIONS. Lời dặn nói về hướng của cả công ty (track, ngân sách, cổng) mà không thuộc một việc → làm như một câu trả lời của anh, nếu cần đổi CONFIG thì ghi rõ vào DECISIONS.
 
+**Anh giao thẳng CEO** (mục `[MỞ]` của việc `company`, anh gửi ở ô "Giao việc cho CEO" trên Trụ sở; Trụ sở đã gọi lượt này ngay vì nó, dòng DECISIONS `giao CEO O-<n>` chỉ là sổ ghi — script chưa làm gì): xử lý **trước mọi việc khác của Bước 2–3, ngay trong lượt**, không để sang lượt sau.
+- Việc giao (mở/dừng/ưu tiên việc, đổi hướng, chạy marketing, kiểm tra một app…) → làm như lệnh trực tiếp của anh: mở đúng việc (`$SH run|restart|msg …`), quyết thay team con nếu cần, ghi DECISIONS (`Ai` = `CEO`, nêu `theo O-<n>`). Việc ở "Luôn cần anh" → chạy phần agent làm được trước, phần còn lại một mục H (grep trước, không trùng).
+- Câu hỏi (sao app X chưa…, tới đâu rồi…) → tra `status`, log, PORTFOLIO, handoff rồi trả lời bằng số và nguyên nhân thật; thấy kẹt mà tự gỡ được thì gỡ luôn rồi nói đã gỡ.
+- Lời dặn lâu dài ("tới khi anh bảo…", "từ giờ…") → ghi vào STATE/CONFIG như O-2 cũ rồi vẫn đổi `[XONG]`.
+- Câu trả lời cho anh nằm ngay trong tiêu đề: `### O-<n> [XONG <YYYY-MM-DD HH:MM>: <trả lời>] company — …`, một đoạn ≤ 400 ký tự, xưng em gọi anh, nói **đã làm gì / sẽ xong khi nào / cần anh gì (mã H)**, không chép lại lời giao, không có `]`. Trụ sở hiện đúng đoạn này dưới lời giao. Không làm được → vẫn `[XONG …: không làm được vì <lý do> — <phương án>]`, không để `[MỞ]`.
+
 **Bước 3 — Quyết và mở việc.** Đi từng dòng của `$SH status` theo thứ tự: việc chạy nền → lab → từng app. Với mỗi cái, tra bảng trong PIPELINE.md:
 - việc `RUNNING` chưa quá hạn → để yên; `STALE` hoặc `EXITED` mà chưa xong → xử lý theo mục "Việc chết";
 - team con `NEED_HUMAN` → đọc `Loại` (`status` in kèm `Phương án`, `Khuyên`, `Dự phòng`; thiếu `Loại` thì tự phân loại theo "Luôn cần anh"), tra bảng "Team con hỏi":

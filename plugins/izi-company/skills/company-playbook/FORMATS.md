@@ -8,7 +8,7 @@
     STATE.md                 trạng thái điều phối (chỉ /company ghi)
     PORTFOLIO.md             mỗi app một dòng
     INBOX.md                 việc chờ anh quyết
-    ORDERS.md                lời dặn của anh cho lượt sau (anh gửi từ Trụ sở; điều phối xử lý ở Bước 2)
+    ORDERS.md                lời dặn của anh cho lượt sau + lời anh giao thẳng CEO (việc `company`; anh gửi từ Trụ sở; điều phối xử lý ở Bước 2)
     DECISIONS.md             nhật ký quyết định (của anh và của CEO; quyết định của CEO có mã D-<n>)
     BRAND.md                 nhận diện công ty và bảng kênh mạng xã hội (Brand ghi)
     brand/                   logo, avatar-<nền tảng>.png, cover-<nền tảng>.png; brand/tt-<nước>/ cho bộ kênh thị trường, brand/<slug>/ cho bộ riêng của app; SIGNUP.md hồ sơ đăng ký tài khoản còn thiếu
@@ -167,6 +167,9 @@ Mã: `G1|G4|G5|G6|G7|H` + số tăng dần, không dùng lại. Trạng thái tr
 # Lời dặn của anh cho lượt sau
 
 Anh dặn ở Trụ sở (Nhắn team → Để cho lượt sau). Điều phối đọc mục [MỞ] mỗi lượt.
+
+### O-3 [XONG 2026-12-03 09:12: em đã mở sitestamp.mkt chạy video đầu, hẹn đăng 19:00 hôm nay; kênh TikTok chưa nối nên mở sitestamp.ops pfm.channels] company — 2026-12-03 09:05
+Sao sitestamp chưa có video nào? Kiểm tra rồi cho chạy marketing.
 
 ### O-2 [MỞ] sitestamp.build — 2026-12-03 08:20
 Màn chủ dùng tông xanh lá, bỏ đăng nhập Google.

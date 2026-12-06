@@ -360,6 +360,19 @@ grep -A1 '^### O-1 ' company/ORDERS.md | tail -1 | grep -qx 'lượt sau ưu ti�
 has "msg next: DECISIONS" "$(cat company/DECISIONS.md)" "nhắn demo.review (next): lượt sau ưu tiên ads"
 rm -f company/ORDERS.md; bash "$SH" msg demo.review next "tạo lại" >/dev/null
 has "msg next: tạo ORDERS.md khi chưa có" "$(cat company/ORDERS.md)" "### O-1 [MỞ] demo.review"
+# --- ceo: anh giao thẳng CEO (ô "Giao việc cho CEO" ở Trụ sở) ---
+out=$(bash "$SH" ceo "" 2>&1); rc=$?; [ $rc = 1 ] && ok || no "ceo rỗng trả 1 (đang $rc)"
+out=$(bash "$SH" ceo "$(python3 -c 'print("x"*2001)')" 2>&1); rc=$?; [ $rc = 1 ] && ok || no "ceo dài quá 2000 trả 1"
+out=$(bash "$SH" ceo "$(printf 'tuần này dồn sức cho store | tạm dừng scout\n# không phải mục')"); rc=$?
+[ $rc = 0 ] && ok || no "ceo trả 0 (đang $rc: $out)"
+has "ceo: in mã" "$out" "ĐÃ GIAO CEO O-2"
+grep -E '^### ' company/ORDERS.md | head -1 | grep -qE "^### O-2 \[MỞ\] company — $(date +%Y)-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$" && ok || no "ceo: mục O-2 company đứng trên"
+grep -A2 '^### O-2 ' company/ORDERS.md | sed -n 3p | grep -qx ' # không phải mục' && ok || no "ceo: dòng # trong lời giao bị lùi vào"
+has "ceo: DECISIONS" "$(cat company/DECISIONS.md)" "| anh | company | giao CEO O-2: tuần này dồn sức cho store / tạm dừng scout # không phải mục | qua Trụ sở |"
+[ -s "$JJ/.tick-pending" ] && no "ceo: không có lượt thì không ghi .tick-pending" || ok
+mkdir -p "$JJ/.tick.lock"; bash "$SH" ceo "gửi lúc đang có lượt" >/dev/null; rmdir "$JJ/.tick.lock"
+[ "$(cat "$JJ/.tick-pending" 2>/dev/null)" = "company(O-3)" ] && ok || no "ceo lúc đang có lượt: ghi .tick-pending để gọi thêm lượt"
+rm -f "$JJ/.tick-pending"
 
 # --- office ---
 printf '#!/bin/bash\n[ "$1" = start ] || exit 9\necho "🏢 http://localhost:7777/office/"\necho "cwd=$PWD no_open=${OFFICE_NO_OPEN:-}" > "%s/office.ran"\n' "$T" > "$T/bin/office.sh"

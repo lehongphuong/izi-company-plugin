@@ -259,6 +259,7 @@ Trang Trụ sở (`company.sh hq start`, `http://127.0.0.1:7710/`) gọi đúng 
 | Nhắn team · chèn vào phiên | `msg <việc> inject "…"` | hook `boss-msg.sh` đưa lời nhắn vào phiên đang chạy; `.jobs/<việc>.msgs.done` ghi lúc giao |
 | Nhắn team · dừng rồi chạy tiếp | `msg <việc> resume "…"` | việc được mở lại bằng `claude --resume <sid>` kèm lời nhắn |
 | Nhắn team · để cho lượt sau | `msg <việc> next "…"` | mục `[MỞ]` trong `company/ORDERS.md` (Bước 2 của skill xử lý) |
+| Giao việc cho CEO (trang chủ) | `ceo "…"` rồi `kick` | mục `### O-<n> [MỞ] company` trong `company/ORDERS.md`; CEO làm ngay trong lượt, trả lời bằng `[XONG <ngày giờ>: <trả lời>]` (Trụ sở hiện dưới ô) |
 | Ý tưởng · Chạy tìm ý tưởng (track sub/ads/vn, nhanh, auto, ngách) | `scout <track|lab> [quick] [auto] -- "<ngách>"` | việc `<lab>.scout`; dòng DECISIONS |
 | Ý tưởng · Duyệt thẻ | `idea approve <lab>:IDEA-xxx` | có G1 mở nhắc thẻ → `→ Trả lời:` + lượt CEO; không → IDEAS `approved`, việc `<lab>.spec` (= G1 đã duyệt) |
 | Ý tưởng · Gác lại / Loại / Hồi sinh | `idea park|kill|revive <ref> -- "<lý do>"` | ô Trạng thái của IDEAS + Nhật ký thẻ; loại cả ngách → `LOẠI THÊM`; hồi sinh → mục ORDERS cho `<lab>.scout` |

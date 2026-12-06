@@ -36,6 +36,56 @@ async function sendAnswer(id, answer) {
 }
 
 /* =====================================================================
+   GIAO VIỆC CHO CEO — mục ORDERS của việc `company` (company.sh ceo); gửi xong Trụ sở gọi lượt điều phối ngay,
+   CEO làm ở Bước 2 rồi ghi `[XONG <ngày>: <trả lời>]` → hiện ngay dưới lời giao.
+   ===================================================================== */
+const CEO_ST = { open: ['Đang chờ CEO đọc ở lượt điều phối…', 'wait'], done: ['CEO', 'ok'], void: ['Hết hiệu lực', 'void'] };
+function ceoBox() {
+  const s = section('Giao việc cho CEO', 'gửi là CEO chạy lượt ngay · trả lời hiện ở dưới');
+  s.el.id = 'giao-ceo';
+  const ta = h('textarea', { class: 'textarea', id: 'ceo-text', rows: '3', maxlength: '2000', 'data-fk': 'ceo',
+    placeholder: 'Ví dụ: tuần này dồn sức đưa vao-ca lên store, tạm dừng scout · hoặc hỏi: sao geomsu-jlpt chưa có video nào?',
+    value: S.ui.drafts.ceo || '', oninput: (e) => { S.ui.drafts.ceo = e.target.value; },
+    onkeydown: (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } } });
+  const btnBox = h('div', { class: 'ceo-act' });
+  const list = h('div', { class: 'msgs' });
+  add(s.el, [h('div', { class: 'panel ceo' },
+    h('label', { for: 'ceo-text', class: 'lbl', text: 'Việc giao, câu hỏi hoặc định hướng cho cả công ty (tối đa 2000 ký tự · ⌘↵ để gửi)' }),
+    ta, btnBox, list)]);
+  async function send() {
+    const text = (ta.value || '').trim();
+    if (!text) { toast(false, 'Chưa có nội dung', 'Viết việc giao cho CEO vào ô trước khi gửi.'); ta.focus(); return; }
+    if (S.busy.has('ceo')) return;
+    const r = await act({ action: 'ceo', text }, { key: 'ceo', toast: false });
+    if (r.ok) {
+      ta.value = ''; S.ui.drafts.ceo = '';
+      localLog('Anh giao CEO: ' + cut(text, 80));
+      const k = r.kick_rc;
+      if (k === 0) toast(true, 'Đã giao CEO', 'Lượt điều phối đang chạy — CEO trả lời ngay dưới ô này.');
+      else if (k === 5) toast('warn', 'Đã ghi, nhưng công ty đang tạm dừng', 'Bấm Chạy tiếp thì CEO mới đọc.');
+      else toast('warn', 'Đã ghi lời giao', 'CEO đang có lượt khác — lời giao được đọc ngay ở lượt kế.');
+    } else toast(false, 'Không gửi được', r.output || r.error || '');
+  }
+  function update(st) {
+    patch(btnBox, S.busy.has('ceo'), (b) => busyBtn('Gửi CEO', 'ceo', { class: 'btn lg primary', onclick: send }));
+    const os = st.ceo || [];
+    patch(list, os, (os) => {
+      if (!os.length) return h('p', { class: 'empty', text: 'Chưa giao gì cho CEO.' });
+      return os.map((o) => {
+        const [lbl, cls] = CEO_ST[o.status] || CEO_ST.open;
+        return h('div', { class: 'msg' },
+          h('span', { class: 'lbl', text: o.id + ' · anh giao ' + (o.date || '') }),
+          h('span', { class: 'x', text: o.text || '(trống)' }),
+          o.status === 'open' ? h('span', { class: 'st wait', text: lbl })
+            : h('div', { class: 'ceo-rep ' + cls }, h('span', { class: 'who', text: lbl + (o.result_date ? ' · ' + o.result_date : '') }),
+              h('span', { class: 'x', text: o.result || (o.status === 'done' ? 'đã xong' : '') })));
+      });
+    });
+  }
+  return { el: s.el, update };
+}
+
+/* =====================================================================
    MÀN TRỤ SỞ (#/)
    ===================================================================== */
 function HomeView() {
@@ -47,6 +97,7 @@ function HomeView() {
   const inboxGrid = h('div', { class: 'grid-inbox' });
   const inboxEmpty = h('p', { class: 'empty', text: 'Không có việc nào chờ anh.' });
   add(inbox.el, [inboxGrid, inboxEmpty]);
+  const ceo = ceoBox();
   const flow = panel('Dòng chảy', 'mỗi app nằm ở cột giai đoạn của nó · đọc từ PORTFOLIO.md');
   const flowBox = h('div', { class: 'flow-scroll', tabindex: '0', role: 'region', 'aria-label': 'Bảng dòng chảy (cuộn ngang được)' });
   flow.el.append(flowBox);
@@ -64,7 +115,7 @@ function HomeView() {
   const el = h('div', null, top,
     h('div', { class: 'wrap' }, bands, tiles,
       h('div', { class: 'cols' },
-        h('main', { class: 'main', id: 'main' }, inbox.el, flow.el, run.el, extraBox),
+        h('main', { class: 'main', id: 'main' }, inbox.el, ceo.el, flow.el, run.el, extraBox),
         h('aside', { class: 'side', 'aria-label': 'Nhật ký và báo cáo' }, logP.el, doneP.el, staffP.el, ordP.el, repP.el))));
 
   /* 4 sự kiện mới nhất cho từng thẻ việc */
@@ -95,6 +146,7 @@ function HomeView() {
     const items = (st.inbox || []).map((it) => ({ it, ui: Object.assign({}, uiI(it.id)), busy: S.busy.has('answer:' + it.id) }));
     keyed(inboxGrid, items, (x) => x.it.id, renderInboxCard);
     inboxEmpty.hidden = items.length > 0;
+    ceo.update(st);
     patch(flowBox, flowVM(st), renderFlow);
     const jobs = shownJobs(st).map((j) => jobVM(j, feeds[j.name]));
     keyed(jobsBox, jobs, (x) => x.name, renderJobCard);
@@ -106,7 +158,7 @@ function HomeView() {
     patch(doneBox, done, (d) => d.map((x) => h('div', { class: 'done-i' },
       h('div', { class: 'r1' }, h('a', { href: jobHref(x.name), text: x.name }), h('span', { class: 'lbl', text: x.t })),
       x.last ? h('span', { class: 'r2', text: x.last }) : null)));
-    const ords = st.orders || [];
+    const ords = (st.orders || []).filter((o) => o.job !== 'company');
     ordP.el.hidden = !ords.length;
     patch(ordBox, ords, (os) => os.map((o) => h('div', { class: 'order' },
       h('div', { class: 'r1' }, h('span', { class: 'code', text: o.id }), h('span', { class: 'mono', text: o.job }), h('span', { text: o.date })),
