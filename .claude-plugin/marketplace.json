@@ -12,7 +12,7 @@
       "name": "izi-company",
       "source": "./plugins/izi-company",
       "description": "Điều phối nối izi-scout, izi-team và izi-marketing thành một vòng khép kín: tìm ý tưởng → build → test–fix → nộp store → marketing → đo → học, chạy theo lịch, báo cáo mỗi ngày theo từng app; bộ phận Nhân sự tự tuyển agent mới khi thiếu người làm (cổng G7)",
-      "version": "0.6.4",
+      "version": "0.7.0",
       "category": "productivity"
     },
     {

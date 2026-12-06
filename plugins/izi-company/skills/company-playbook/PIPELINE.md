@@ -116,6 +116,10 @@ Lúc: <YYYY-MM-DD HH:MM>                      (giờ ghi NEED_HUMAN)
 | mkt: tín hiệu đỏ (3 tuần số không tăng…) | QUYẾT: phương án không tốn tiền (đổi định dạng, kênh, thông điệp); phương án chi tiền → G5; marketing vẫn tick |
 | mkt: KOC `wants_fee` (khối QUYẾT gom tuần của agent `koc`) | QUYẾT: tiếp tục chỉ hợp tác bằng tài khoản Pro (không tốn tiền); KOC nào đáng trả phí → G5 kèm số view/khán giả, không tự hứa tiền |
 | mkt: `NEED_CODES` (koc hết mã Pro cho KOC) | iOS/Android: mở `<app>.ops` tạo offer/promo code trên App Store Connect / Play Console; app không bán qua store → `<app>.qa`/dev bật cờ Pro trên backend cho tài khoản KOC; không phải TAY |
+| mkt: duyệt phim tuần 1–2 (Lý do "anh duyệt phim …": dàn WK-01/WK-02, tập thuộc hai dàn đó, dàn mùa mới) | **TAY**, không phải QUYẾT, CEO không duyệt thay: một dòng trong mục H "Việc tay cho <app>" (`Duyệt phim: <IDs> → Trụ sở Marketing · Duyệt hoặc /izi-marketing:mkt approve <IDs>` · `mở khoá: <app>.mkttick`); CEO ghi quyết định `dự phòng a` để mkt chạy tiếp |
+| mkt: duyệt dàn tuần phim WK-nn (từ WK-03) | QUYẾT: chọn `a` khi `reviews/WK-nn.md` ≥80 và không tập nào <70; không thì `b` |
+| mkt: `BUDGET_OVER` — ảnh phim vượt `IMG_BUDGET_MONTH` | G5 (nâng trần tháng, ghi số tiền); chạy dự phòng `b` (dựng bằng kho, không hình mới) |
+| mkt: số dư Gemini/AI Studio thấp, cần nạp | G5 (anh nạp) |
 | mkt: chọn giọng thương hiệu (`mkt/evidence/voice-test/index.html`) | QUYẾT: engine/giọng đầu tiên không phải edge-tts mà mkt-setup khuyên; anh đổi được bất cứ lúc nào |
 | mkt: tách tài khoản riêng cho app (đạt điều kiện tách trong CHANNELS.md của izi-marketing) | TAY chỉ khi phải đăng ký danh tính mới; kênh con dưới tài khoản đã đăng nhập → `<app>.brand` tự tạo; trong lúc chờ đăng tiếp tài khoản chung `tt:vn` |
 | team: còn bug ngoài mức fix | theo `MỨC FIX` trong CONFIG, không hỏi |
@@ -177,7 +181,9 @@ Cho Platform Ops, Infra, Brand, nhân viên `izi-staff` (trong phạm vi mục "
 - **Cloudflare** (có `CLOUDFLARE_API_TOKEN`): DNS record trong zone của `DEPLOY_DOMAIN`; Pages project + `wrangler pages deploy`; proxy/SSL cho subdomain của app; Email Routing cho **tên miền con** `SOCIAL_EMAIL_DOMAIN` (mặc định `social.<DEPLOY_DOMAIN>`: bật, thêm hộp thư công ty làm địa chỉ nhận, quy tắc chuyển tiếp từng địa chỉ đăng ký tài khoản MXH — Brand mục 4a), **không bao giờ** bật Email Routing hay sửa MX/SPF của tên miền gốc. Không đổi nameserver, không xoá record không do công ty tạo (record của công ty có comment `izi-company:<slug>`).
 - **Server** (có `SERVER_SSH_HOST`): backend của app công ty dưới `/srv/izi/<slug>/` (docker compose hoặc pm2), reverse proxy theo subdomain `<slug>-api.<DEPLOY_DOMAIN>`; không đụng dịch vụ khác trên máy. Chỉ khi server chưa có: được dựng một reverse proxy chung dưới `/srv/izi/_proxy/` và cài PostgreSQL (đã có thì dùng cái đang có, chỉ tạo DB + user mới cho app); chấp nhận điều khoản ACME của Let's Encrypt (`certbot --agree-tos`) là được phép.
 - **Thiếu `SUPPORT_EMAIL`** → dùng `COMPANY_GMAIL`, không ghi vướng TAY.
-- **Khoá API miễn phí cho marketing** (`/izi-marketing:mkt-setup`, không cần anh): `GEMINI_API_KEY` (aistudio.google.com/apikey, tài khoản Google công ty), `PEXELS_API_KEY`, `PIXABAY_API_KEY`, `FPT_TTS_API_KEY` — tạo khoá ở gói free, lưu `secret-set`, ghi OPS_LOG. **Không bật billing, không nhập thẻ**: trang đòi thẻ/billing → bỏ khoá đó (pipeline tự lùi engine khác), là G5 nếu muốn dùng.
+- **Chi Gemini cho phim** (izi-marketing chế độ series, `SERIES: init` (casting + kho đầu lúc bootstrap) hoặc `on`): ảnh Batch/thường + TTS dưới `IMG_BUDGET_MONTH` của app (`mkt/STATE.md`) là tự làm; mỗi lần gọi ghi `mkt/series/COST.md`; không G5, không LEDGER. Vượt trần → G5. Nạp tiền vào AI Studio hay bật billing mới → G5 (anh làm).
+- **Từ tuần phim 3**: CEO duyệt dàn tuần (QUYẾT ở bảng "Team con hỏi"), tập có reviewer ≥80 thì tự đăng; anh xem báo cáo ngày và `reject F-xxx` qua Trụ sở bất cứ lúc nào. Tuần phim 1–2 và mùa mới vẫn là anh duyệt (TAY).
+- **Khoá API miễn phí cho marketing** (`/izi-marketing:mkt-setup`, không cần anh): `GEMINI_API_KEY` (aistudio.google.com/apikey, tài khoản Google công ty), `PEXELS_API_KEY`, `PIXABAY_API_KEY`, `FPT_TTS_API_KEY` — tạo khoá ở gói free, lưu `secret-set`, ghi OPS_LOG. **Không bật billing, không nhập thẻ**: trang đòi thẻ/billing → bỏ khoá đó (pipeline tự lùi engine khác), là G5 nếu muốn dùng. `GEMINI_API_KEY` dùng chung cho ảnh phim; ảnh cần tài khoản đã nạp tiền (khoá free không sinh ảnh phim).
 - **KOC đổi tài khoản Pro** (agent `koc` của izi-marketing): DM nano KOC bằng tài khoản MXH của công ty/app trong profile, tặng Pro lấy một video có nhãn quảng cáo — không tốn tiền nên không phải G5; giới hạn liên hệ và luật an toàn trong agent `koc`. Mọi khoản phí cho KOC → G5.
 - **MXH của công ty**: mọi tài khoản đăng nhập trong profile Chrome của công ty là của công ty (anh đã giao), dù tên đang là gì: đổi tên hiển thị, handle (kể cả kênh đã có bài), avatar, ảnh bìa, bio, link, category cho khớp `company/BRAND.md`; đổi tên Page Facebook thì gửi yêu cầu duyệt. Kênh thiếu → tạo kênh con dưới tài khoản đang đăng nhập (Page, kênh YouTube, hồ sơ Threads); nền tảng chưa có tài khoản → bỏ kênh đó. Không hỏi anh "có đổi không" hay "tạo kênh mới".
 
@@ -198,10 +204,15 @@ Chỉ những việc dưới đây tới anh; mọi thứ khác CEO quyết.
 | Đăng ký **danh tính đăng nhập mới** trên nền tảng chưa có tài khoản nào trong profile (tài khoản developer, Cloudflare/server; MXH thì brand bỏ kênh đó thay vì hỏi). Kênh con dưới tài khoản đã đăng nhập (Page, kênh YouTube, hồ sơ Threads) không phải TAY — brand tự tạo | TAY |
 | Cấp thông tin hạ tầng chưa có: server SSH, tên miền đã có, Cloudflare token | TAY |
 | Người thật phải đứng tên hoặc chịu trách nhiệm pháp lý (người kiểm khi app hứa 'có người kiểm', luật sư ký, kế toán ký) — phần việc agent làm được thì HR tuyển agent làm trước, mục TAY chỉ còn phần người phải làm, ghi ước lượng giờ | TAY |
+| Duyệt phim của series tuần phim 1–2 (dàn WK-01, WK-02 và các tập thuộc hai dàn đó) và dàn mùa mới (SEASON-<s>) — anh dặn 2026-12-06 | TAY (mục H "Việc tay cho <app>") |
 | Đăng vào nhóm/diễn đàn của người khác | TAY (community chỉ soạn vào `mkt/community/QUEUE.md`) |
 | Thao tác trên tài khoản/app không thuộc công ty (team Apple khác, app ngoài PORTFOLIO, `server-live` của khách) | TAY |
 
 Mục TAY không chặn: luôn có dòng `Trong lúc chờ: <phương án dự phòng CEO đã cho chạy>`; không có dự phòng thì ghi rõ "việc X đứng yên, việc khác vẫn chạy". Anh làm xong thì `done` → CEO mở lại việc để nâng lên phương án tốt hơn. Anh **không bắt buộc** phải `done`: CEO tự kiểm theo mục dưới.
+
+## Series phim trong báo cáo ngày
+
+App có `SERIES: on` thì ô Marketing của báo cáo ngày ghi nguyên dòng `SERIES_STATUS:` trong `mkt/STATE.md`. Có tập/dàn chờ anh duyệt (tuần phim 1–2, mùa mới) thì nhắc trong **Việc tay của anh**, kèm lệnh `/izi-marketing:mkt approve <IDs>`.
 
 ## Việc tay tự kiểm (không chờ anh gõ `done`)
 
