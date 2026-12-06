@@ -89,6 +89,7 @@ BUNDLE_PREFIX: io.izisoft
 GITHUB_OWNER: lehongphuong
 REPO_APP: private                  (private | không tạo repo từ xa)
 DEPLOY_DOMAIN: (trống)             (tên miền công ty đã có, vd izisoft.app; khoá Cloudflare/SSH nằm trong file bí mật)
+SOCIAL_EMAIL_DOMAIN: (trống)       (tên miền con nhận email đăng ký tài khoản MXH qua Cloudflare Email Routing; trống = social.<DEPLOY_DOMAIN>; không bao giờ là tên miền gốc)
 PLAY_DEVELOPER_ACCOUNT: (trống)    (tên tài khoản nhà phát triển trên Play Console dùng cho app của công ty)
 HẠ TẦNG: (trống)                   (tóm tắt setup tự ghi: "server có · cloudflare có" / "chưa có server → trang tĩnh miễn phí, backend chờ anh")
 STAFF_REPO_URL: https://github.com/lehongphuong/izi-company-plugin.git  (repo chứa plugins/izi-staff; HR push vào đây)
@@ -306,13 +307,13 @@ Tên kênh: IZI Software Korea · Ngôn ngữ: ko · Bio: <≤150 ký tự tiế
 | sitestamp | us | sitestamp | 2026-12-03 |
 | hanjaflash | kr | tt:kr | 2026-12-03 |
 ```
-`Phạm vi` = **bộ kênh**: `chung` · `tt:<nước>` · slug app. `Trạng thái`: `khớp` · `đã sửa` · `lệch (<ô>)` · `đề xuất handle <@mới>` · `chưa kiểm` · `chưa rõ` · `thiếu (TAY)` · `bỏ` (không áp dụng). Handle đề xuất nằm ngay trong ô Trạng thái, không có mục riêng; báo cáo ngày nhắc các dòng này. Kênh `thiếu (TAY)` có hồ sơ đăng ký `company/brand/<thư mục bộ>/SIGNUP.md`, gom vào một mục H "tạo tài khoản cho bộ <bộ>"; trong lúc chờ marketing đăng các kênh đã có của bộ, không đăng sang bộ khác. Ba cột cuối thêm từ 0.5.0, nằm **sau** `Kiểm lần cuối` để script đọc cột Trạng thái như cũ; bảng cũ thiếu ba cột thì Brand thêm khi soát lại (dòng `chung`: nước theo `THỊ TRƯỜNG` của CONFIG). `Post for Me` = id tài khoản `connected` (Ops `pfm.channels` ghi), `—` khi chưa nối.
+`Phạm vi` = **bộ kênh**: `chung` · `tt:<nước>` · slug app. `Trạng thái`: `khớp` · `đã sửa` · `lệch (<ô>)` · `đề xuất handle <@mới>` · `chưa kiểm` · `chưa rõ` · `thiếu (TAY)` · `bỏ` (không áp dụng). Handle đề xuất nằm ngay trong ô Trạng thái, không có mục riêng; báo cáo ngày nhắc các dòng này. Kênh `thiếu (TAY)` có hồ sơ đăng ký `company/brand/<thư mục bộ>/SIGNUP.md` (email `<nền tảng>.<mã bộ>@social.<DEPLOY_DOMAIN>` chuyển về hộp thư công ty qua Cloudflare Email Routing — không tạo Gmail mới; khối "Nhịp tạo" ≤2 tài khoản/ngày/nền tảng + 3 ngày hâm nóng; agents/brand.md mục 4a), gom vào một mục H "tạo tài khoản cho bộ <bộ>"; trong lúc chờ marketing đăng các kênh đã có của bộ, không đăng sang bộ khác. Ba cột cuối thêm từ 0.5.0, nằm **sau** `Kiểm lần cuối` để script đọc cột Trạng thái như cũ; bảng cũ thiếu ba cột thì Brand thêm khi soát lại (dòng `chung`: nước theo `THỊ TRƯỜNG` của CONFIG). `Post for Me` = id tài khoản `connected` (Ops `pfm.channels` ghi), `—` khi chưa nối.
 
 ### Bộ kênh theo thị trường
 Thuật toán TikTok/Reels/Shorts/Facebook phân phối theo người đang theo dõi và tương tác với kênh: một kênh đăng lẫn nhiều nước/ngôn ngữ thì bài của nước nào cũng bị đẩy cho sai người, tương tác thấp, cả kênh tụt. Vì vậy **mỗi tài khoản thuộc đúng một bộ kênh, mỗi bộ một nước (một ngôn ngữ)**, và app chỉ đăng lên bộ của mình.
 - `chung` — kênh công ty, nước theo `THỊ TRƯỜNG` của CONFIG: `vn` → `vn`; `global` → `us`; `both` → `vn,us` (bài VN và EN tách theo kênh như CHANNELS.md của izi-marketing).
 - `tt:<nước>` — bộ thị trường, tên `<TÊN> <Tên nước tiếng Anh>`, **mọi app cùng nước dùng chung** (mỗi nước tạo tài khoản một lần). Mặc định cho app ở nước khác kênh chung khi `BRAND_MODE: chung+riêng`.
-- `<slug>` — bộ riêng `<Tên app> by <TÊN>`: khi `BRAND_MODE: riêng`, hoặc `company/apps/<slug>.md` có dòng `Kênh riêng: có` (app cược lớn, ngách khác hẳn các app cùng nước), hoặc app đã có bộ riêng từ trước (giữ).
+- `<slug>` — bộ riêng `<Tên app> by <TÊN>`: khi `BRAND_MODE: riêng`, hoặc `company/apps/<slug>.md` có dòng `Kênh riêng: có`, hoặc app đã có bộ riêng từ trước (giữ). `Kênh riêng: có` chỉ đặt khi app **đã chứng minh được** (CEO đặt ở G6 `MỞ RỘNG` ngày 30, hoặc anh tự ghi) — không đặt lúc setup: mỗi bộ riêng là thêm tài khoản TikTok/Instagram/X phải đăng ký tay, tài khoản mới trống dễ bị nền tảng nghi, và chia nhỏ người theo dõi. 10 app ở 3 nước = 3 bộ `tt:<nước>`, không phải 10 bộ.
 - `BRAND_MODE: chung` — mọi app dùng `chung` (chấp nhận đăng lẫn nước).
 - Nước của app: dòng `Thị trường:` của `company/apps/<slug>.md` (mã nước đầu tiên; `global` → `us`). Ngôn ngữ và múi giờ mặc định theo nước:
 

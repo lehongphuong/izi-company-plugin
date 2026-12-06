@@ -135,6 +135,7 @@ CỔNG: G1, G5                       (G5 luôn bật; G6 chỉ hỏi khi dừng 
 CEO: tự quyết                       (tự quyết | hỏi anh — "hỏi anh" = hành vi cũ: mọi QUYẾT thành mục H)
 BRAND_MODE: chung+riêng            (chung+riêng | chung | riêng)
 DEPLOY_DOMAIN: (trống)             (tên miền công ty đã có, vd izisoft.app; khoá Cloudflare/SSH nằm trong file bí mật)
+SOCIAL_EMAIL_DOMAIN: (trống)       (tên miền con nhận email đăng ký tài khoản MXH qua Cloudflare Email Routing; trống = social.<DEPLOY_DOMAIN>; không bao giờ là tên miền gốc)
 PLAY_DEVELOPER_ACCOUNT: (trống)    (tên tài khoản nhà phát triển trên Play Console dùng cho app của công ty)
 HẠ TẦNG: (trống)                   (tóm tắt setup tự ghi: "server có · cloudflare có" / "chưa có server → trang tĩnh miễn phí, backend chờ anh")
 ```

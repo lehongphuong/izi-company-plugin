@@ -93,7 +93,7 @@ Không hỏi lúc setup, không thành việc `H`. Khi app vào `setup`, CEO m�
 
 - **Platform Ops** (qua Chrome profile của công ty hoặc API): Bundle ID, app record App Store Connect, subscription, APNs key (`asc.*`); tạo app Play, App content, service account (`play.*`); API key và nối kênh Post for Me (`pfm.*`); app AdMob (`admob.app`); project RevenueCat (`rc.project`).
 - **Infra**: trang tĩnh chính sách/điều khoản/hỗ trợ (miễn phí), backend lên server của công ty nếu có, DNS qua Cloudflare.
-- **Brand**: bộ kênh của app theo `BRAND_MODE` — dùng bộ có sẵn của nước đó, hoặc dựng bộ mới (tên, avatar, bio đúng ngôn ngữ, link; tự tạo Page Facebook, kênh YouTube, Threads); nền tảng phải đăng ký tài khoản mới (TikTok, Instagram, X) thì soạn sẵn `SIGNUP.md` (email bí danh, mật khẩu đã lưu file bí mật, handle còn trống, bio, avatar) để anh chỉ bấm đăng ký và nhập mã.
+- **Brand**: bộ kênh của app theo `BRAND_MODE` — dùng bộ có sẵn của nước đó, hoặc dựng bộ mới (tên, avatar, bio đúng ngôn ngữ, link; tự tạo Page Facebook, kênh YouTube, Threads); nền tảng phải đăng ký tài khoản mới (TikTok, Instagram, X) thì soạn sẵn `SIGNUP.md` (email `<nền tảng>.<bộ>@social.<DEPLOY_DOMAIN>` do Brand tự bật Cloudflare Email Routing cho tên miền con — không tạo Gmail mới, không đụng mail của tên miền gốc; dự phòng bí danh Gmail; mật khẩu đã lưu file bí mật, handle còn trống, bio, avatar) để anh chỉ bấm đăng ký và nhập mã.
 - **Nhóm dùng thử** (Zalo/FB/Discord): marketing tạo bằng tài khoản công ty đã đăng nhập.
 
 Việc tay còn lại (mục 4 của SPEC; CEO gom thành **một** mục H "Việc tay cho <app>", có dòng `Trong lúc chờ:` và không chặn app):
