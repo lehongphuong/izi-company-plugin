@@ -27,6 +27,7 @@ import mimetypes
 import json
 import os
 import re
+import unicodedata
 import secrets as _secrets
 import shlex
 import subprocess
@@ -1281,6 +1282,46 @@ class HQ:
                 cur["lines"].append(ln)
         return [{"id": o["id"], "job": o["job"], "date": o["date"], "text": "\n".join(o["lines"]).strip()} for o in out]
 
+    def ceo_orders(self, limit=8):
+        """Lời anh giao thẳng CEO (mục ORDERS của việc `company`), mới nhất trước — cả mục đã xong để Trụ sở hiện câu
+        trả lời. Tiêu đề có thể có nhiều nhãn: `### O-2 [HẾT HIỆU LỰC …] [XONG 2026-12-06: …] company — 2026-12-06 00:30`."""
+        out, cur = [], None
+        for ln in read_lines(os.path.join(self.C, "ORDERS.md")):
+            m = re.match(r"^### (O-\d+) ((?:\[[^\]]*\]\s*)+)(.*)$", ln)
+            if m:
+                cur = None
+                rest = m.group(3).strip()
+                job, date = rest, None
+                if " — " in rest:
+                    job, date = [x.strip() for x in rest.rsplit(" — ", 1)]
+                if job != "company":
+                    continue
+                tags = [t.strip() for t in re.findall(r"\[([^\]]*)\]", m.group(2))]
+                status, result, rdate = "open", None, None
+                for t in tags:
+                    if t == "MỞ":
+                        continue
+                    x = re.match(r"^(XONG|HẾT HIỆU LỰC)\s*(\d{4}-\d{2}-\d{2}(?: \d{1,2}:\d{2})?)?\s*(?::\s*(.*))?$",
+                                 unicodedata.normalize("NFC", t))
+                    st = "void" if x and x.group(1) != "XONG" else "done"
+                    if status == "open" or st == "void":   # HẾT HIỆU LỰC thắng XONG
+                        status = st
+                        rdate = x.group(2) if x else None
+                        result = ((x.group(3) if x else t) or "").strip() or None
+                cur = {"id": m.group(1), "date": date, "status": status, "result": result, "result_date": rdate, "lines": []}
+                out.append(cur)
+                continue
+            if re.match(r"^#{1,3} ", ln):
+                cur = None
+                continue
+            if cur is not None:
+                cur["lines"].append(ln)
+        res = []
+        for o in out[:limit]:
+            o["text"] = "\n".join(o.pop("lines")).strip()
+            res.append(o)
+        return res
+
     # ----- PORTFOLIO
     def apps(self):
         out = []
@@ -1675,6 +1716,7 @@ class HQ:
             "hq": {"port": self.port},
             "inbox": inbox, "inbox_done": done,
             "orders": safe(self.orders, []),
+            "ceo": safe(self.ceo_orders, []),
             "portfolio": safe(self.portfolio, []),
             "labs": safe(self.labs_state, []),
             "jobs": safe(lambda: self.jobs(now), []),
@@ -1848,7 +1890,7 @@ def clean_ctrl(s, keep_newline):
     return "".join(ch for ch in s if ch == "\n" or not (ord(ch) < 32 or 127 <= ord(ch) < 160))
 
 
-CORE_ACTIONS = ("pause", "resume", "kick", "answer", "stop", "restart", "msg", "office")
+CORE_ACTIONS = ("pause", "resume", "kick", "answer", "stop", "restart", "msg", "office", "ceo")
 
 
 def validate_action(body, job_ok=None):
@@ -1891,6 +1933,14 @@ def validate_action(body, job_ok=None):
         if not text or len(text) > 2000:
             raise ValueError("text rỗng hoặc dài quá 2000 ký tự")
         return a, ["msg", j, mode, text], "%s %s %s" % (j, mode, text)
+    if a == "ceo":
+        text = body.get("text")
+        if not isinstance(text, str):
+            raise ValueError("thiếu text")
+        text = clean_ctrl(text, True).strip()
+        if not text or len(text) > 2000:
+            raise ValueError("text rỗng hoặc dài quá 2000 ký tự")
+        return a, ["ceo", text], text
     if a == "office":
         s = body.get("slug")
         if not isinstance(s, str) or not SLUG_RE.match(s):
@@ -2237,11 +2287,11 @@ class Handler(BaseHTTPRequestHandler):
             args = [args[0], "anh (từ xa)"]
         rc, out = hq.run_cs(args)
         res = {"rc": rc}
-        if action == "answer" and rc == 0:
+        if action in ("answer", "ceo") and rc == 0:
             krc, kout = hq.run_cs(["kick"])
             out = out.rstrip("\n") + "\n" + kout
             res["kick_rc"] = krc
-            hq.log_action("kick", "sau answer " + args[1], krc, self.remote)
+            hq.log_action("kick", "sau " + action + (" " + args[1] if action == "answer" else ""), krc, self.remote)
         if action == "office":
             m = re.search(r"VĂN PHÒNG:\s*(\S+)", out)
             res["url"] = m.group(1) if m and re.match(r"^https?://", m.group(1)) else None

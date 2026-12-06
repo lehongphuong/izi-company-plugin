@@ -16,6 +16,7 @@
 #   company.sh grant                    xin một lần mọi quyền Automation macOS cho claude (anh ngồi máy bấm Allow)
 #   company.sh restart <việc> [--note "<lời nhắn>"]   mở lại việc (có lời nhắn: chạy tiếp đúng phiên cũ kèm lời nhắn)
 #   company.sh msg <việc> <inject|resume|next> <lời nhắn…>   nhắn team: chèn vào phiên đang chạy / dừng rồi chạy tiếp / để cho lượt sau
+#   company.sh ceo <lời giao…>          giao việc / hỏi CEO (mục ORDERS của việc `company`); Trụ sở gọi kèm kick
 #   company.sh tick [--force]           một lượt theo lịch: có gì đổi mới gọi `/company tick` (--force: gọi luôn)
 #   company.sh kick                     gọi một lượt điều phối ngay (chạy nền)
 #   company.sh pause [ai] | resume [ai] tạm dừng / cho công ty chạy tiếp
@@ -533,6 +534,19 @@ cmd_msg() {
       done_json "$id" "$(date +%s)" next >> "$J/$name.msgs.done"
       echo "ĐÃ GHI LỜI DẶN $n cho lượt sau" ;;
   esac
+}
+
+# ceo LỜI_GIAO — anh giao việc / hỏi thẳng CEO (ô "Giao việc cho CEO" ở Trụ sở): mục `### O-<n> [MỞ] company — …` trong
+# ORDERS.md; điều phối xử lý ở Bước 2 của skill và trả lời bằng `[XONG <ngày>: <câu trả lời>]` (Trụ sở hiện ngay dưới ô).
+cmd_ceo() {
+  local text="$*" n
+  [ -n "$(printf '%s' "$text" | tr -d ' \t\r\n')" ] || die "dùng: ceo <lời giao cho CEO…>"
+  [ "$(nchars "$text")" -le 2000 ] || die "lời giao dài quá 2000 ký tự"
+  n=$(order_add company "$text") || die "không ghi được ORDERS.md"
+  decide anh company "giao CEO $n: $(head_chars 120 "$text")" "qua Trụ sở"
+  # đang có lượt (kick sẽ trả 3): lượt đó xong thì gọi thêm một lượt cho lời giao — lịch chỉ gọi Claude khi trạng thái đổi
+  [ -d "$J/.tick.lock" ] && echo "company($n)" >> "$J/.tick-pending"
+  echo "ĐÃ GIAO CEO $n"
 }
 
 # ---------- hàm dùng chung cho các mảng (cs-*.sh gọi, không định nghĩa lại) — docs/hq/CONTROL-SPEC.md §2.1 ----------
@@ -2278,6 +2292,7 @@ case "$CMD" in
   grant) cmd_grant ;;
   restart) cmd_restart "$@" ;;
   msg) cmd_msg "$@" ;;
+  ceo) cmd_ceo "$@" ;;
   tick) cmd_tick "$@" ;;
   kick) cmd_kick ;;
   pause|resume) cmd_pause_resume "$CMD" "${*:-anh}" ;;

@@ -280,6 +280,13 @@ dialog::backdrop{background:rgba(5,7,10,.65)}
 .msg .st{font-size:12px}
 .msg .st.wait{color:#F5C76A}
 .msg .st.ok{color:#86EFAC}
+.panel.ceo{display:flex;flex-direction:column;gap:10px}
+.ceo-act{display:flex;justify-content:flex-end}
+.ceo-rep{border-left:3px solid #4ADE80;padding:4px 0 4px 10px;display:flex;flex-direction:column;gap:2px}
+.ceo-rep .who{font-size:12px;color:#86EFAC;font-weight:600}
+.ceo-rep.void{border-left-color:#6B7280}
+.ceo-rep.void .who{color:#9CA3AF}
+.ceo-rep .x{font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
 .who{display:flex;gap:10px;align-items:flex-start}
 .who .dot{margin-top:7px;--dot:var(--green)}
 .who .n{font-weight:600;font-size:13px}

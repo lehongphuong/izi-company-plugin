@@ -269,9 +269,17 @@ class HQTest(unittest.TestCase):
         self.assertEqual(s["inbox_done"], [{"id": "H-002", "title": "Hai lab scout xong, không có KEEP", "date": "2026-12-02",
                                             "result": "a — vòng ads mới ở lab-ads (ph,mx), tạm dừng sub"}])
         # orders
-        self.assertEqual(len(s["orders"]), 1)
-        self.assertEqual(s["orders"][0], {"id": "O-2", "job": "demo.build", "date": "2026-12-02 08:20",
+        self.assertEqual([o["id"] for o in s["orders"]], ["O-4", "O-2"])
+        self.assertEqual(s["orders"][1], {"id": "O-2", "job": "demo.build", "date": "2026-12-02 08:20",
                                           "text": "Ưu tiên bug thanh toán trước.\nRồi mới tới giao diện."})
+        # lời giao CEO (việc `company`): cả mục đã xong, kèm câu trả lời; HẾT HIỆU LỰC thắng XONG
+        self.assertEqual(s["ceo"], [
+            {"id": "O-4", "date": "2026-12-02 09:30", "status": "open", "result": None, "result_date": None,
+             "text": "Sao demo chưa có video nào?\nKiểm tra rồi cho chạy marketing."},
+            {"id": "O-3", "date": "2026-12-02 00:30", "status": "void", "result": "anh bảo chạy lại", "result_date": "2026-12-02 11:02",
+             "text": "Gần hết hạn mức, chỉ làm việc store."},
+            {"id": "O-0", "date": "2026-11-30 21:00", "status": "done", "result": "đã mở lab-vn.scout, ghi D-9", "result_date": "2026-11-30 21:05",
+             "text": "Tìm ý tưởng cho VN."}])
         # portfolio
         p = s["portfolio"][0]
         self.assertEqual((p["slug"], p["idea"], p["stage"], p["marketing"], p["dir"], p["updated"]),
@@ -487,7 +495,8 @@ class HQTest(unittest.TestCase):
         self.assertEqual(st, 403)
         for bad in ({"action": "stop", "job": "demo"}, {"action": "stop", "job": "demo.build; rm -rf /"}, {"action": "msg", "job": "demo.build", "mode": "x", "text": "a"},
                     {"action": "msg", "job": "demo.build", "mode": "inject", "text": "x" * 2001}, {"action": "answer", "id": "G2-1", "answer": "a"},
-                    {"action": "answer", "id": "G1-003", "answer": "  "}, {"action": "office", "slug": "../x"}, {"action": "rm"}, ["kick"]):
+                    {"action": "answer", "id": "G1-003", "answer": "  "}, {"action": "office", "slug": "../x"},
+                    {"action": "ceo", "text": " \n "}, {"action": "ceo", "text": "x" * 2001}, {"action": "ceo"}, {"action": "rm"}, ["kick"]):
             st, d = self.post(bad)
             self.assertEqual(st, 400, bad)
         st, raw, _ = self.req("POST", "/api/action", body=b"{nope", headers={"Content-Type": "application/json", "X-HQ-Token": self.token})
@@ -513,6 +522,12 @@ class HQTest(unittest.TestCase):
         self.assertIn("ĐÃ GỌI LƯỢT ĐIỀU PHỐI", d["output"])
 
         n = len(self.calls_log())
+        st, d = self.post({"action": "ceo", "text": "  tuần này dồn sức cho store\x07\nhỏi: sao chưa có video?  "})
+        self.assertEqual((st, d["ok"], d["kick_rc"]), (200, True, 0))
+        self.assertEqual([c["args"] for c in self.calls_log()[n:]], [["ceo", "tuần này dồn sức cho store\nhỏi: sao chưa có video?"], ["kick"]])
+        self.assertIn("ĐÃ GỌI LƯỢT ĐIỀU PHỐI", d["output"])
+
+        n = len(self.calls_log())
         for body, args in (({"action": "pause"}, ["pause", "anh"]), ({"action": "resume"}, ["resume", "anh"]), ({"action": "kick"}, ["kick"]),
                            ({"action": "restart", "job": "lab-ads.spec"}, ["restart", "lab-ads.spec"])):
             st, d = self.post(body)
@@ -529,6 +544,7 @@ class HQTest(unittest.TestCase):
             log = f.read()
         self.assertRegex(log, r"(?m)^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} msg demo\.build inject xin chào đọc lại BUG-002 rc=0$")
         self.assertRegex(log, r"(?m) answer G1-003 c vì doanh thu thấp rc=0$")
+        self.assertRegex(log, r"(?m) kick sau ceo rc=0$")
         self.assertRegex(log, r"(?m) stop demo\.build rc=2$")
 
     # ----- bí mật: không phản hồi nào chứa giá trị bí mật
