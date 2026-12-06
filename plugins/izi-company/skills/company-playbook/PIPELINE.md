@@ -220,9 +220,11 @@ Anh hay làm xong việc tay (tạo tài khoản, đăng nhập trong profile Ch
 
 ## Scout không ra ý tưởng
 
-Vòng scout kết thúc mà không có thẻ KEEP là chuyện thường; xử lý theo đúng thứ tự, không chế cách khác:
+Vòng scout kết thúc mà không có thẻ KEEP là chuyện thường; xử lý theo đúng thứ tự, không chế cách khác.
 
-1. **Tự xoay, không hỏi** (tới `SCOUT_TỰ_XOAY` vòng 0 KEEP liền nhau mỗi lab, mặc định 3; đây là ngoại lệ của `SCOUT_MỖI`). Mỗi lần một bước, theo thứ tự, ghi DECISIONS:
+**Nhịp tự xoay (luật cứng, đọc dòng `nhịp:` của lab trong `status`):** mỗi lab tối đa **một vòng tự xoay mỗi 24 giờ** — vòng gần nhất xong chưa đủ 24h thì không mở lại `<lab>.scout`, ghi Việc kế tiếp "chờ nhịp scout <lab> tới <giờ>". Lý do: mỗi vòng tốn khoảng $10–15 token; mở liền tay chỉ lặp cùng nguồn, cùng cách lọc nên lại ra 0 KEEP (đã thấy 9–12 vòng liền ở cả ba lab). Một ngày có kết quả 0 KEEP thì vòng sau phải khác cách (bước dưới), không phải chạy nhanh hơn. Nhịp này không áp cho lệnh anh bấm trên Trụ sở hay lệnh hồi sinh thẻ.
+
+1. **Tự xoay, không hỏi** (tới `SCOUT_TỰ_XOAY` vòng 0 KEEP liền nhau mỗi lab, mặc định 3; đây là ngoại lệ của `SCOUT_MỖI`, vẫn theo nhịp 24h ở trên). Mỗi lần một bước, theo thứ tự, ghi DECISIONS:
    - lab có thẻ `PARK` ≥ 55 điểm chưa có `handoff/IDEA-xxx/VALIDATION.md` → `<lab>.spec` chạy `/izi-scout:scout-spec IDEA-xxx` kèm câu "chỉ chạy validator, chưa viết bàn giao" cho thẻ cao điểm nhất (kiểm chứng không tốn tiền, không cần hỏi). Kết luận `ĐỦ ĐỂ BUILD` hoặc `CẦN TEST NỘI DUNG` → mở cổng **G1** với thẻ đó;
    - không thì ghi các ngách vừa bị KILL vào dòng `LOẠI THÊM` của `scout/CONFIG.md` lab đó (ngoại lệ thứ hai công ty được ghi vào `scout/`), đổi `THỊ TRƯỜNG` sang nhóm nước chưa thử của track, rồi mở lại `<lab>.scout`;
    - `TRACK` của công ty còn track chưa có lab → dựng `lab-<track>/` và mở vòng đầu cho nó song song.
@@ -231,7 +233,8 @@ Vòng scout kết thúc mà không có thẻ KEEP là chuyện thường; xử l
    c) ép thẻ đã kiểm chứng điểm cao nhất đi tiếp dù chưa KEEP → `<lab>.spec` chạy `/izi-scout:scout-spec IDEA-xxx` (vẫn dừng ở G1);
    d) nới ràng buộc không tốn tiền đang bóp điểm (tăng `MVP TỐI ĐA` trong `scout/CONFIG.md` của lab).
    Mỗi hướng là một quyết định CEO (`D-<n>`, báo trong "CEO đã quyết hôm nay"). Hướng tốn tiền (Sensor Tower/AppMagic trả phí, `NGÂN SÁCH UA` khác 0, test trả phí) → mục G5, không chặn các hướng trên. Anh vẫn chỉ ngách được bất cứ lúc nào (Trụ sở: Nhắn team → Để cho lượt sau).
-3. Mỗi hướng mở đúng một việc; vẫn 0 KEEP thì sang hướng kế. Hết a, c, d → lab nghỉ `SCOUT_MỖI` ngày rồi quay lại bước 1.
+3. Mỗi hướng mở đúng một việc (vẫn theo nhịp 24h); vẫn 0 KEEP thì sang hướng kế. Hết a, c, d → lab nghỉ `SCOUT_MỖI` ngày rồi quay lại bước 1, và báo cáo ngày ghi một dòng "lab <tên> nghỉ tới <ngày>: N vòng liền 0 KEEP, tiêu chí kéo điểm xuống nhiều nhất là <…>" để anh chỉ ngách nếu muốn (không mở mục INBOX).
+4. Prompt mở `<lab>.scout` sau một vòng 0 KEEP luôn kèm câu: "Đọc `scout/LESSONS.md` và cổng tiền; không chọn lại ngách trong LOẠI THÊM." — để vòng mới dùng bài học của vòng trước thay vì đào lại cùng chỗ.
 
 ## Anh để lâu không trả lời
 
@@ -276,6 +279,6 @@ Mọi lời nhắn đều có một dòng DECISIONS (`Ai` = `anh`). Lời nhắn
 - **Lượt do việc xong**: việc nền thoát là script gọi lượt ngay (`tick --job <việc>`, lý do `việc <việc> xong` trong `company/runs/cron.log`); việc thoát trong lúc đang có lượt thì lượt đó xong sẽ gọi thêm một lượt. CEO không đợi lịch 30 phút để mở việc kế.
 - **Máy rảnh thì tự lấp** (`KHI_RẢNH: bật`, mặc định). Sau khi xét mọi luật khác của lượt, nếu không còn việc nặng (`build`/`qa`/`release`/`feedback`) nào đang chạy hoặc vừa mở, làm theo thứ tự, mỗi mục một dòng DECISIONS `Ai` = `điều phối`, lý do `máy rảnh`:
   1. App có team đứng chờ anh (STATE `NEED_HUMAN`/`BLOCKED` vì việc TAY hoặc cổng) mà `status` còn bug mở bất kỳ mức (`bug còn mở:` khác 0, kể cả medium/low ngoài `MỨC FIX`) → viết `handoff/CHANGE-<YYYY-MM-DD>.md` liệt kê mã bug, mở `<app>.qa` bằng `/izi-team:team all no-release`. Một lần mỗi ngày mỗi app. Việc đó thoát mà TAY đã gỡ → `restart <app>.release`; chưa gỡ → release vẫn chờ, không hỏi lại anh.
-  2. Không app nào còn việc nặng để làm → **một vòng scout sớm** cho cả công ty mỗi ngày: lab có vòng cuối cũ nhất, bỏ qua `SCOUT_MỖI` và luật "app đầu tiên chưa `live`". Thẻ KEEP vẫn qua G1 như thường; `MAX_APPS` đầy thì thẻ đã duyệt nằm `approved` chờ tới khi có chỗ.
+  2. Không app nào còn việc nặng để làm → **một vòng scout sớm** cho cả công ty mỗi ngày: lab có vòng cuối cũ nhất, bỏ qua `SCOUT_MỖI` và luật "app đầu tiên chưa `live`", nhưng vẫn theo nhịp 24h và không mở cho lab đang nghỉ sau khi hết a, c, d ("Scout không ra ý tưởng"). Thẻ KEEP vẫn qua G1 như thường; `MAX_APPS` đầy thì thẻ đã duyệt nằm `approved` chờ tới khi có chỗ.
   3. Marketing của app chưa `mkttick` hôm nay → mở (vẫn một lần mỗi ngày).
   Không lấp bằng việc tốn tiền, không mở lại việc đã chết hôm nay 3 lần.

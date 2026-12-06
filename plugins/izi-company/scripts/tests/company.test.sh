@@ -645,18 +645,45 @@ hasnt "brand: TAY không thì không in" "$(bash "$SH" status)" "brand TAY:"
 # --- lượt do việc xong: tick --job, và --pending khi đang có lượt ---
 sed -i '' 's/^STATUS:.*/STATUS: RUNNING/' company/STATE.md 2>/dev/null || sed -i 's/^STATUS:.*/STATUS: RUNNING/' company/STATE.md
 rm -rf company/.jobs/.tick.lock company/.jobs/.tick-pending
-IZI_JOB_TICK=bật bash "$SH" run evt.ops apps/need "/izi-company:ops need" >/dev/null
+IZI_TICK_GOM_SEC=0 IZI_JOB_TICK=bật bash "$SH" run evt.ops apps/need "/izi-company:ops need" >/dev/null
 for i in 1 2 3 4 5 6 7 8 9 10; do grep -q 'việc evt.ops xong' company/runs/cron.log 2>/dev/null && break; sleep 1; done
 has "việc xong: gọi lượt ngay" "$(cat company/runs/cron.log)" "gọi /company tick (việc evt.ops xong)"
 for i in 1 2 3 4 5; do [ -d company/.jobs/.tick.lock ] || break; sleep 1; done
 mkdir company/.jobs/.tick.lock; date +%s > company/.jobs/.tick.lock/at
-out=$(bash "$SH" tick --job evt2.infra); has "đang có lượt: ghi chờ" "$out" "việc evt2.infra xong trong lúc có lượt"
+out=$(IZI_TICK_GOM_SEC=0 bash "$SH" tick --job evt2.infra); has "đang có lượt: ghi chờ" "$out" "việc evt2.infra xong trong lúc có lượt"
 [ "$(cat company/.jobs/.tick-pending)" = "evt2.infra" ] && ok || no "đang có lượt: .tick-pending"
 rm -rf company/.jobs/.tick.lock
 out=$(bash "$SH" tick --pending); has "pending: gọi lượt" "$out" "gọi /company tick (việc evt2.infra xong trong lúc có lượt)"
 [ ! -f company/.jobs/.tick-pending ] && ok || no "pending: xoá .tick-pending"
 IZI_JOB_TICK=tắt bash "$SH" run evt3.ops apps/need "/izi-company:ops need" >/dev/null; sleep 2
 hasnt "TICK_KHI_VIỆC_XONG tắt: không gọi" "$(cat company/runs/cron.log)" "việc evt3.ops xong"
+# gom: hai việc xong trong khoảng chờ → một lượt cho cả hai
+rm -f company/.jobs/.tick-pending company/.jobs/.tick-gom; rm -rf company/.jobs/.tick.lock
+IZI_TICK_GOM_SEC=3 bash "$SH" tick --job gomA.ops > "$T/gomA.out" 2>&1 &
+sleep 1; out=$(IZI_TICK_GOM_SEC=3 bash "$SH" tick --job gomB.infra); has "gom: việc thứ hai gộp vào lượt chờ" "$out" "gộp vào lượt đang chờ gom"
+wait; has "gom: một lượt cho cả hai việc" "$(cat "$T/gomA.out")" "gọi /company tick (việc gomA.ops gomB.infra xong (gom 0 phút))"
+[ ! -f company/.jobs/.tick-pending ] && ok || no "gom: xoá hàng chờ"
+# gom: lượt khác đã chạy trong lúc chờ → không gọi thêm
+IZI_TICK_GOM_SEC=2 bash "$SH" tick --job gomC.ops > "$T/gomC.out" 2>&1 &
+sleep 1; bash "$SH" tick --force >/dev/null; wait
+has "gom: lượt khác đã xử lý thì thôi" "$(cat "$T/gomC.out")" "việc đã được lượt khác xử lý"
+
+# --- state_trim: Việc kế tiếp chỉ giữ 10 dòng mới nhất, phần cũ sang company/archive/ ---
+cp company/STATE.md "$T/state.bak"
+python3 -I - company/STATE.md <<'PY'
+import sys,re
+f=sys.argv[1]; s=open(f).read()
+items="".join("- %02d:00 việc cũ %d\n" % (i, i) for i in range(15))
+s=re.sub(r"## Việc kế tiếp\n(.*?)(\n## )", lambda m: "## Việc kế tiếp\n"+items+m.group(2), s, count=1, flags=re.S)
+open(f,"w").write(s)
+PY
+rm -rf company/.jobs/.tick.lock; out=$(bash "$SH" tick --force)
+has "state_trim: báo đã chuyển" "$out" "chuyển 5 dòng Việc kế tiếp cũ"
+[ "$(sed -n '/^## Việc kế tiếp/,/^## [^V]/p' company/STATE.md | grep -c '^- ')" = 10 ] && ok || no "state_trim: còn 10 dòng"
+has "state_trim: dòng cũ vào archive" "$(cat company/archive/STATE-viec-*.md)" "- 14:00 việc cũ 14"
+hasnt "state_trim: dòng mới không vào archive" "$(cat company/archive/STATE-viec-*.md)" "việc cũ 0
+"
+cp "$T/state.bak" company/STATE.md
 
 # --- tabsweep: tab Chrome phiên con dùng mà chưa đóng ---
 bash "$SH" run tab.ops apps/need "/izi-company:ops need" >/dev/null; sleep 1

@@ -39,7 +39,8 @@ assert k["CỔNG"]["always"] == ["G5"] and k["CỔNG"]["options"] == ["G1", "G4"
 assert k["THỊ TRƯỜNG"]["options"] == ["vn", "global", "both"] and k["NỀN TẢNG"]["options"][2] == "cả hai"
 assert (k["MAX_BUILDS"]["min"], k["MAX_BUILDS"]["max"]) == (1, 4) and k["MVP TỐI ĐA"]["unit"] == "tuần"
 assert k["GIỜ_BÁO_CÁO"]["type"] == "hour" and k["HR_TỐI_ĐA_TUẦN"]["if_present"] is True
-assert "SECRETS" not in k and "CHILD_FLAGS" not in k and len(d) == 25
+assert (k["TICK_GOM_PHÚT"]["min"], k["TICK_GOM_PHÚT"]["max"], k["TICK_GOM_PHÚT"]["unit"]) == (0, 60, "phút")
+assert "SECRETS" not in k and "CHILD_FLAGS" not in k and len(d) == 26
 print("ok")' 2>&1)
 has "schema là JSON đúng bảng khoá" "$chk" "ok"
 

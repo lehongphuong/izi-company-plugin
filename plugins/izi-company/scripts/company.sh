@@ -911,6 +911,16 @@ cmd_status() {
       printf '    ý tưởng: %s validated · %s approved · %s handed-off · %s parked · %s killed\n' "$(count_col "$ld/scout/IDEAS.md" 7 validated)" "$(count_col "$ld/scout/IDEAS.md" 7 approved)" "$(count_col "$ld/scout/IDEAS.md" 7 'handed-off|building|live')" "$(count_col "$ld/scout/IDEAS.md" 7 parked)" "$(count_col "$ld/scout/IDEAS.md" 7 killed)"
       top=$(awk -F'|' 'NR>2 && NF>8 { for(i=2;i<=9;i++) gsub(/^[ \t]+|[ \t]+$/,"",$i); if ($2 ~ /^IDEA-/) printf "%d\t      %s %s · %s đ · %s · %s · vòng %s\n", $6+0, $2, $3, $6, $7, $8, $9 }' "$ld/scout/IDEAS.md" | sort -rn | head -3 | cut -f2-)
       [ -n "${top:-}" ] && printf '    điểm cao nhất:\n%s\n' "$top"
+      # nhịp scout (PIPELINE "Scout không ra ý tưởng"): vòng gần nhất xong lúc nào, bao nhiêu vòng liền không có KEEP
+      local sm sk
+      sk=$(awk -F'|' 'NR>2 && NF>8 { for(i=2;i<=9;i++) gsub(/^[ \t]+|[ \t]+$/,"",$i); if ($2 ~ /^IDEA-/ && $9 != "") { r=$9; sub(/ .*/,"",r); if (!(r in seen)) { seen[r]=1; o[++n]=r } if ($7 ~ /KEEP/) keep[r]=1 } }
+        END { s=0; for(i=n;i>=1;i--) { if (o[i] in keep) break; s++ } print s }' "$ld/scout/IDEAS.md")
+      if grep -q '^STATUS: DONE' "$ld/scout/STATE.md" 2>/dev/null; then
+        sm=$(stat -f %m "$ld/scout/STATE.md" 2>/dev/null || stat -c %Y "$ld/scout/STATE.md" 2>/dev/null || echo "$NOW")
+        printf '    nhịp: vòng gần nhất xong %s (%sh trước) · %s vòng liền không KEEP\n' "$(date -r "$sm" '+%m-%d %H:%M' 2>/dev/null || date -d "@$sm" '+%m-%d %H:%M')" "$(( (NOW-sm)/3600 ))" "$sk"
+      else
+        printf '    nhịp: %s vòng liền không KEEP\n' "$sk"
+      fi
     fi
     [ -f "$ld/mkt/STATE.md" ] && state_brief "$ld/mkt/STATE.md" "thử ý tưởng (mkt t0)"
   done
@@ -1054,11 +1064,67 @@ inbox_overdue() {
 }
 
 # ---------- lượt theo lịch ----------
+# state_trim — mục `## Việc kế tiếp` của company/STATE.md chỉ giữ IZI_STATE_KEEP (mặc định 10) dòng đầu (mới nhất ở trên);
+# phần cũ chuyển sang company/archive/STATE-viec-<tháng>.md. Lượt nào cũng đọc phần đầu STATE, dòng cũ chỉ tốn token.
+state_trim() {
+  local f="$C/STATE.md" keep="${IZI_STATE_KEEP:-10}"
+  [ -f "$f" ] || return 0
+  mkdir -p "$C/archive"
+  STF="$f" KEEP="$keep" ARC="$C/archive/STATE-viec-$(date +%Y-%m).md" python3 -I - <<'PY' || true
+import os, re
+f, keep, arc = os.environ["STF"], int(os.environ["KEEP"]), os.environ["ARC"]
+lines = open(f, encoding="utf-8").read().split("\n")
+try:
+    i = next(n for n, l in enumerate(lines) if l.strip() == "## Việc kế tiếp")
+except StopIteration:
+    raise SystemExit(0)
+j = next((n for n in range(i + 1, len(lines)) if lines[n].startswith("## ")), len(lines))
+body = lines[i + 1:j]
+items, cur = [], None
+for l in body:
+    if l.startswith("- "):
+        cur = [l]; items.append(cur)
+    elif cur is not None and l.strip():
+        cur.append(l)
+if len(items) <= keep:
+    raise SystemExit(0)
+old = items[keep:]
+with open(arc, "a", encoding="utf-8") as a:
+    for it in old: a.write("\n".join(it) + "\n")
+new = [l for it in items[:keep] for l in it]
+out = lines[:i + 1] + new + ([""] if j < len(lines) else []) + lines[j:]
+tmp = f + ".trim"
+open(tmp, "w", encoding="utf-8").write("\n".join(out))
+os.replace(tmp, f)
+print("state_trim: chuyển %d dòng Việc kế tiếp cũ sang %s" % (len(old), os.path.relpath(arc, os.path.dirname(os.path.dirname(f)))))
+PY
+}
+
 fingerprint() { { cmd_status --stable; cksum "$C/INBOX.md" 2>/dev/null; } | cksum | cut -d' ' -f1; }
 
 cmd_tick() { # $1 = --force: bỏ qua phép so "có gì đổi" (anh bấm Chạy lượt ngay ở Trụ sở)
   # --job <việc>: việc nền vừa thoát (wrapper của cmd_run gọi) · --pending: gọi lại cho việc thoát trong lúc đang có lượt
   local force="${1:-}" st need="" fp last gap hour rh flags log lt rc sid od code ev=""
+  # gom lượt: việc xong không gọi Claude ngay mà chờ TICK_GOM_PHÚT; mọi việc xong trong khoảng đó dồn vào MỘT lượt
+  # (mỗi lượt mở phiên mới tốn ~50k token chỉ để nạp skill và trạng thái). 0 = gọi ngay như cũ.
+  if [ "$force" = "--job" ]; then
+    local gom dpid
+    gom=${IZI_TICK_GOM_SEC:-$(( $(cfg TICK_GOM_PHÚT 10 | tr -cd '0-9' | sed 's/^$/0/') * 60 ))}
+    if [ "$gom" -gt 0 ] 2>/dev/null; then
+      echo "${2:-?}" >> "$J/.tick-pending"
+      dpid=$(cat "$J/.tick-gom" 2>/dev/null || true)
+      if [ -n "$dpid" ] && kill -0 "$dpid" 2>/dev/null; then
+        echo "$(date '+%H:%M') việc ${2:-?} xong — gộp vào lượt đang chờ gom"; exit 0
+      fi
+      echo $$ > "$J/.tick-gom"
+      echo "$(date '+%H:%M') việc ${2:-?} xong — chờ $((gom/60)) phút gom việc khác rồi gọi một lượt"
+      sleep "$gom"
+      rm -f "$J/.tick-gom"
+      # lượt khác (lịch launchd, anh bấm) đã chạy trong lúc chờ và xử lý hết → không gọi thêm
+      [ -s "$J/.tick-pending" ] || { echo "$(date '+%H:%M') việc đã được lượt khác xử lý — không gọi thêm"; exit 0; }
+      ev="việc $(sort -u "$J/.tick-pending" | tr '\n' ' ' | sed 's/ $//') xong (gom $((gom/60)) phút)"; force=""
+    fi
+  fi
   case "$force" in
     --job) ev="việc ${2:-?} xong"; force="" ;;
     --pending) ev="$(sort -u "$J/.tick-pending" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"; ev="việc ${ev:-?} xong trong lúc có lượt"; rm -f "$J/.tick-pending"; force="" ;;
@@ -1093,6 +1159,9 @@ cmd_tick() { # $1 = --force: bỏ qua phép so "có gì đổi" (anh bấm Chạ
   od=$(inbox_overdue | tr '\n' ' ' | sed 's/ $//')
   [ -n "$od" ] && [ "$force" != "--force" ] && need="${need:+$need, }anh chưa trả lời quá $(cfg TỰ_CHỌN_SAU 0)h: $od"
   if [ -z "$need" ]; then echo "$(date '+%H:%M') không có gì đổi — không gọi Claude"; run_ontick; exit 0; fi
+  state_trim
+  # lượt này nhìn thấy mọi việc đã xong tới giờ: xoá hàng chờ gom (việc xong trong lúc lượt chạy sẽ ghi lại vào đây)
+  rm -f "$J/.tick-pending"
   mkdir -p "$C/runs/$TODAY"; log="$C/runs/$TODAY/tick-$(date +%H%M).log"
   flags=$(cfg CHILD_FLAGS "")
   sid=$(new_sid)

@@ -64,7 +64,7 @@ CEO: tự quyết                       (tự quyết | hỏi anh — "hỏi anh
 ĐIỂM TỰ DUYỆT: 80                  (dùng khi G1 tắt)
 T0: bỏ qua                         (bỏ qua | chạy trước)
 SCOUT_MỖI: 7                       (ngày)
-SCOUT_TỰ_XOAY: 3                   (số vòng scout 0 KEEP liền nhau điều phối tự đổi ngách/nước chạy tiếp; hết lượt thì CEO tự chọn hướng không tốn tiền, chỉ hướng cần tiền mới thành G5)
+SCOUT_TỰ_XOAY: 3                   (số vòng scout 0 KEEP liền nhau điều phối tự đổi ngách/nước chạy tiếp, mỗi lab tối đa một vòng mỗi 24h; hết lượt thì CEO tự chọn hướng không tốn tiền, chỉ hướng cần tiền mới thành G5)
 TỰ_CHỌN_SAU: 4                     (giờ; chỉ còn áp cho mục H cũ không có dự phòng đang chạy: anh chưa trả lời quá số giờ này thì điều phối tự chọn phương án em khuyên; 0 = luôn chờ anh; cổng G không bao giờ tự chọn)
 TỰ_CHỌN_MỖI_NGÀY: 3                (số mục tối đa được tự chọn mỗi ngày)
 GIỜ_BÁO_CÁO: 08
@@ -75,7 +75,8 @@ HQ_ALLOW_EMAIL: (trống)            (email được vào Trụ sở từ xa, c�
 HQ_ACCESS_AUD: (trống)             (aud của ứng dụng Access — setup ghi; thiếu thì hq.py chặn mọi truy cập từ xa)
 HQ_ACCESS_TEAM: (trống)            (vd <team>.cloudflareaccess.com — setup ghi)
 TICK_MAX_GAP_HOURS: 6
-TICK_KHI_VIỆC_XONG: bật            (bật | tắt — việc nền thoát là gọi lượt điều phối ngay, không đợi lịch 30 phút)
+TICK_KHI_VIỆC_XONG: bật            (bật | tắt — việc nền thoát là gọi lượt điều phối, không đợi lịch 30 phút)
+TICK_GOM_PHÚT: 10                  (việc xong thì chờ bấy nhiêu phút, mọi việc xong trong khoảng đó dồn vào một lượt; 0 = gọi ngay)
 KHI_RẢNH: bật                      (bật | tắt — máy rảnh thì CEO tự lấp: sửa bug còn lại của app đang chờ anh, scout sớm tối đa một vòng/ngày)
 MAX_JOB_HOURS: 12
 CHILD_FLAGS: --dangerously-skip-permissions
