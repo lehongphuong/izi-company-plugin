@@ -19,7 +19,7 @@
     { id: 'ngan-sach', title: 'Ngân sách', hint: 'USD/tháng · mọi khoản chi vẫn qua cổng G5', keys: ['NGÂN SÁCH UA', 'NGÂN SÁCH MARKETING'] },
     { id: 'nang-luc', title: 'Năng lực máy', hint: 'bao nhiêu việc chạy cùng lúc trên máy này', keys: ['MAX_APPS', 'MAX_BUILDS', 'MAX_JOB_HOURS'] },
     { id: 'tu-dong', title: 'Tự động', hint: 'CEO tự làm gì khi anh vắng', cron: true,
-      keys: ['CEO', 'TỰ_CHỌN_SAU', 'TỰ_CHỌN_MỖI_NGÀY', 'KHI_RẢNH', 'TICK_KHI_VIỆC_XONG', 'TICK_MAX_GAP_HOURS', 'SCOUT_MỖI', 'SCOUT_TỰ_XOAY',
+      keys: ['CEO', 'TỰ_CHỌN_SAU', 'TỰ_CHỌN_MỖI_NGÀY', 'KHI_RẢNH', 'TICK_KHI_VIỆC_XONG', 'TICK_GOM_PHÚT', 'TICK_MAX_GAP_HOURS', 'SCOUT_MỖI', 'SCOUT_TỰ_XOAY',
         'GIỜ_BÁO_CÁO', 'HR_TỐI_ĐA_TUẦN', 'BACKUP'] },
     { id: 'cong', title: 'Cổng duyệt', hint: 'việc nào phải chờ anh', keys: ['CỔNG', 'ĐIỂM TỰ DUYỆT'] },
   ];
@@ -29,7 +29,7 @@
     'NGÂN SÁCH UA': 'Quảng cáo kéo cài đặt (UA)', 'NGÂN SÁCH MARKETING': 'Marketing',
     MAX_APPS: 'Số app làm cùng lúc', MAX_BUILDS: 'Số việc nặng cùng lúc', MAX_JOB_HOURS: 'Giờ tối đa mỗi việc',
     CEO: 'CEO trả lời câu hỏi của team', 'TỰ_CHỌN_SAU': 'Tự chọn mục H sau (giờ)', 'TỰ_CHỌN_MỖI_NGÀY': 'Tự chọn tối đa mỗi ngày',
-    'KHI_RẢNH': 'Máy rảnh thì CEO tự lấp việc', 'TICK_KHI_VIỆC_XONG': 'Việc xong là gọi lượt ngay', TICK_MAX_GAP_HOURS: 'Lượt cách nhau tối đa (giờ)',
+    'KHI_RẢNH': 'Máy rảnh thì CEO tự lấp việc', 'TICK_KHI_VIỆC_XONG': 'Việc xong là gọi lượt', 'TICK_GOM_PHÚT': 'Gom việc xong trước khi gọi lượt (phút)', TICK_MAX_GAP_HOURS: 'Lượt cách nhau tối đa (giờ)',
     'SCOUT_MỖI': 'Tìm ý tưởng mỗi (ngày)', 'SCOUT_TỰ_XOAY': 'Vòng 0 KEEP tự xoay ngách', 'GIỜ_BÁO_CÁO': 'Giờ viết báo cáo ngày',
     'HR_TỐI_ĐA_TUẦN': 'Hồ sơ tuyển tối đa mỗi tuần', BACKUP: 'Sao lưu hằng ngày',
     'CỔNG': 'Cổng chờ anh duyệt', 'ĐIỂM TỰ DUYỆT': 'Điểm tự duyệt ý tưởng (khi tắt G1)',
@@ -38,7 +38,7 @@
     'CỔNG': { G1: 'G1 · chọn ý tưởng', G4: 'G4 · nộp store', G5: 'G5 · chi tiền', G6: 'G6 · ngày 30' },
     TRACK: { sub: 'sub · thuê bao', ads: 'ads · quảng cáo', vn: 'vn · thị trường Việt' },
   };
-  const UNIT = { 'NGÂN SÁCH UA': 'USD', 'NGÂN SÁCH MARKETING': 'USD', MAX_JOB_HOURS: 'giờ', 'TỰ_CHỌN_SAU': 'giờ', TICK_MAX_GAP_HOURS: 'giờ', 'SCOUT_MỖI': 'ngày' };
+  const UNIT = { 'NGÂN SÁCH UA': 'USD', 'NGÂN SÁCH MARKETING': 'USD', MAX_JOB_HOURS: 'giờ', 'TỰ_CHỌN_SAU': 'giờ', TICK_MAX_GAP_HOURS: 'giờ', 'TICK_GOM_PHÚT': 'phút', 'SCOUT_MỖI': 'ngày' };
   const NOTE = {
     'CỔNG': 'G5 (chi tiền) luôn bật — không tắt được từ đây.',
     MAX_BUILDS: 'Mỗi việc nặng có thể mở máy ảo (ăn RAM) — tăng khi máy đủ mạnh.',

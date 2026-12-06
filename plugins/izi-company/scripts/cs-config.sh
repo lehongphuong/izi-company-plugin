@@ -35,6 +35,7 @@ TỰ_CHỌN_MỖI_NGÀY|number|0-20|
 GIỜ_BÁO_CÁO|hour|0-23|
 TICK_MAX_GAP_HOURS|number|1-24|
 TICK_KHI_VIỆC_XONG|choice|bật,tắt|
+TICK_GOM_PHÚT|number|0-60|unit=phút
 KHI_RẢNH|choice|bật,tắt|
 BACKUP|choice|bật,tắt|if_present
 CEO|choice|tự quyết,hỏi anh|
