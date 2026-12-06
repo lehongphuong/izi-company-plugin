@@ -1,6 +1,6 @@
 {
   "name": "izi-company",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Điều phối công ty cho Claude Code: nối ba team ảo izi-scout (tìm ý tưởng), izi-team (build, test–fix, nộp store) và izi-marketing (kéo người dùng) thành một vòng khép kín cho nhiều app. Hỏi môi trường và tài khoản một lần lúc setup, mở từng team làm tiến trình nền theo lịch, gom việc cần người duyệt vào một hộp, viết báo cáo ngày theo từng app. Trạng thái lưu trong company/ của workspace.",
   "author": { "name": "IZI Software", "url": "https://izisoft.io" },
   "homepage": "https://github.com/lehongphuong/izi-company-plugin",
