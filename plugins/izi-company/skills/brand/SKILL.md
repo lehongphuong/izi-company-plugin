@@ -25,6 +25,7 @@ Chạy không người (`IZI_COMPANY=1`): KHÔNG dùng AskUserQuestion, không c
    LẦN: đầu | soát lại   (soát lại khi company/BRAND.md đã có khối của phạm vi này)
    Hôm nay: <YYYY-MM-DD>. Làm theo agents/brand.md; trả đúng khối "Trả về cho skill".
    ```
+   Không thêm ghi chú nào khác vào prompt (nhất là quyết định "bỏ kênh" cũ của CEO, ghi chú lượt trước): agent tự đọc BRAND.md/DECISIONS.md và áp luật bộ nền của agents/brand.md.
 6. **In kết quả** (≤10 dòng): các dòng `KÊNH`, `ĐỀ XUẤT HANDLE`, `HỘP THƯ`, `TAY`, `TRONG LÚC CHỜ`, `BLOCKERS` của agent, rồi **dòng cuối cùng** đúng mẫu (vào log việc; `status`/`digest` không in tóm tắt brand — CEO đọc dòng này trong log việc hoặc đọc thẳng bảng kênh của `company/BRAND.md`):
    `BRAND: <n> kênh đã đồng bộ · <m> đã sửa · <k> việc TAY` (k = số việc trên dòng `TAY:` của agent)
    Agent trả câu hỏi thay vì làm ("có đổi…?", "có phải kênh công ty…?", "anh tạo kênh mới…?") → giao lại agent **một lần** kèm dòng `TỰ CHỌN: tài khoản trong profile = của công ty, đổi hết theo bảng Tự chọn của agents/brand.md (trừ tài khoản đã thuộc bộ kênh khác), không hỏi`.
